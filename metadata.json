@@ -1,0 +1,7 @@
+{
+  "name": "Copy of VICINITI Group Ride Tracker b4 host",
+  "description": "A smart, real-time ride coordinator that keeps every rider connected, synced, and safe using a dynamic radius system and AI-powered area scanning.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
