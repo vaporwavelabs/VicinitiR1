@@ -58,7 +58,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   for (const s of ['create', 'join', 'rides', 'maps', 'settings']) {
     await pg.click(`#sh-body [data-screen=home] [data-go=${s}]`); await pg.waitForTimeout(800);
     const a = await st(pg), sec = await box(pg, `#sh-body [data-screen=${s}]`), x = await box(pg, '#u2-x'), sh = await box(pg, '#sheet');
-    check(`${s} opens inside the sheet with an X`, a.scr === s && sec && sec.shown && x && x.shown && sh.h > 200 && sh.y >= 0, { sheet: sh });
+    check(`${s} opens inside the sheet with an X, under half the screen`, a.scr === s && sec && sec.shown && x && x.shown && sh.h > 200 && sh.h < VP.height * 0.5, { sheet: sh });
     if (s === 'create') {
       const steps = await pg.evaluate(() => document.querySelectorAll('[data-screen=create] [data-step], [data-screen=create] .crw-step').length);
       check('create keeps its step flow', steps >= 4, { steps });
@@ -119,8 +119,9 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   check('Just Ride starts on the same map with the ride header and SOS', jr.s.scr === 'ride' && jr.s.state === 'peek' && /JUST RIDE/.test(jr.head) && /TRIP/.test(jr.head) && /SOS/.test(jr.head) && jr.canv === 1, jr.head);
   check('old gauge cluster is gone', !jr.cluster || !jr.cluster.shown);
   await pg.click('#sh-grip'); await pg.waitForTimeout(900);
-  const menu = { stop: await box(pg, '#btn-stop'), nav: await box(pg, '#nav-q'), sheet: await box(pg, '#sheet') };
-  check('expanded ride sheet shows navigate and Stop inline', menu.stop.shown && menu.nav.shown && menu.stop.y + menu.stop.h <= VP.height, menu);
+  const menu = { nav: await box(pg, '#nav-q'), sheet: await box(pg, '#sheet') };
+  await pg.evaluate(() => document.getElementById('btn-stop').scrollIntoView({ block: 'nearest' })); await pg.waitForTimeout(300); menu.stop = await box(pg, '#btn-stop');
+  check('expanded ride sheet stays under half the screen; navigate on top, Stop reachable by scrolling', menu.sheet.h < VP.height * 0.5 && menu.sheet.y > VP.height * 0.5 && menu.nav.shown && menu.stop.shown && menu.stop.y + menu.stop.h <= VP.height, menu);
   await pg.click('#btn-stop'); await pg.waitForTimeout(2000);
   check('Stop shows the ride summary in the sheet', (await st(pg)).scr === 'end' && (await box(pg, '#sh-body [data-screen=end]')).shown, await st(pg));
   await pg.screenshot({ path: SHOTS + '/full-summary.png' });

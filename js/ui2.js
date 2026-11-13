@@ -74,7 +74,8 @@
   /* sheet height */
   const padB = () => parseFloat(getComputedStyle(sh).paddingBottom) || 0;
   const peekH = () => G.offsetHeight + H.offsetHeight + padB();
-  const fullH = () => Math.max(peekH(), window.innerHeight - 64);
+  // pulled up, the sheet stops short of half the screen so the map stays in view; longer screens scroll inside it
+  const fullH = () => Math.max(peekH() + 120, Math.round(window.innerHeight * 0.48));
   const fitH = () => { const a = $('.screen.active', B); const ch = a ? a.scrollHeight + 24 : 0; return Math.min(fullH(), peekH() + Math.max(120, ch)); };
   function applyH(h, anim) {
     h = Math.round(h);

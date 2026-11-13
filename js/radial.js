@@ -195,9 +195,10 @@
     const d = Math.max(180, Math.min(w * 0.86, (hgt - 190) * 2.1, 620));
     plane.style.width = plane.style.height = d + 'px';
     plane.style.transform = `rotateX(${TILT}deg) rotateZ(${R.rot.toFixed(1)}deg)`;
-    el.classList.toggle('rd-tight', hgt < 300);
     // the read-out hangs just under the disc's near edge
-    const st = $('.rd-stage', el).getBoundingClientRect(); $('#rd-read').style.top = Math.round(st.height / 2 + d * Math.cos(TILT * D2R) / 2 * 1.12 + 26) + 'px';
+    const st = $('.rd-stage', el).getBoundingClientRect(), top = Math.round(st.height / 2 + d * Math.cos(TILT * D2R) / 2 * 1.12 + 26); $('#rd-read').style.top = top + 'px';
+    // no room between the disc and the chips (sheet pulled up): drop the read-out rather than overlap
+    el.classList.toggle('rd-tight', top + 66 > hgt - 62);
   }
 
   /* pins stand upright: read where each anchor on the tilted disc lands on screen, every frame */
