@@ -1,0 +1,17 @@
+const SHELL='viciniti-shell-v18', ASSETS='viciniti-assets-v1';
+const FILES=['./','./index.html','./css/app.css','./css/ui2.css','./js/offline-map.js','./js/nav.js','./js/voice.js','./js/gauges.js','./js/app.js','./js/voice-tts.js','./js/westcoast.js','./js/ui2.js'];for(let i=0;i<6;i++)FILES.push('./wb'+i+'.bin');FILES.push('./manifest.webmanifest','./icon-192.png','./icon-512.png','./avatars.webp');
+self.addEventListener('install',e=>e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES).catch(()=>{})).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('viciniti-')&&![SHELL,ASSETS].includes(k)).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
+ if(u.hostname.endsWith('supabase.co'))return;
+ if(u.hostname.endsWith('overpass-api.de'))return;
+ if(u.origin===location.origin&&u.pathname.includes('/speedometer/'))return;
+ const lib=['unpkg.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','protomaps.github.io','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname);
+ if(u.hostname==='tiles.openfreemap.org'&&u.pathname.startsWith('/fonts/'))return e.respondWith(caches.match(r).then(h=>h||fetch(r).then(res=>{if(res.ok){const c=res.clone();caches.open(ASSETS).then(x=>x.put(r,c));}return res;})));
+ if(lib){e.respondWith(caches.match(r).then(hit=>hit||fetch(r).then(res=>{if(res.ok||res.type==='opaque'){const c=res.clone();caches.open(ASSETS).then(x=>x.put(r,c));}return res;})));return;}
+ if(u.origin===location.origin){e.respondWith(fetch(r).then(res=>{if(res.ok){const c=res.clone();caches.open(SHELL).then(x=>x.put(r,c));}return res;}).catch(()=>caches.match(r,{ignoreSearch:true}).then(h=>h||caches.match('./index.html'))));}
+});
+self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(_){d={body:e.data&&e.data.text()}}
+ e.waitUntil(self.registration.showNotification(d.title||'Viciniti',{body:d.body||'',icon:'icon-192.png',badge:'icon-192.png',tag:d.tag,renotify:!!d.tag,requireInteraction:!!d.urgent,vibrate:d.urgent?[300,100,300,100,300]:[120,60,120],data:{url:d.url||'./'}}));});
+self.addEventListener('notificationclick',e=>{e.notification.close();const url=new URL((e.notification.data&&e.notification.data.url)||'./',self.registration.scope).href;
+ e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(ws=>{for(const w of ws){if(w.url.startsWith(self.registration.scope)&&'focus'in w){w.navigate(url);return w.focus();}}return clients.openWindow(url);}));});

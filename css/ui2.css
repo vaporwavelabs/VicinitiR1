@@ -1,0 +1,79 @@
+/* ===== VICINITI UI2: map-first, mono ===== */
+:root{--sh-h:150px}
+body.ui2{--dm:'Doto','Share Tech Mono',ui-monospace,monospace;background:#e4e4e1!important;overscroll-behavior:none}
+body.ui2 #device{max-width:none!important;width:auto!important;margin:0!important;padding:0!important;min-height:100vh;background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important}
+body.ui2 #topbar,body.ui2 #cluster-wrap,body.ui2 #deck,body.ui2 .land-ctl,body.ui2 #fs-exit,body.ui2 #menu-bg,body.ui2 #mn-close,body.ui2 #mapwrap .vf-hud,body.ui2 #hud,body.ui2 #mh{display:none!important}
+body.ui2 #mapwrap{position:fixed!important;inset:0!important;z-index:1!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;display:block!important;background:#e4e4e1!important;transform:none!important;flex:none!important}
+body.ui2 #map{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;border-radius:0!important;filter:none!important}
+body.ui2:not(.u2-live) #mapwrap>:not(#map){display:none!important}
+body.ui2 .maplibregl-ctrl-bottom-right{top:calc(var(--safe-t) + 4px);bottom:auto!important}
+body.ui2 .maplibregl-ctrl-bottom-left{display:none}
+body.ui2.ui2-auth #mapwrap,body.ui2.ui2-auth #rail,body.ui2.ui2-auth #sheet,body.ui2.ui2-auth #recenter,body.ui2.ui2-auth .u2-prof{display:none!important}
+body.ui2 #device>section.screen.active{position:fixed;inset:0;z-index:50;overflow-y:auto;background:var(--bg)}
+body.ui2 #alert{top:calc(var(--safe-t) + 70px)!important;bottom:auto!important}
+body.ui2 #toast{z-index:90!important}
+body.ui2 #ovsheet{z-index:70!important}
+
+/* bottom sheet */
+body.ui2 #sheet,body.ui2 #ovsheet{--bg:#0b0b0b;--fg:#f2f2f2;--dim:#8f8f8f;--line:#262626;--sd:rgba(0,0,0,.7);--sl:rgba(255,255,255,.04);--inset-d:rgba(0,0,0,.8);--inset-l:rgba(255,255,255,.04);color-scheme:dark}
+body.ui2 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:30;height:150px;display:flex;flex-direction:column;background:#0b0b0b;color:#f2f2f2;border-radius:26px 26px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.22);padding-bottom:env(safe-area-inset-bottom,0px);overflow:hidden;font-family:'Exo 2',system-ui,sans-serif}
+@media (min-width:720px){body.ui2 #sheet{left:16px;right:auto;width:420px;bottom:16px;border-radius:26px;padding-bottom:0}}
+body.ui2 #sh-grip{flex:none;height:24px;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none}
+body.ui2 #sh-grip i{width:42px;height:5px;border-radius:3px;background:#454545}
+body.ui2 #sh-head{flex:none;padding:0 16px 14px;touch-action:none;cursor:grab}
+body.ui2 #sh-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:2px 14px 20px;transition:opacity .2s}
+body.ui2 #sheet:not(.open) #sh-body{opacity:0;pointer-events:none}
+.u2h{display:flex;align-items:center;gap:12px;min-height:54px}
+.u2spd{font:900 46px/1 var(--dm);min-width:2ch;text-align:right;letter-spacing:-.02em;color:#fff}
+.u2u{font:700 10px 'Exo 2',sans-serif;color:#8f8f8f;letter-spacing:.18em;align-self:flex-end;margin:0 0 7px -6px}
+.u2meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.u2meta b{font:900 18px/1.1 var(--dm);letter-spacing:.14em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+.u2meta small{font:600 11px 'Exo 2',sans-serif;color:#8f8f8f;letter-spacing:.12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u2ttl{flex:1;font:900 22px/1.1 var(--dm);letter-spacing:.14em;color:#fff}
+.u2pill{border:1px solid #f2f2f2;border-radius:999px;padding:11px 18px;font:800 12px 'Exo 2',sans-serif;letter-spacing:.18em;color:#0b0b0b;background:#f2f2f2}
+.u2sos{background:#e5322d;border:0;color:#fff;border-radius:16px;min-width:70px;height:50px;font:900 18px var(--dm);letter-spacing:.12em;box-shadow:0 0 0 4px rgba(229,50,45,.18)}
+.u2x{width:42px;height:42px;flex:none;border-radius:50%;border:1px solid #333;background:#181818;color:#fff;font-size:16px}
+body.ui2 #sh-body>.screen{margin:0!important;padding:0!important;min-height:0!important;max-height:none!important;height:auto!important;background:transparent!important;box-shadow:none!important;border:0!important;position:static!important;inset:auto!important;transform:none!important;width:auto!important;overflow:visible!important}
+body.ui2 #sh-body>.screen:not(.active){display:none!important}
+body.ui2 #sh-body>.screen.active{display:flex!important;flex-direction:column;gap:12px}
+
+/* home: three ride keys first */
+body.ui2 #sh-body [data-screen=home] .keys.grid2{order:-1;display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:10px!important;margin:0!important}
+body.ui2 #sh-body [data-screen=home] .keys.grid2 .key{grid-column:auto!important;min-height:96px!important;height:auto!important;font:900 15px/1.15 var(--dm)!important;letter-spacing:.08em!important;border-radius:18px!important;white-space:normal!important}
+body.ui2 #sh-body [data-screen=home] #btn-resume{grid-column:1/-1!important;min-height:54px!important}
+body.ui2 #sh-body [data-screen=home] .lcd{order:1}
+body.ui2 #sh-body [data-screen=home] .keys.minor{order:2;margin:0!important}
+
+/* mono controls inside the sheet */
+body.ui2 #sheet .key,body.ui2 #ovsheet .key{background:#181818!important;color:#f2f2f2!important;border:1px solid #2b2b2b!important;box-shadow:none!important;text-shadow:none!important}
+body.ui2 #sheet .key.primary,body.ui2 #sheet .key.on,body.ui2 #ovsheet .key.on{background:#f2f2f2!important;color:#0a0a0a!important;border-color:#f2f2f2!important}
+body.ui2 #sheet .key.ghost{background:transparent!important;color:#b8b8b8!important}
+body.ui2 #sheet .key.sos,body.ui2 #sheet .key.danger,body.ui2 #sheet .key.red,body.ui2 #sheet .alert-cta{background:#e5322d!important;color:#fff!important;border-color:#e5322d!important}
+body.ui2 #sheet .panel{background:#131313!important;border:1px solid #232323!important;box-shadow:none!important;color:#f2f2f2}
+body.ui2 #sheet input,body.ui2 #sheet select,body.ui2 #sheet textarea{background:#171717!important;color:#f2f2f2!important;border:1px solid #2d2d2d!important;box-shadow:none!important}
+body.ui2 #sheet .lcd,body.ui2 #sheet .lcd-row{font-family:var(--dm)!important;letter-spacing:.1em}
+body.ui2 #sheet .mn-h,body.ui2 #sheet .ovs-sub,body.ui2 #ovsheet .ovs-sub,body.ui2 #ovsheet .ovs-h b{font-family:var(--dm)!important;font-weight:900!important;letter-spacing:.16em!important}
+body.ui2 #sheet .mn-h{color:#9a9a9a!important;text-transform:uppercase}
+body.ui2 #sheet .seg button,body.ui2 #sheet .seg4 button,body.ui2 #ovsheet .seg button,body.ui2 #ovsheet .ovs-chips button{background:#181818!important;color:#d8d8d8!important;border:1px solid #2b2b2b!important;box-shadow:none!important}
+body.ui2 #sheet .seg button.on,body.ui2 #sheet .seg4 button.on,body.ui2 #ovsheet .seg button.on,body.ui2 #ovsheet .ovs-chips button.on{background:#f2f2f2!important;color:#0a0a0a!important;border-color:#f2f2f2!important}
+body.ui2 #ovsheet .ovs-card{background:#0b0b0b!important;color:#f2f2f2!important;border:1px solid #232323!important}
+.u2-look .ovs-chips{display:flex;flex-wrap:wrap;gap:6px}
+.u2-look .ovs-chips button{border-radius:999px;padding:8px 12px;font:800 11px 'Exo 2',sans-serif;letter-spacing:.1em}
+
+/* ride: menu and launch panel live in the sheet */
+body.ui2 #sh-body #menu-sheet{display:block!important;position:static!important;inset:auto!important;transform:none!important;box-shadow:none!important;background:transparent!important;max-height:none!important;height:auto!important;padding:4px 0 0!important;border:0!important;width:auto!important;border-radius:0!important;overflow:visible!important;animation:none!important;margin:0!important}
+body.ui2 #sh-body #menu-sheet .sheet-grip{display:none!important}
+body.ui2 #sh-body #vpanel{position:static!important;inset:auto!important;transform:none!important;width:auto!important;height:auto!important;max-height:none!important;margin:0!important;box-shadow:none!important;border-radius:16px!important;background:#131313!important;border:1px solid #232323!important}
+
+/* right rail, profile, recenter */
+body.ui2 #rail{position:fixed;right:12px;bottom:calc(var(--sh-h) + 14px);z-index:25;display:flex;flex-direction:column;gap:10px;transition:bottom .34s cubic-bezier(.2,.8,.2,1),opacity .2s}
+body.ui2 #rail button{width:50px;height:50px;border-radius:50%;border:0;background:#fff;color:#111;box-shadow:0 4px 16px rgba(0,0,0,.18);display:grid;place-items:center;padding:0;cursor:pointer}
+body.ui2 #rail button.on{background:#111;color:#fff}
+body.ui2 #rail svg{width:23px;height:23px;transition:transform .25s}
+body.ui2.u2-tall #rail,body.ui2.u2-tall #recenter{opacity:0;pointer-events:none}
+body.ui2 .u2-prof{position:fixed!important;left:12px!important;top:calc(var(--safe-t) + 12px)!important;right:auto!important;z-index:25!important;width:48px!important;height:48px!important;min-width:0!important;padding:0!important;margin:0!important;border-radius:50%!important;background:#fff!important;color:#111!important;border:0!important;box-shadow:0 4px 16px rgba(0,0,0,.18)!important;overflow:hidden!important;display:grid!important;place-items:center!important;font:800 13px 'Exo 2',sans-serif}
+body.ui2 #recenter{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sh-h) + 16px);z-index:25;background:#111;color:#fff;border:0;border-radius:999px;padding:12px 20px;font:800 12px 'Exo 2',sans-serif;letter-spacing:.18em;box-shadow:0 4px 16px rgba(0,0,0,.22)}
+body.ui2 #recenter[hidden]{display:none}
+
+/* keep the map credit clear of the profile button */
+body.ui2 .maplibregl-ctrl-bottom-right{left:68px}

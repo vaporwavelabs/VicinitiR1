@@ -1,0 +1,45 @@
+const { chromium } = require('playwright');
+const path = require('path');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, geolocation: { latitude: 32.7157, longitude: -117.1611 }, permissions: ['geolocation'], serviceWorkers: 'block' });
+  // Serve the repo straight from disk so the test needs no web server.
+  const fs = require('fs'), ROOT = path.join(__dirname, '..');
+  const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', webmanifest: 'application/manifest+json', bin: 'application/octet-stream' };
+  await ctx.route('http://localhost:8080/**', (r) => {
+    const p = new URL(r.request().url()).pathname, f = path.join(ROOT, p === '/' ? 'index.html' : p);
+    if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'not found' });
+    r.fulfill({ status: 200, contentType: MIME[f.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
+  });
+  const pg = await ctx.newPage(); const errs = [];
+  pg.on('pageerror', (e) => errs.push('PE ' + e.message.slice(0, 200)));
+  pg.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type()[0] + ' ' + m.text().slice(0, 160)); });
+  const box = (s) => pg.evaluate((q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), cs.display === 'none' ? 'NONE' : 'ok']; }, s);
+  const log = (k, o) => console.log(k, JSON.stringify(o));
+  await pg.goto('http://localhost:8080/'); await pg.waitForTimeout(4000);
+  log('BOOT', await pg.evaluate(() => ({ ui2: !!window.UI2, scr: window.UI2 && UI2.screen, auth: document.body.classList.contains('ui2-auth'), inSheet: document.querySelectorAll('#sh-body>section.screen').length, om: typeof window.OfflineMap, V: !!window.__V && Object.keys(__V).filter((k) => __V[k] == null) })));
+  await pg.evaluate(() => __V.go('home')); await pg.waitForTimeout(6000);
+  log('HOME', { sheet: await box('#sheet'), map: await box('#map'), canvas: await box('#map canvas'), rail: await box('#rail'), prof: await box('.u2-prof'), st: await pg.evaluate(() => UI2.state), hasMap: await pg.evaluate(() => !!__V.S.map), me: await pg.evaluate(() => !!__V.S.me), head: await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' ')) });
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/home.png' });
+  await pg.click('#sh-grip'); await pg.waitForTimeout(800);
+  log('OPEN', { sheet: await box('#sheet'), create: await box('#sh-body [data-screen=home] [data-go=create]'), join: await box('#sh-body [data-screen=home] [data-go=join]'), just: await box('#btn-just-ride'), st: await pg.evaluate(() => UI2.state) });
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/home-open.png' });
+  await pg.click('#sh-body [data-screen=home] [data-go=create]'); await pg.waitForTimeout(900);
+  log('CREATE', { scr: await pg.evaluate(() => UI2.screen), sheet: await box('#sheet'), body: await box('#sh-body [data-screen=create]') });
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/create.png' });
+  await pg.click('#u2-x'); await pg.waitForTimeout(600);
+  await pg.click('#rl-pov'); await pg.waitForTimeout(1500); log('POV', await pg.evaluate(() => [__V.S.cam, Math.round(__V.S.map.map.getPitch())]));
+  await pg.click('#rl-ori'); await pg.waitForTimeout(900); log('ORI', await pg.evaluate(() => [UI2.headUp]));
+  await pg.click('#rl-ov'); await pg.waitForTimeout(600); log('OV', { card: await box('#ovsheet .ovs-card'), look: await pg.evaluate(() => document.querySelectorAll('#ovsheet [data-look]').length) });
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/ov.png' });
+  await pg.evaluate(() => { const x = document.getElementById('ovs-x'); if (x) x.click(); });
+  await pg.click('#rl-rc'); await pg.waitForTimeout(500);
+  await pg.evaluate(() => document.getElementById('btn-just-ride').click()); await pg.waitForTimeout(5000);
+  log('RIDE', { scr: await pg.evaluate(() => UI2.screen), riding: await pg.evaluate(() => document.body.classList.contains('riding')), sheet: await box('#sheet'), cluster: await box('#cluster-wrap'), sos: await box('#u2-sos'), canv: await pg.evaluate(() => document.querySelectorAll('#map canvas').length), head: await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' ')) });
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/ride.png' });
+  await pg.click('#sh-grip'); await pg.waitForTimeout(900);
+  log('RIDEOPEN', { sheet: await box('#sheet'), menu: await box('#menu-sheet'), stop: await box('#btn-stop'), vp: await box('#vpanel'), navq: await box('#nav-q') });
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/ride-open.png' });
+  log('ERRS', errs.filter((e) => !/tiles|pmtiles|Failed to load resource/.test(e)).slice(0, 14));
+  await b.close();
+})().catch((e) => { console.log('FATAL', e.message.slice(0, 400)); process.exit(1); });

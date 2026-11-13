@@ -1,0 +1,207 @@
+/* ===== VICINITI UI2: map-first shell ===== */
+(function () {
+  'use strict';
+  const V = window.__V; if (!V || !V.S || window.UI2) return;
+  const S = V.S;
+  const $ = (q, r) => (r || document).querySelector(q), $$ = (q, r) => Array.from((r || document).querySelectorAll(q));
+  const AUTH = ['welcome', 'login', 'signup', 'newpass', 'onboard'];
+  const TTL = { create: 'CREATE RIDE', join: 'JOIN RIDE', lobby: 'LOBBY', groups: 'SUB-GROUPS', maps: 'OFFLINE MAPS', rides: 'MY RIDES', riders: 'RIDERS', rollcall: 'ROLL CALL', emergency: 'EMERGENCY', end: 'RIDE SUMMARY', profile: 'PROFILE', settings: 'SETTINGS' };
+  const U = window.UI2 = { state: 'peek', screen: null, ownMap: false, headUp: localStorage.getItem('headUp') === '1', rcOn: false, prevCam: null, watch: null };
+  const dev = $('#device'); if (!dev) return;
+  document.body.classList.add('ui2');
+  const toast = (t, ms) => { try { V.toast(t, ms); } catch (_) {} };
+  const tap = () => { try { V.fx('tap'); } catch (_) {} };
+  const riding = () => document.body.classList.contains('riding');
+
+  /* MONO map look */
+  try {
+    if (V.HUD_T && !V.HUD_T.includes('mono')) { V.HUD_T.unshift('mono'); V.HUD_N.mono = 'MONO'; if (V.HUD_HELP) V.HUD_HELP.mono = 'Light gray map, white roads, 3D buildings.'; }
+    const ht = $('#hud-themes'); if (ht && !ht.querySelector('[data-hudt=mono]')) { const b = document.createElement('button'); b.dataset.hudt = 'mono'; b.textContent = 'MONO'; b.onclick = () => V.setHudTheme('mono', true); ht.prepend(b); }
+    if (!localStorage.getItem('ui2v')) { localStorage.setItem('ui2v', '1'); V.setHudTheme('mono'); } else V.setHudTheme(S.hudTheme);
+  } catch (_) {}
+
+  /* layout: map layer, right rail, bottom sheet */
+  const mw = $('#mapwrap'); if (mw) dev.prepend(mw);
+  const SV = `viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'`;
+  const ICON = {
+    ov: `<svg ${SV}><path d='M12 3 2 8l10 5 10-5z'/><path d='m2 13 10 5 10-5'/></svg>`,
+    pov: `<svg ${SV}><path d='M3 7.5 12 3l9 4.5-9 4.5z'/><path d='M3 7.5v9L12 21l9-4.5v-9'/><path d='M12 12v9'/></svg>`,
+    ori: `<svg ${SV}><circle cx='12' cy='12' r='9.5'/><path d='M12 4.8l2.7 7.2H9.3z' fill='currentColor' stroke='none'/><path d='M12 19.2 9.3 12h5.4z'/></svg>`,
+    rc: `<svg ${SV}><circle cx='12' cy='12' r='2.4' fill='currentColor'/><circle cx='12' cy='12' r='6.3'/><circle cx='12' cy='12' r='10' stroke-dasharray='2 3'/></svg>`
+  };
+  const rail = document.createElement('div'); rail.id = 'rail';
+  rail.innerHTML = `<button type='button' id='rl-ov' aria-label='Map overlays'>${ICON.ov}</button><button type='button' id='rl-pov' aria-label='Map view'>${ICON.pov}</button><button type='button' id='rl-ori' aria-label='Orientation'>${ICON.ori}</button><button type='button' id='rl-rc' aria-label='Roll call'>${ICON.rc}</button>`;
+  const rec = document.createElement('button'); rec.type = 'button'; rec.id = 'recenter'; rec.textContent = 'RECENTER'; rec.hidden = true;
+  const sh = document.createElement('div'); sh.id = 'sheet';
+  sh.innerHTML = `<div id='sh-grip'><i></i></div><div id='sh-head'></div><div id='sh-body'></div>`;
+  dev.append(rail, rec, sh);
+  const G = $('#sh-grip'), H = $('#sh-head'), B = $('#sh-body');
+  $$('section.screen', dev).forEach((s) => { if (!AUTH.includes(s.dataset.screen)) B.appendChild(s); });
+  const pb = $('#btn-profile'); if (pb) { dev.appendChild(pb); pb.classList.add('u2-prof'); }
+
+  /* units + header */
+  const unit = () => (S.units === 'kmh' ? 'KM/H' : 'MPH');
+  const spd = () => { const v = (S.me && S.me.speed) || 0; return Math.round(S.units === 'kmh' ? v * 3.6 : v * 2.23694); };
+  const dist = (m) => (S.units === 'kmh' ? (m / 1000).toFixed(1) + ' KM' : (m / 1609.344).toFixed(1) + ' MI');
+  function head(n) {
+    if (n === 'home' || n === 'ride') {
+      H.innerHTML = `<div class='u2h'><b class='u2spd' id='u2-spd'>--</b><span class='u2u' id='u2-u'>${unit()}</span><div class='u2meta'><b id='u2-t'></b><small id='u2-s'></small></div>` + (n === 'ride' ? `<button type='button' class='u2sos' id='u2-sos'>SOS</button>` : `<button type='button' class='u2pill' id='u2-go'>RIDE</button>`) + `</div>`;
+      const sos = $('#u2-sos'); if (sos) sos.onclick = () => { const b = $('#btn-sos'); if (b) b.click(); };
+      const g = $('#u2-go'); if (g) g.onclick = () => toggle();
+    } else {
+      H.innerHTML = `<div class='u2h u2g'><b class='u2ttl'>${TTL[n] || String(n).toUpperCase()}</b><button type='button' class='u2x' id='u2-x' aria-label='Close'>✕</button></div>`;
+      $('#u2-x').onclick = () => { tap(); V.go(S.startedAt && (S.ride || S.solo) ? 'ride' : 'home'); };
+    }
+    live();
+  }
+  function live() {
+    const s = $('#u2-spd'); if (!s) return;
+    s.textContent = S.me ? spd() : '--'; $('#u2-u').textContent = unit();
+    const t = $('#u2-t'), sub = $('#u2-s');
+    if (U.screen === 'ride') {
+      const nm = S.ride && (S.ride.name || S.ride.title);
+      t.textContent = S.solo ? 'JUST RIDE' : String(nm || 'GROUP RIDE').toUpperCase();
+      sub.textContent = (S.solo ? '' : ((S.members ? S.members.size : 0) + ' RIDERS · ')) + 'TRIP ' + dist(S.trip || 0);
+    } else {
+      t.textContent = 'VICINITI';
+      sub.textContent = !S.me ? 'LOCATING…' : (S.me.acc ? 'GPS ±' + Math.round(S.units === 'kmh' ? S.me.acc : S.me.acc * 3.281) + (S.units === 'kmh' ? ' M' : ' FT') : 'GPS LOCKED');
+    }
+  }
+
+  /* sheet height */
+  const padB = () => parseFloat(getComputedStyle(sh).paddingBottom) || 0;
+  const peekH = () => G.offsetHeight + H.offsetHeight + padB();
+  const fullH = () => Math.max(peekH(), window.innerHeight - 64);
+  const fitH = () => { const a = $('.screen.active', B); const ch = a ? a.scrollHeight + 24 : 0; return Math.min(fullH(), peekH() + Math.max(120, ch)); };
+  function applyH(h, anim) {
+    h = Math.round(h);
+    sh.style.transition = anim ? 'height .34s cubic-bezier(.2,.8,.2,1)' : 'none';
+    sh.style.height = h + 'px';
+    document.documentElement.style.setProperty('--sh-h', h + 'px');
+    document.body.classList.toggle('u2-tall', h > window.innerHeight * 0.62);
+  }
+  function setState(st, anim) {
+    U.state = st; sh.classList.toggle('open', st !== 'peek');
+    if (st !== 'peek' && U.screen === 'ride') refreshMenu();
+    const h = st === 'peek' ? peekH() : st === 'half' ? Math.max(peekH() + 120, Math.round(window.innerHeight * 0.46)) : fitH();
+    applyH(h, anim !== false);
+  }
+  function toggle() { tap(); setState(U.state === 'peek' ? 'open' : 'peek'); }
+  function refreshMenu() { try { const b = $('#btn-menu'); if (b) b.click(); } catch (_) {} }
+  let drag = null;
+  const down = (e) => { if (e.target.closest('button,input,a,select,textarea,label')) return; drag = { y: e.clientY, h: sh.offsetHeight, t: Date.now(), moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} };
+  const move = (e) => { if (!drag) return; const dy = drag.y - e.clientY; if (Math.abs(dy) > 6) drag.moved = true; if (drag.moved) applyH(Math.min(fullH(), Math.max(peekH(), drag.h + dy)), false); };
+  const up = (e) => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return toggle(); const v = (d.y - e.clientY) / Math.max(1, Date.now() - d.t), h = sh.offsetHeight; let st; if (v > 0.45) st = 'open'; else if (v < -0.45) st = 'peek'; else st = h > (peekH() + fitH()) / 2 ? 'open' : 'peek'; setState(st); };
+  [G, H].forEach((el) => { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { if (drag) { drag = null; setState(U.state); } }); });
+  window.addEventListener('resize', () => setState(U.state, false));
+
+  /* map: always on screen */
+  const R = Math.PI / 180;
+  const hav = (a, c) => { const x = Math.sin((c.latitude - a.lat) * R / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(c.latitude * R) * Math.sin((c.longitude - a.lng) * R / 2) ** 2; return 12742000 * Math.asin(Math.sqrt(x)); };
+  const brg = (a, c) => { const l1 = a.lat * R, l2 = c.latitude * R, dn = (c.longitude - a.lng) * R; return (Math.atan2(Math.sin(dn) * Math.cos(l2), Math.cos(l1) * Math.sin(l2) - Math.sin(l1) * Math.cos(l2) * Math.cos(dn)) / R + 360) % 360; };
+  const cam = (force) => { try { if (S.me && S.map) V.applyCam(!!force); } catch (_) {} };
+  function comp() { const m = S.map && S.map.map, i = $('#rl-ori svg'); if (m && i) i.style.transform = 'rotate(' + (-m.getBearing()) + 'deg)'; }
+  function wrap() {
+    const m = S.map && S.map.map; if (!m || m.__u2) return; m.__u2 = 1;
+    const ease = m.easeTo.bind(m);
+    m.easeTo = function (o, ...r) { if (o && o.bearing !== undefined) o = Object.assign({}, o, { bearing: U.headUp ? ((S.me && S.me.heading) || 0) : 0 }); return ease(o, ...r); };
+    m.on('rotate', comp); comp();
+    const hud = () => { try { S.map.setHud(S.hudTheme); } catch (_) {} };
+    hud(); m.once('load', hud); m.once('idle', hud);
+  }
+  async function ensureMap() {
+    if (S.map || U.mapBusy || riding() || !window.OfflineMap) return;
+    U.mapBusy = true;
+    try {
+      const c = S.me ? [S.me.lng, S.me.lat] : [-117.16, 32.72];
+      const m = await window.OfflineMap.create('map', { center: c, zoom: S.me ? 15 : 11, onlineFallbackUrl: localStorage.getItem('pmtiles') || null });
+      if (S.map || riding()) { try { m.remove(); } catch (_) {} }
+      else {
+        S.map = m; U.ownMap = true;
+        try { V.camInit(); } catch (_) {} try { V.setHudTheme(S.hudTheme); } catch (_) {}
+        wrap();
+        if (S.me) { try { m.setPosition(S.me.lat, S.me.lng, S.me.heading, { trail: false }); } catch (_) {} cam(true); }
+      }
+    } catch (e) { console.warn('ui2 map', e); }
+    U.mapBusy = false;
+  }
+  function adoptMap() {
+    U.ownMap = false;
+    try { const r = S.ride; if (r && r.meeting_lat != null) S.map.setMeetingSpot(r.meeting_lat, r.meeting_lng, r.meeting_label || 'MEET'); if (r && r.route_geojson) S.map.setRoute(r.route_geojson); } catch (_) {}
+    try { V.camInit(); V.setHudTheme(S.hudTheme); } catch (_) {}
+  }
+  function startGps() { if (U.watch != null || !navigator.geolocation) return; U.watch = navigator.geolocation.watchPosition(fix, () => {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 }); }
+  function stopGps() { if (U.watch != null) { navigator.geolocation.clearWatch(U.watch); U.watch = null; } }
+  function fix(p) {
+    if (riding() || S.watch || S.demo || S.lobbyWatch != null) return;
+    const c = p.coords, L = U.last; let hd = c.heading, v = c.speed;
+    if ((v == null || isNaN(v)) && L) { const dt = (Date.now() - L.t) / 1000; v = dt > 0 ? hav(L, c) / dt : 0; }
+    v = Math.max(0, v || 0);
+    if ((hd == null || isNaN(hd)) && L && v > 1) hd = brg(L, c);
+    if (hd == null || isNaN(hd)) hd = (S.me && S.me.heading) || 0;
+    S.me = { lat: c.latitude, lng: c.longitude, speed: v, heading: hd, acc: c.accuracy, t: Date.now() };
+    U.last = { lat: c.latitude, lng: c.longitude, t: Date.now() };
+    try { if (S.map) S.map.setPosition(c.latitude, c.longitude, hd, { trail: false }); } catch (_) {}
+    cam(!U.fixed); if (S.map) U.fixed = true; live();
+  }
+
+  /* right rail */
+  const OVS = $('#ovsheet');
+  function look() {
+    const card = OVS && $('.ovs-card', OVS); if (!card || $('.u2-look', card)) return;
+    const d = document.createElement('div'); d.className = 'u2-look';
+    d.innerHTML = `<div class='ovs-sub'>MAP LOOK</div><div class='ovs-chips'>` + V.HUD_T.map((t) => `<button type='button' data-look='${t}' class='${S.hudTheme === t ? 'on' : ''}'>${V.HUD_N[t] || t}</button>`).join('') + `</div>`;
+    const h = $('.ovs-h', card); if (h) h.after(d); else card.prepend(d);
+    d.addEventListener('click', (e) => { const b = e.target.closest('[data-look]'); if (!b) return; e.stopPropagation(); V.setHudTheme(b.dataset.look, true); $$('[data-look]', d).forEach((x) => x.classList.toggle('on', x === b)); });
+  }
+  if (OVS) new MutationObserver(look).observe(OVS, { childList: true });
+  function free() { S.camFree = false; S.camFocus = null; try { V.setFollowUI && V.setFollowUI(true); } catch (_) {} cam(true); }
+  function endRc() { U.rcOn = false; if (U.prevCam) { S.cam = U.prevCam; U.prevCam = null; } free(); }
+  function syncRail() { $('#rl-pov').classList.toggle('on', S.cam === 'chase'); $('#rl-ori').classList.toggle('on', U.headUp); $('#rl-rc').classList.toggle('on', U.rcOn); }
+  $('#rl-ov').onclick = () => { tap(); try { if (V.openOV) V.openOV(); else $('#btn-overlay').click(); } catch (_) {} look(); };
+  $('#rl-pov').onclick = () => { tap(); if (U.rcOn) endRc(); S.cam = S.cam === 'bird' ? 'chase' : 'bird'; localStorage.setItem('cam', S.cam); free(); toast(S.me ? (S.cam === 'bird' ? 'BIRD’S-EYE VIEW' : 'FOLLOW VIEW') : 'WAITING FOR GPS', 1100); syncRail(); };
+  $('#rl-ori').onclick = () => { tap(); U.headUp = !U.headUp; localStorage.setItem('headUp', U.headUp ? '1' : '0'); free(); if (!S.me) { try { S.map.map.easeTo({ bearing: 0, duration: 400 }); } catch (_) {} } toast(U.headUp ? 'HEADING UP' : 'NORTH UP', 1000); syncRail(); };
+  $('#rl-rc').onclick = () => {
+    tap();
+    if (!S.ride || S.solo) return toast('ROLL CALL WORKS IN A GROUP RIDE', 1600);
+    if (U.rcOn) { endRc(); V.go(S.startedAt ? 'ride' : 'lobby'); }
+    else {
+      U.rcOn = true; U.prevCam = S.cam; S.cam = 'radius';
+      try { if (V.OV && !V.OV.ring) { V.OV.ring = true; if (V.saveOV) V.saveOV(); if (V.applyOV) V.applyOV(); } } catch (_) {}
+      free(); V.go('rollcall');
+    }
+    syncRail();
+  };
+  rec.onclick = () => { tap(); free(); };
+
+  /* follow the app's screen changes */
+  function onScreen(n) {
+    const prev = U.screen; U.screen = n;
+    const auth = !n || AUTH.includes(n);
+    document.body.classList.toggle('ui2-auth', auth);
+    liveCls();
+    if (auth) { stopGps(); return; }
+    startGps(); ensureMap();
+    if (U.rcOn && n !== 'rollcall' && n !== 'riders') endRc();
+    head(n);
+    if (n === 'ride' && U.ownMap && S.map) adoptMap();
+    B.scrollTop = 0;
+    const st = n === 'home' || n === 'ride' ? 'peek' : (n === 'rollcall' && U.rcOn ? 'half' : 'open');
+    requestAnimationFrame(() => setState(st, !!prev && !AUTH.includes(prev)));
+    syncRail();
+  }
+  const cur = () => { const a = $('.screen.active'); return a ? a.dataset.screen : null; };
+  const mo = new MutationObserver(() => { const n = cur(); if (n !== U.screen) onScreen(n); });
+  $$('.screen').forEach((s) => mo.observe(s, { attributes: true, attributeFilter: ['class'] }));
+  const liveCls = () => document.body.classList.toggle('u2-live', riding() || !!(S.startedAt && (S.ride || S.solo)));
+  setInterval(() => {
+    liveCls();
+    if (!U.screen || AUTH.includes(U.screen)) return;
+    wrap(); live();
+    try { if (S.map && S.map.hud && S.map.hud() !== S.hudTheme && S.map.map.getLayer('bg')) S.map.setHud(S.hudTheme); } catch (_) {}
+    rec.hidden = !(S.map && S.camFree);
+    if (!S.map && !U.mapBusy && !riding()) ensureMap();
+    if (!drag) { const h = U.state === 'open' ? fitH() : U.state === 'peek' ? peekH() : null; if (h != null && Math.abs(h - sh.offsetHeight) > 6) applyH(h, true); }
+  }, 1000);
+  onScreen(cur()); syncRail();
+})();

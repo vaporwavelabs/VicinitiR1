@@ -1,28 +1,595 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-g" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>VICINITI - Group Ride Tracker</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
-    <style>
-      body {
-        font-family: 'Inter', sans-serif;
-      }
-    </style>
-  <script type="importmap">
-{
-  "imports": {
-    "react": "https://aistudiocdn.com/react@^19.2.0",
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
-    "react/": "https://aistudiocdn.com/react@^19.2.0/",
-    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.29.1"
-  }
-}
-</script>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>VICINITI</title>
+<meta property="og:title" content="VICINITI — Group Ride System">
+<meta property="og:description" content="Meet up, follow the leader, nobody left behind.">
+<meta property="og:image" content="https://viciniti.vercel.app/logo.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@500;700&family=Exo+2:wght@300;400;700&family=Share+Tech+Mono&family=Doto:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/ui2.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
-  <body class="bg-gray-900 text-white overflow-hidden h-screen">
-    <div id="root" class="h-full"></div>
-  </body>
+<body>
+<div id="device">
+  <header id="topbar">
+    <span class="brand">VICINITI</span><span class="sub">GROUP RIDE SYSTEM</span>
+    <span id="online-led" class="led" title="connection"></span>
+    <button id="btn-theme" class="chip" aria-label="Toggle light/dark">◐</button>
+    <button id="btn-profile" class="chip" aria-label="Profile"><span class="av" id="top-av" hidden></span><span id="top-p">P</span></button>
+  </header>
+
+  <!-- WELCOME / LOGIN -->
+  <section data-screen="welcome" class="screen welcome2">
+    <div class="wl-bg" id="wl-bg"></div>
+    <span id="w-status" class="w-status"></span>
+    <div class="wl-body">
+      <div class="panel invite" id="w-invite" hidden>
+        <div class="inv-kicker">YOU'RE INVITED TO A RIDE OUT</div>
+        <div class="inv-ride" id="w-inv-name">—</div>
+        <div class="inv-rows" id="w-inv-meta"></div>
+        <div class="inv-code">RIDE CODE <b id="w-inv-code">----</b></div>
+      </div>
+      <div class="wl-tag">Meet up. Follow the leader. Nobody left behind.</div>
+      <div class="wl-keys">
+        <button class="wl-btn wl-primary" id="w-signup" data-go="signup" type="button">SIGN UP</button>
+        <button class="wl-btn wl-google" id="w-google" type="button"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>CONTINUE WITH GOOGLE</button>
+        <button class="wl-btn wl-fb" id="w-facebook" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#fff" d="M24 12.07C24 5.41 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.04V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.5c-1.5 0-1.96.93-1.96 1.89v2.26h3.33l-.53 3.5h-2.8V24C19.62 23.1 24 18.1 24 12.07"/></svg>CONTINUE WITH FACEBOOK</button>
+        <button class="wl-btn wl-email" data-go="login" type="button">✉&nbsp; SIGN IN WITH EMAIL</button>
+        <button class="wl-demo" id="btn-demo" type="button">Try a demo ride</button>
+      </div>
+    </div>
+  </section>
+
+  <section data-screen="login" class="screen">
+    <div class="panel form">
+      <label>EMAIL<input id="li-email" type="email" autocomplete="email" inputmode="email"></label>
+      <label>PASSWORD<input id="li-pass" type="password" autocomplete="current-password"></label>
+      <div class="err" id="li-err"></div>
+    </div>
+    <div class="keys">
+      <button class="key wide primary" id="btn-login">SIGN IN</button>
+      <button class="key wide ghost" id="btn-magic">EMAIL ME A LINK</button>
+      <button class="key wide ghost" id="btn-forgot">FORGOT PASSWORD?</button>
+      <button class="key wide ghost" data-go="welcome">BACK</button>
+    </div>
+  </section>
+
+  <section data-screen="newpass" class="screen">
+    <div class="panel form">
+      <div class="share-title">SET A NEW PASSWORD</div>
+      <label>NEW PASSWORD<input id="np-pass" type="password" autocomplete="new-password"></label>
+      <label>CONFIRM PASSWORD<input id="np-pass2" type="password" autocomplete="new-password"></label>
+      <div class="err" id="np-err"></div>
+    </div>
+    <div class="keys">
+      <button class="key wide primary" id="btn-newpass">SAVE PASSWORD</button>
+    </div>
+  </section>
+
+  <section data-screen="onboard" class="screen">
+    <div class="ob-steps"><i data-ob="1" class="on"></i><i data-ob="2"></i><i data-ob="3"></i></div>
+    <div class="ob-step" id="ob-1">
+      <div class="panel form">
+        <div class="share-title">STEP 1 · YOUR RIDER PROFILE</div>
+        <div class="ob-me"><span class="av av-lg" id="ob-av"></span><label style="flex:1">RIDER NAME<input id="ob-name" autocomplete="nickname"></label></div>
+        <div class="share-title">PICK YOUR AVATAR</div>
+        <div class="av-grid" id="ob-avatars"></div>
+        <label>VEHICLE
+          <div class="seg" id="ob-vehicle"><button data-v="ebike">E-BIKE</button><button data-v="emoto">E-MOTO</button><button data-v="motorbike" class="on">MOTO</button><button data-v="auto">AUTO</button></div>
+        </label>
+        <label>EMERGENCY CONTACT (OPTIONAL)<input id="ob-ecn" placeholder="Name"></label>
+        <input id="ob-ecp" type="tel" inputmode="tel" placeholder="Phone">
+      </div>
+      <div class="keys">
+        <button class="key wide primary" id="ob-next1">NEXT</button>
+      </div>
+    </div>
+    <div class="ob-step" id="ob-2" hidden>
+      <div class="panel form">
+        <div class="share-title">STEP 2 · MAPS FOR NO-SIGNAL ROADS</div>
+        <div class="ob-text">Save the map for the area you ride so it still works in canyons with no signal.</div>
+        <div class="lcd-row"><span>AREA</span><span id="ob-map-area">AROUND YOU</span></div>
+        <div class="seg" id="ob-radius"><button data-r="10">10 MI</button><button data-r="25" class="on">25 MI</button><button data-r="50">50 MI</button></div>
+        <div class="mono dim" id="ob-map-est">—</div>
+        <button class="key wide primary" id="ob-dl">DOWNLOAD MAP</button>
+        <div class="bar"><i id="ob-bar"></i></div>
+        <div class="mono dim" id="ob-prog"></div>
+      </div>
+      <div class="keys grid2">
+        <button class="key ghost" id="ob-other">OTHER AREA</button>
+        <button class="key" id="ob-next2">NEXT</button>
+      </div>
+    </div>
+    <div class="ob-step" id="ob-3" hidden>
+      <div class="panel form">
+        <div class="share-title">STEP 3 · RIDE ALERTS</div>
+        <div class="ob-text">Get roll-out reminders, roll calls, and SOS alerts even when the app is closed.</div>
+        <div class="ob-text dim" id="ob-ios" hidden>On iPhone: tap Share → Add to Home Screen, then open Viciniti from your home screen to turn on alerts.</div>
+        <button class="key wide primary" id="ob-push">TURN ON ALERTS</button>
+      </div>
+      <div class="keys"><button class="key wide" id="ob-finish">FINISH</button></div>
+    </div>
+    <button class="key wide ghost ob-skip" id="ob-skip">SKIP SETUP — JUST RIDE</button>
+  </section>
+
+  <section data-screen="signup" class="screen">
+    <div class="panel form">
+      <label>RIDER NAME<input id="su-name" autocomplete="nickname"></label>
+      <label>EMAIL<input id="su-email" type="email" autocomplete="email" inputmode="email"></label>
+      <label>PASSWORD<input id="su-pass" type="password" autocomplete="new-password"></label>
+      <div class="err" id="su-err"></div>
+    </div>
+    <div class="keys">
+      <button class="key wide primary" id="btn-signup">CREATE ACCOUNT</button>
+      <button class="key wide ghost" data-go="welcome">BACK</button>
+    </div>
+  </section>
+
+  <!-- HOME -->
+  <section data-screen="home" class="screen">
+    <div class="lcd panel">
+      <div class="lcd-row"><span>RIDER</span><span id="h-name">—</span></div>
+      <div class="lcd-row"><span>GPS</span><span id="h-gps">SEARCHING</span></div>
+      <div class="lcd-row"><span>OFFLINE MAP</span><span id="h-map">NOT STORED</span></div>
+      <div class="lcd-row"><span>ACTIVE RIDE</span><span id="h-ride">NONE</span></div>
+    </div>
+    <div class="keys grid2">
+      <button class="key tall primary" data-go="create">CREATE<br>RIDE</button>
+      <button class="key tall" data-go="join">JOIN<br>RIDE</button>
+      <button class="key wide accent" id="btn-just-ride">JUST RIDE</button>
+      <button class="key wide" id="btn-resume" hidden>RESUME RIDE</button>
+    </div>
+    <div class="keys grid4 minor">
+      <button class="key small ghost" data-go="rides">MY RIDES</button>
+      <button class="key small ghost" data-go="maps">MAPS</button>
+      <a class="key small ghost" href="./speedometer/" style="text-decoration:none;display:flex;align-items:center;justify-content:center">SPEEDO</a>
+      <button class="key small ghost" data-go="settings">SETTINGS</button>
+    </div>
+  </section>
+
+  <!-- CREATE RIDE -->
+  <section data-screen="create" class="screen crw">
+    <div class="crw-top">
+      <button class="crw-back" id="crw-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="crw-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <span class="crw-stepname" id="crw-stepname">RIDE START</span>
+    </div>
+
+    <!-- STEP 1 · RIDE START -->
+    <div class="crw-step" data-step="1">
+      <label class="crw-title"><input id="cr-name" placeholder="Ride Name" maxlength="60" autocomplete="off"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></label>
+      <div class="crw-card">
+        <div class="crw-head"><span class="crw-ic"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.6 7-12a7 7 0 0 0-14 0c0 5.4 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg></span><span>Start</span></div>
+        <label><input id="cr-meet" placeholder="Meeting spot or address" autocomplete="off"></label>
+        <div class="row2 crw-tools">
+          <button class="key small" id="cr-usegps" type="button">USE MY LOCATION</button>
+          <button class="key small" id="cr-find" type="button">FIND</button>
+          <span class="mono dim" id="cr-meet-coords">no coords</span>
+        </div>
+      </div>
+      <div id="cr-stops" class="cr-stops"></div>
+      <button class="crw-card crw-add" id="cr-add-stop" type="button">+ Pit Stop</button>
+      <div class="crw-card">
+        <div class="crw-head"><span class="crw-ic"><svg viewBox="0 0 24 24"><path d="M5 22V3"/><path d="M5 4c4-2 7 2 13 0v9c-6 2-9-2-13 0"/></svg></span><span>End</span></div>
+        <label><input id="cr-end" placeholder="Where the ride ends" autocomplete="off"></label>
+        <div class="row2 crw-tools">
+          <button class="key small" id="cr-end-same" type="button">SAME AS START</button>
+          <button class="key small" id="cr-end-find" type="button">FIND</button>
+          <span class="mono dim" id="cr-end-coords">no coords</span>
+        </div>
+      </div>
+      <button class="crw-card crw-row" id="crw-dt" type="button"><span class="crw-lbl">Date &amp; Time</span><b id="crw-dt-v">—</b></button>
+      <button class="crw-next" type="button" data-next="2">Next</button>
+    </div>
+
+    <!-- STEP 2 · DATE & TIME -->
+    <div class="crw-step" data-step="2" hidden>
+      <h2 class="crw-h">Date &amp; Time</h2>
+      <div class="crw-card"><div class="seg"><button class="on" data-when="now" type="button">RIDE NOW</button><button data-when="later" type="button">SCHEDULE</button></div></div>
+      <div class="when-wrap" id="cr-when-wrap">
+        <label class="crw-card crw-row"><span class="crw-lbl">Date</span><input id="cr-date" type="date"></label>
+        <label class="crw-card crw-row"><span class="crw-lbl">Meet up time</span><input id="cr-checkin" type="time" step="300"></label>
+        <label class="crw-card crw-row"><span class="crw-lbl">Roll out time</span><input id="cr-time" type="time" step="300"></label>
+        <div class="crw-card" id="cr-remind-row"><span class="crw-lbl">Remind riders before roll out</span>
+          <div class="seg" id="cr-remind"><button data-m="0" type="button">OFF</button><button data-m="30" type="button">30 MIN</button><button data-m="60" class="on" type="button">1 HR</button><button data-m="120" type="button">2 HR</button><button data-m="custom" type="button">OTHER</button></div>
+          <label id="cr-remind-wrap" hidden><span class="crw-lbl">Minutes before</span><input id="cr-remind-min" type="number" min="5" max="2880" step="5" value="45" inputmode="numeric"></label>
+        </div>
+      </div>
+      <button class="crw-next" type="button" data-next="3">Next</button>
+    </div>
+
+    <!-- STEP 3 · RIDE DETAILS -->
+    <div class="crw-step" data-step="3" hidden>
+      <h2 class="crw-h">Ride Details</h2>
+      <button class="crw-card crw-big" id="crw-team-open" type="button">Create team <b>+</b></button>
+      <div id="crw-teams"></div>
+      <button class="crw-card crw-add" id="crw-team-add" type="button" hidden>Add team +</button>
+      <button class="crw-card crw-big" id="crw-more-open" type="button">Additional ride details <b id="crw-more-ic">+</b></button>
+      <div class="crw-card crw-more" id="crw-more" hidden>
+        <label><span class="crw-lbl">Left-behind radius (ft)</span>
+          <div class="row2"><input id="cr-radius" type="range" min="100" max="2000" step="50" value="200"><span class="mono" id="cr-radius-v">200</span></div></label>
+        <label><span class="crw-lbl">Check-in radius (ft)</span>
+          <div class="row2"><input id="cr-cradius" type="range" min="100" max="3000" step="50" value="300"><span class="mono" id="cr-cradius-v">300</span></div></label>
+        <label><span class="crw-lbl">Notes for riders</span><textarea id="cr-notes" rows="3" placeholder="Route, gas stops, gear…"></textarea></label>
+        <label class="check"><input id="cr-public" type="checkbox"> Public: riders nearby can find it</label>
+      </div>
+      <div class="crw-card crw-sim">
+        <label class="crw-simrow"><span><b>Simulation mode</b><small>Practice the whole ride with 10 simulated riders. Nothing is saved or sent.</small></span><input type="checkbox" id="cr-sim"></label>
+        <div id="cr-sim-opts" hidden><span class="crw-lbl">You ride as</span><div class="seg" id="cr-sim-role"><button class="on" data-r="leader" type="button">LEADER</button><button data-r="follower" type="button">FOLLOWER</button></div></div>
+      </div>
+      <button class="crw-next" type="button" data-next="4">Ride Summary</button>
+    </div>
+
+    <!-- STEP 4 · RIDE SUMMARY -->
+    <div class="crw-step" data-step="4" hidden>
+      <div class="crw-sumhead"><h2 id="crw-sum-title">Group Ride</h2><button class="crw-pen" id="crw-edit" type="button" aria-label="Edit ride"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></button></div>
+      <div class="crw-map"><svg id="crw-map" viewBox="0 0 320 210" preserveAspectRatio="xMidYMid slice"></svg><span id="crw-map-msg" hidden>Use FIND on Start and End to preview the route</span></div>
+      <div class="crw-card"><b class="crw-sname" id="crw-sum-name">Group Ride</b><small class="crw-when" id="crw-sum-when">—</small><div class="crw-route" id="crw-sum-route"></div></div>
+      <div class="crw-card"><span class="crw-lbl">Teams</span><div class="crw-tlist" id="crw-sum-teams"></div></div>
+      <div class="err" id="cr-err"></div>
+      <button class="crw-next" id="btn-create" type="button">Save</button>
+      <button class="key wide primary" id="crw-lobby" type="button" hidden>OPEN RIDE LOBBY</button>
+      <button class="key wide ghost" id="btn-cancel-ride" type="button" hidden>CANCEL THIS RIDE</button>
+      <div class="crw-card crw-share">
+        <span class="crw-lbl">Share via</span>
+        <div class="crw-sharerow">
+          <button type="button" data-cshare="text"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><small>Text</small></button>
+          <button type="button" data-cshare="email"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><small>Email</small></button>
+          <button type="button" data-cshare="facebook"><b>f</b><small>Facebook</small></button>
+          <button type="button" data-cshare="instagram"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r=".9"/></svg><small>Instagram</small></button>
+          <button type="button" data-cshare="x"><b>𝕏</b><small>X</small></button>
+        </div>
+        <small class="dim" id="crw-share-hint">Save the ride first, then share the invite and flyer.</small>
+      </div>
+    </div>
+    <button id="btn-create-back" type="button" hidden></button>
+  </section>
+
+  <!-- RIDE CREATED / LOBBY -->
+  <section data-screen="lobby" class="screen">
+    <div class="lcd panel">
+      <div class="lcd-row"><span>RIDE</span><span id="lb-name">—</span></div>
+      <div class="code-block">
+        <div><small>RIDER CODE</small><b id="lb-code">----</b></div>
+        <div><small>SPECTATOR</small><b id="lb-spec">------</b></div>
+      </div>
+      <div class="lcd-row"><span>MEET</span><span id="lb-meet">—</span></div>
+      <div class="lcd-row"><span>RADIUS</span><span id="lb-radius">—</span></div>
+      <div class="lcd-row"><span>WHEN</span><span id="lb-when">NOW</span></div>
+      <div class="lcd-row" id="lb-row-checkin" hidden><span>CHECK-IN</span><span id="lb-checkin">—</span></div>
+      <div class="lcd-row" id="lb-row-rollout" hidden><span>ROLL OUT</span><span id="lb-rollout">—</span></div>
+      <div class="lcd-row" id="lb-row-route" hidden><span>ROUTE</span><span id="lb-route" class="lb-notes">—</span></div>
+      <div class="lcd-row" id="lb-row-end" hidden><span>ENDS</span><span id="lb-end">—</span></div>
+      <div class="lcd-row" id="lb-row-notes" hidden><span>NOTES</span><span id="lb-notes" class="lb-notes">—</span></div>
+      <div class="lcd-row"><span>STATUS</span><span id="lb-status">—</span></div>
+    </div>
+    <div class="panel share-sheet" id="share-sheet" hidden>
+      <div class="share-title">SHARE EVENT</div>
+      <div class="share-grid">
+        <div class="ctl"><button class="rbtn" data-share="flyer" aria-label="Share flyer image" style="color:#ff3b2a"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg></button><small>FLYER</small></div>
+        <div class="ctl"><button class="rbtn" data-share="text" aria-label="Text message"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button><small>TEXT</small></div>
+        <div class="ctl"><button class="rbtn" data-share="native" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg></button><small>SHARE</small></div>
+        <div class="ctl"><button class="rbtn" data-share="print" aria-label="Print"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg></button><small>PRINT</small></div>
+        <div class="ctl"><button class="rbtn" data-share="ics" aria-label="Add to calendar"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></button><small>CALENDAR</small></div>
+        <div class="ctl"><button class="rbtn" data-share="whatsapp" aria-label="WhatsApp" style="color:#25d366"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9c0 3 3 6 6 6"/></svg></button><small>WHATSAPP</small></div>
+        <div class="ctl"><button class="rbtn" data-share="facebook" aria-label="Facebook" style="color:#1877f2"><b>f</b></button><small>FACEBOOK</small></div>
+        <div class="ctl"><button class="rbtn" data-share="x" aria-label="X"><b>𝕏</b></button><small>X</small></div>
+        <div class="ctl"><button class="rbtn" data-share="copy" aria-label="Copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button><small>COPY</small></div>
+      </div>
+      <pre class="share-preview" id="share-preview"></pre>
+    </div>
+    <button class="key wide alert-cta" id="lb-push" hidden>🔔 TURN ON RIDE ALERTS</button>
+    <div class="panel">
+      <div class="share-title">MY STATUS <span id="lb-mystatus" class="pill-st">GOING</span></div>
+      <div class="share-grid st-grid">
+        <div class="ctl"><button class="rbtn" data-st="on_way" aria-label="On my way" style="color:var(--ok)"><svg viewBox="0 0 24 24"><path d="M5 12h12M13 6l6 6-6 6"/></svg></button><small>ON MY WAY</small></div>
+        <div class="ctl"><button class="rbtn" data-st="late" aria-label="Running late" style="color:var(--warn)"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></button><small>LATE</small></div>
+        <div class="ctl"><button class="rbtn" data-st="cancel" aria-label="Cancel" style="color:var(--bad)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/></svg></button><small>CAN'T MAKE IT</small></div>
+        <div class="ctl"><button class="rbtn" data-st="message" aria-label="Message"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button><small>MESSAGE</small></div>
+      </div>
+    </div>
+    <div class="panel feed" id="lb-feed-wrap" hidden><div class="share-title">UPDATES</div><div id="lb-feed"></div></div>
+    <div class="panel list" id="lb-members"></div>
+    <div class="keys grid2">
+      <button class="key" id="btn-share">SHARE EVENT</button>
+      <button class="key" id="btn-lobby-rollcall">ROLL CALL</button>
+      <button class="key host-only" id="btn-edit-ride">EDIT RIDE</button>
+      <button class="key host-only" id="btn-groups">GROUPS</button>
+      <button class="key wide host-only" id="btn-remind">SEND REMINDER NOW</button>
+      <button class="key wide primary" id="btn-start">ROLL CALL &amp; START</button>
+      <button class="key wide ghost" id="btn-leave-lobby">LEAVE</button>
+    </div>
+  </section>
+
+  <!-- GROUPS (host) -->
+  <section data-screen="groups" class="screen">
+    <div class="panel form">
+      <div class="share-title">NEW GROUP</div>
+      <label>GROUP NAME<input id="gr-name" placeholder="Group A · Fast pack"></label>
+      <div class="swatches" id="gr-colors"></div>
+      <button class="key wide" id="btn-gr-add">ADD GROUP</button>
+    </div>
+    <div class="panel list" id="gr-list"></div>
+    <div class="panel list" id="gr-members"></div>
+    <div class="keys"><button class="key wide ghost" id="btn-gr-back">BACK TO RIDE</button></div>
+  </section>
+
+  <!-- JOIN -->
+  <section data-screen="join" class="screen">
+    <div class="panel form">
+      <label>RIDE CODE<input id="jn-code" placeholder="7K2Q or spectator code" autocapitalize="characters" maxlength="8"></label>
+      <div class="err" id="jn-err"></div>
+    </div>
+    <div class="keys minor">
+      <button class="key wide primary" id="btn-join">JOIN WITH CODE</button>
+    </div>
+    <div class="panel form">
+      <div class="share-title">FIND RIDES NEAR</div>
+      <div class="seg" id="nr-mode"><button data-nm="me" class="on">NEAR ME</button><button data-nm="place">ZIP / PLACE</button><button data-nm="map">TAP MAP</button></div>
+      <div class="row2" id="nr-place-wrap" hidden><input id="nr-place" placeholder="ZIP code or city" style="flex:1"><button class="key small" id="nr-go">SEARCH</button></div>
+      <div class="seg" id="nr-radius"><button data-r="10">10 MI</button><button data-r="25" class="on">25 MI</button><button data-r="50">50 MI</button><button data-r="100">100 MI</button></div>
+      <div class="viewfinder nr-map" id="nr-mapwrap"><div id="nr-map"></div><div class="vf-hint" id="nr-hint">Tap the map to search there</div></div>
+      <div class="mono dim" id="nr-status">Searching near you…</div>
+      <div class="list" id="nr-list"></div>
+    </div>
+    <div class="keys">
+      <button class="key wide ghost" data-go="home">BACK</button>
+    </div>
+  </section>
+
+  <!-- OFFLINE MAPS -->
+  <section data-screen="maps" class="screen">
+    <div class="panel form">
+      <div class="share-title">DOWNLOAD MAPS FOR OFFLINE RIDING</div>
+      <div class="seg" id="mp-mode"><button data-mm="me" class="on">AROUND ME</button><button data-mm="place">ZIP / PLACE</button></div>
+      <div class="row2" id="mp-place-wrap" hidden><input id="mp-place" placeholder="ZIP, city, or landmark" style="flex:1"><button class="key small" id="mp-go">SEARCH</button></div>
+      <div class="list" id="mp-results"></div>
+      <div class="lcd-row"><span>AREA</span><span id="mp-center">—</span></div>
+      <label>HOW FAR AROUND
+        <div class="seg" id="mp-radius"><button data-r="10">10 MI</button><button data-r="25" class="on">25 MI</button><button data-r="50">50 MI</button><button data-r="100">100 MI</button></div>
+      </label>
+      <div class="mono dim" id="mp-est">—</div>
+      <button class="key wide primary" id="btn-mp-dl">DOWNLOAD THIS AREA</button>
+      <div class="bar"><i id="mp-bar"></i></div>
+      <div class="row2"><span class="mono dim" id="mp-prog"></span><button class="key small ghost" id="btn-mp-stop" hidden>STOP</button></div>
+    </div>
+    <div class="panel">
+      <div class="share-title">SAVED AREAS <span class="mono dim" id="mp-usage"></span></div>
+      <div class="list" id="mp-areas"><div class="dim">None yet</div></div>
+    </div>
+    <details class="panel adv">
+      <summary class="share-title">ADVANCED · MAP SERVER</summary>
+      <div class="form" style="margin-top:12px">
+        <label>YOUR .PMTILES URL (OPTIONAL)<input id="st-pmtiles" placeholder="https://maps.yoursite.com/socal.pmtiles"></label>
+        <div class="mono dim" id="mp-src">Using OpenFreeMap (free, worldwide)</div>
+        <button class="key small" id="btn-mp-src">SAVE SOURCE</button>
+      </div>
+    </details>
+    <div class="keys"><button class="key wide ghost" id="btn-mp-back">BACK</button></div>
+  </section>
+
+  <!-- MY RIDES -->
+  <section data-screen="rides" class="screen">
+    <div class="panel list" id="rides-list"><div class="dim">loading…</div></div>
+    <div class="keys"><button class="key wide ghost" data-go="home">BACK</button></div>
+  </section>
+
+  <!-- IN RIDE -->
+  <section data-screen="ride" class="screen ride">
+    <div id="mapwrap" class="ride-map">
+      <div id="map"></div>
+      <div class="vf-hud"><span class="vf-left"><span id="vf-meet" class="vf-chip">MEET —</span><span id="hud-time" class="vf-chip hud-time">0:00:00</span></span><span class="vf-btns"><button id="vf-follow" class="vf-btn">FOLLOW ●</button><button id="vf-3d" class="vf-btn">3D</button><button id="vf-mini" class="vf-btn" aria-label="Minimal HUD">MINI</button><button id="fs-map" class="vf-btn">⛶ FULL</button></span></div>
+      <div id="hud" class="hud" hidden aria-live="off">
+        <div class="hud-dist" id="hud-dist">—</div>
+        <div class="hud-tape"><b id="hud-card">—</b><span class="tape-brk l"></span><div class="tape-win"><div class="tape-strip" id="tape-strip"></div><i class="tape-cur"></i></div><span class="tape-brk r"></span></div>
+        <div class="hud-an"><span>ANALYZE</span><i></i><em id="hud-an">SCANNING</em></div>
+        <div class="hud-next" id="hud-next" hidden><b id="hud-arrow">↑</b><span><em id="hud-ndist">—</em><span id="hud-ntxt"></span></span></div>
+        <div class="hud-log" id="hud-log"></div>
+        <div class="hud-read">
+          <div id="hud-spd">0 MPH / 0.0 KMH / 0 CM/H</div>
+          <div id="hud-ll">LAT — LON —</div>
+          <div id="hud-eta">DIST TO TARGET: —</div>
+          <div id="hud-tgt">TARGET: NONE · SET ONE IN MENU</div>
+          <div id="hud-hdg">HEADING —</div>
+        </div>
+        <div class="hud-scan"></div>
+      </div>
+      <div id="map-ov" class="map-ov" hidden><div class="ov-title" id="ov-title">RIDERS · <span id="ov-count">0</span></div><div id="ov-focus" class="ov-focus" hidden></div><div id="ov-list"></div><div class="ov-legend"><i class="lg-lead"></i>LEAD RADIUS <i class="lg-meet"></i>CHECK-IN</div></div>
+      <div id="tbt" class="tbt" hidden></div>
+      <button id="chat-btn" class="chat-btn" type="button" hidden aria-label="Ride chat">💬<i id="chat-n" hidden>0</i></button>
+      <div id="chat" class="chat" hidden><div class="chat-h"><b>RIDE CHAT</b><button id="chat-x" type="button" aria-label="Close chat">✕</button></div><div id="chat-list" class="chat-list"></div><div class="chat-in"><input id="chat-text" placeholder="Message the group" maxlength="240" autocomplete="off"><button id="chat-send" type="button">SEND</button></div></div>
+      <div id="cd" class="cd" hidden><small id="cd-sub">ROLL OUT IN</small><b id="cd-n">10</b></div>
+      <div id="sim-bar" class="sim-bar" hidden><b>SIM</b><button type="button" data-sim="rollcall">ROLL CALL</button><button type="button" data-sim="ride">RIDE</button><button type="button" data-sim="pit">PIT STOP</button><button type="button" data-sim="end">FINISH</button><button type="button" data-sim="speed" id="sim-speed">×1</button><button type="button" data-sim="exit" aria-label="Exit simulation">✕</button></div>
+      <div id="alert" class="alert" hidden></div>
+      <div id="mh" class="mh" hidden aria-live="off">
+        <div class="mh-top">
+          <svg class="mh-car" viewBox="0 0 64 30" aria-hidden="true"><path d="M4 22v-5l6-2 9-8h18l10 8 11 2 2 5h-4"/><path d="M14 22h22"/><circle cx="12" cy="23" r="4"/><circle cx="44" cy="23" r="4"/><path d="M20 15h26"/></svg>
+          <div class="mh-bar"><b id="mh-dist">—<small></small></b><i class="mh-line"><i id="mh-fill"></i></i><small id="mh-lbl">NO TARGET · SET ONE IN MENU</small></div>
+          <svg class="mh-flag" viewBox="0 0 30 40" aria-hidden="true"><path d="M4 38V4"/><path d="M4 5c7-4 12 4 22-1l-3 9 3 8c-10 5-15-3-22 1"/></svg>
+        </div>
+        <div class="mh-ctl"><button class="mh-btn sos" id="mh-sos">SOS</button><button class="mh-btn" id="mh-menu" aria-label="Menu">☰</button><button class="mh-btn" id="mh-follow" aria-label="Follow me">◎</button><button class="mh-btn" id="mh-3d">3D</button><button class="mh-btn" id="mh-exit" aria-label="Show gauges">GAUGES</button></div>
+        <div class="mh-pill">
+          <div class="mh-cmp"><svg viewBox="-60 -60 120 120" aria-hidden="true"><g id="mh-rose"></g><path class="mh-idx" d="M0 -58 L5 -50 L-5 -50Z"/></svg><b id="mh-hdg">—</b></div>
+          <div class="mh-spd"><b id="mh-spd">000</b><small id="mh-unit">MPH</small></div>
+          <div class="mh-map"><svg id="mh-mini" viewBox="-50 -50 100 100" aria-hidden="true"></svg></div>
+          <div class="mh-info"><span class="mh-rec" id="mh-rec">REC <i></i></span><small id="mh-dest">—</small><b id="mh-eta">—</b></div>
+        </div>
+      </div>
+    </div>
+    <div id="cluster-wrap" class="cluster-wrap"><div id="cluster" class="cluster"></div></div>
+    <div id="vpanel" class="vpanel"><div class="vp-head"><b id="vp-title">ROLL CALL</b><span id="vp-dots" class="vp-dots"></span></div><div id="launch" class="launch" hidden></div><div id="vbody" class="vbody"></div></div>
+    <div id="deck" class="deck">
+      <div class="deck-row">
+        <button class="dk sos" id="btn-sos">SOS</button>
+        <button class="dk" id="btn-overlay">OVERLAY</button>
+        <button class="dk" id="btn-menu">MENU</button>
+        <button class="dk" id="btn-mini" aria-label="Collapse gauges to minimal HUD">MINI ▾</button>
+        <div class="knob" id="skin-dial" role="button" aria-label="Change map colors"><i class="dial-knob"></i></div>
+      </div>
+      <div class="deck-leds">
+        <span><i id="led-gps" class="led"></i>GPS</span><span><i id="led-sync" class="led"></i>SYNC</span><span><i id="led-lead" class="led"></i>LEAD</span><span><i id="led-batt" class="led"></i>BATT</span><span><i id="led-sig" class="led"></i>SIG</span><span><i id="led-sos" class="led"></i>MAP</span>
+      </div>
+      <div class="deck-brand"><span id="skin-name">SPORT</span></div>
+    </div>
+    <div class="land-ctl"><button class="land-btn sos" id="land-sos">SOS</button><button class="land-btn" id="land-menu">☰</button><button class="land-btn" id="land-swap" aria-label="Swap map and gauges">⇄</button></div>
+    <button id="fs-exit" class="fs-exit" hidden>✕ EXIT FULL MAP</button>
+    <div class="slider sos-pop" id="sos-slider" hidden><div class="slider-track"><div class="slider-knob" id="sos-knob">SOS ▶▶▶</div><span>SLIDE TO SEND SOS</span></div><button class="key small ghost" id="sos-cancel">CANCEL</button></div>
+    <div class="sheet-bg" id="menu-bg" hidden></div>
+    <div class="sheet" id="menu-sheet" hidden>
+      <div class="sheet-grip"></div>
+      <div class="mn-sec">
+        <div class="mn-h">Navigate to</div>
+        <div class="mn-search"><input id="nav-q" type="search" placeholder="Search a place or address" enterkeyhint="search" autocomplete="off"><button class="key small" id="nav-go">FIND</button></div>
+        <div id="nav-res" class="mn-res"></div>
+        <div class="keys grid3"><button class="key" id="nav-meet">MEET SPOT</button><button class="key" id="nav-lead">LEADER</button><button class="key ghost" id="nav-clear">CLEAR</button></div>
+        <div class="mn-route" id="nav-route"></div>
+        <div class="mn-note" id="nav-note"></div>
+      </div>
+      <div class="mn-sec">
+        <div class="mn-h">Map overlay</div>
+        <div class="seg4" id="hud-themes"><button data-hudt="holo">HOLO</button><button data-hudt="infra">INFRARED</button><button data-hudt="night">NIGHT OPS</button><button data-hudt="std">STANDARD</button><button data-hudt="amber">AMBER NIGHT</button><button data-hudt="nvg">NIGHT VISION</button><button data-hudt="day">DAYLIGHT HI-VIS</button><button data-hudt="cb">COLOR-SAFE</button></div><p class="dim hud-help" id="hud-help"></p>
+      </div>
+      <div class="mn-sec">
+        <div class="mn-h">Voice and sound</div>
+        <div class="keys grid3"><button class="key tog" id="mn-voice">VOICE</button><button class="key tog" id="mn-sfx">SOUNDS</button><button class="key" id="mn-vtest">TEST</button></div>
+      </div>
+      <div class="mn-sec">
+        <div class="mn-h">Ride</div>
+        <div class="keys grid2">
+          <button class="key" id="btn-riders">RIDERS</button>
+          <button class="key" id="btn-rollcall">ROLL CALL</button>
+          <button class="key" id="mn-profile">PROFILE</button>
+          <button class="key" id="mn-settings">SETTINGS</button>
+        </div>
+      </div>
+      <div class="keys grid2">
+        <button class="key wide primary" id="btn-stop">STOP RIDE</button>
+        <button class="key wide ghost" id="mn-close">CLOSE</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIDERS / ROLL CALL -->
+  <section data-screen="riders" class="screen">
+    <div class="lcd panel"><div class="lcd-row"><span>RIDERS</span><span id="rd-count">0/0</span></div></div>
+    <div class="panel list" id="rd-list"></div>
+    <div class="keys grid2">
+      <button class="key" id="btn-rollcall2">START ROLL CALL</button>
+      <button class="key ghost" data-go="ride">BACK</button>
+    </div>
+  </section>
+
+  <section data-screen="rollcall" class="screen">
+    <div class="lcd panel big">
+      <div class="lcd-title">ROLL CALL</div>
+      <div class="lcd-sub" id="rc-sub">Waiting for riders…</div>
+      <div class="lcd-row"><span>RESPONDED</span><span id="rc-count">0/0</span></div>
+    </div>
+    <div class="panel list" id="rc-list"></div>
+    <div class="keys">
+      <button class="key wide primary" id="btn-here">I'M HERE</button>
+      <button class="key wide" id="btn-rc-call">CALL ROLL (ALERT EVERYONE)</button>
+      <button class="key wide ghost" id="btn-rc-back">BACK</button>
+    </div>
+  </section>
+
+  <!-- EMERGENCY -->
+  <section data-screen="emergency" class="screen">
+    <div class="lcd panel big danger">
+      <div class="lcd-title">SOS</div>
+      <div class="lcd-sub" id="em-who">—</div>
+      <div class="lcd-row"><span>DISTANCE</span><span id="em-dist">—</span></div>
+      <div class="lcd-row"><span>CONTACT</span><span id="em-contact">—</span></div>
+      <div class="lcd-row"><span>MEDICAL</span><span id="em-med">—</span></div>
+    </div>
+    <div class="keys">
+      <button class="key wide" id="btn-call911">CALL 911</button>
+      <button class="key wide" id="btn-navigate">NAVIGATE TO RIDER</button>
+      <button class="key wide primary" id="btn-sos-clear">CLEAR SOS</button>
+      <button class="key wide ghost" data-go="ride">BACK TO RIDE</button>
+    </div>
+  </section>
+
+  <!-- END RIDE -->
+  <section data-screen="end" class="screen">
+    <div class="lcd panel big">
+      <div class="lcd-title" id="en-title">RIDE COMPLETE</div>
+      <div class="lcd-row" id="en-row-date" hidden><span>DATE</span><span id="en-date">—</span></div>
+      <div class="lcd-row"><span>DISTANCE</span><span id="en-dist">—</span></div>
+      <div class="lcd-row"><span>TIME</span><span id="en-time">—</span></div>
+      <div class="lcd-row"><span>TOP SPEED</span><span id="en-top">—</span></div>
+      <div class="lcd-row" id="en-row-avg" hidden><span>AVG SPEED</span><span id="en-avg">—</span></div>
+      <div class="lcd-row"><span>RIDERS</span><span id="en-riders">—</span></div>
+    </div>
+    <div id="en-extra" class="en-extra" hidden></div>
+    <div id="en-mapwrap" class="viewfinder end-map" hidden><div id="en-map"></div><div class="vf-corner tl"></div><div class="vf-corner tr"></div><div class="vf-corner bl"></div><div class="vf-corner br"></div></div>
+    <div class="keys"><div class="en-acts" id="en-acts" hidden><button class="key" id="en-save" type="button">SAVE</button><button class="key primary" id="en-share" type="button">SHARE</button></div><button class="key wide primary" data-go="home">HOME</button></div>
+  </section>
+
+  <!-- PROFILE -->
+  <section data-screen="profile" class="screen">
+    <div class="panel form">
+      <div class="ob-me"><span class="av av-lg" id="pf-av"></span><label style="flex:1">RIDER NAME<input id="pf-name"></label></div>
+      <div class="av-grid" id="pf-avatars"></div>
+      <label>VEHICLE
+        <div class="seg" id="pf-vehicle"><button data-v="ebike">E-BIKE</button><button data-v="emoto">E-MOTO</button><button data-v="motorbike" class="on">MOTO</button><button data-v="auto">AUTO</button></div>
+      </label>
+      <label>EMERGENCY CONTACT NAME<input id="pf-ecn"></label>
+      <label>EMERGENCY CONTACT PHONE<input id="pf-ecp" type="tel" inputmode="tel"></label>
+      <label>MEDICAL NOTES (shown to riders only during SOS)<textarea id="pf-med" rows="3"></textarea></label>
+      <div class="err" id="pf-err"></div>
+    </div>
+    <div class="keys">
+      <button class="key wide primary" id="btn-save-profile">SAVE</button>
+      <button class="key wide" id="btn-pf-push">TURN ON RIDE ALERTS</button>
+      <button class="key wide ghost" id="btn-signout">SIGN OUT</button>
+      <button class="key wide ghost" data-back>BACK</button>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <div id="ovsheet" class="ovsheet" hidden></div>
+  <section data-screen="settings" class="screen">
+    <button class="key wide" id="set-ov" type="button">MAP OVERLAYS &amp; NEARBY PLACES</button>
+    <div class="panel form">
+      <label>CLUSTER SKIN
+        <div class="seg wrap" id="st-skins"></div>
+      </label>
+      <label>UNITS
+        <div class="seg" id="st-units"><button data-u="mph" class="on">MPH / FT</button><button data-u="kmh">KM/H / M</button></div>
+      </label>
+      <button class="key wide" data-go="maps">OFFLINE MAPS</button>
+      <label class="check"><input id="st-wake" type="checkbox" checked> KEEP SCREEN ON DURING RIDE</label>
+      <label class="check"><input id="st-voice" type="checkbox" checked> VOICE ALERTS</label>
+      <label class="check"><input id="st-sounds" type="checkbox" checked> SOUND &amp; HAPTIC CUES</label>
+      <label>VOICE STYLE
+        <div class="seg" id="st-vstyle"><button data-v="cyborg">CYBORG</button><button data-v="natural">NATURAL</button></div>
+      </label>
+    </div>
+    <div class="keys"><button class="key wide ghost" data-back>BACK</button></div>
+  </section>
+
+  <div id="toast" class="toast" hidden></div>
+  <div id="print-flyer" aria-hidden="true"></div>
+</div>
+
+<script src="js/offline-map.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/gauges.js"></script>
+<script src="js/app.js"></script>
+<script src="js/voice-tts.js"></script>
+<script src="js/westcoast.js"></script>
+<script src="js/ui2.js"></script>
+</body>
 </html>

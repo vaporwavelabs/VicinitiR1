@@ -1,20 +1,50 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Viciniti
 
-# Run and deploy your AI Studio app
+Group motorcycle ride PWA: meet up, follow the leader, nobody left behind.
+Live at https://viciniti.vercel.app
 
-This contains everything you need to run your app locally.
+This repo is the app's source. It is a static site with no build step, and Vercel
+deploys it from `main` on every push.
 
-View your app in AI Studio: https://ai.studio/apps/drive/11AryGQP_difexOjonlC0nTix16UCWutr
+## Layout
 
-## Run Locally
+| Path | What it is |
+|---|---|
+| `index.html` | All screens' markup, plus the stylesheet and script tags |
+| `css/app.css` | Original app styles |
+| `css/ui2.css` | Map-first redesign styles (bottom sheet, right rail) |
+| `js/offline-map.js` | Map module (MapLibre + PMTiles offline maps, map themes incl. `mono`) |
+| `js/nav.js` | Routing and place search (OSRM, Nominatim) |
+| `js/voice.js`, `js/voice-tts.js`, `js/westcoast.js` | Sounds, spoken alerts and voice styles |
+| `js/gauges.js` | Speedometer skins |
+| `js/app.js` | The app: auth, rides, lobby, live ride, roll call, SOS (Supabase backend) |
+| `js/ui2.js` | Map-first shell layered on the app through `window.__V` |
+| `sw.js` | Service worker (offline shell cache, push notifications) |
+| `wb*.bin`, `fx*.bin`, `l*.bin` | Images stored in pieces; the app fetches and joins them |
+| `tests/` | Playwright checks |
 
-**Prerequisites:**  Node.js
+`offline-map.js`, `nav.js`, `gauges.js` and the voice files are minified; that is how they
+were recovered from the live site. `app.js`, `ui2.js` and the CSS are readable.
 
+## Run locally
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+```
+npm start        # http://localhost:8080
+```
+
+Tap **DEMO** on the welcome screen for a simulated group ride with no account.
+
+## Test
+
+```
+npm install
+npm test
+```
+
+The tests serve the files from disk, so no server is needed. They need network access to
+`unpkg.com` (MapLibre) and `tiles.openfreemap.org` (map tiles). Screenshots land in `tests/shots/`.
+
+## Deploy
+
+Push to `main`. When you change any file under `css/` or `js/`, bump the cache name
+(`viciniti-shell-vN`) in `sw.js` so installed copies pick up the update.
