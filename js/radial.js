@@ -16,6 +16,7 @@
   const tap = () => { try { V.fx('tap'); } catch (_) {} };
   const C = { here: '#22c55e', come: '#f08a24', sos: '#ef4444', me: '#22c55e', idle: '#8e8e93', north: '#f08a24' };
 
+  const ROSE = 'u2-rose';
   const R = window.Radial = { on: false, map: false, sel: null, max: 0, rot: 0, hist: new Map(), anchors: new Map(), pins: new Map(), last: 0 };
 
   /* ---------- DOM ---------- */
@@ -32,14 +33,16 @@
   const plane = $('#rd-plane'), gS = $('#rd-static'), gD = $('#rd-dyn'), aBox = $('#rd-anchors'), pBox = $('#rd-pins');
 
   /* ---------- static disc: rings, compass ticks, N/E/S/W ---------- */
+  // The disc is see-through: only its lines are drawn, in an ink colour that follows the map look (dark on light maps, light on dark).
   (function disc() {
-    let h = `<defs><radialGradient id='rd-g'><stop offset='0' stop-color='#fff' stop-opacity='.98'/><stop offset='.8' stop-color='#fff' stop-opacity='.95'/><stop offset='1' stop-color='#fff' stop-opacity='.8'/></radialGradient></defs><circle r='108' fill='url(#rd-g)' stroke='#111' stroke-opacity='.35' stroke-width='.35'/>`;
-    for (let r = 8; r <= 88; r += 8) h += `<circle r='${r}' fill='none' stroke='#111' stroke-opacity='${r % 32 === 0 ? 0.3 : 0.16}' stroke-width='${r % 32 === 0 ? 0.4 : 0.28}'/>`;
-    for (let a = 0; a < 360; a += 5) { const maj = a % 30 === 0, r1 = maj ? 90.5 : 93.5; h += `<line x1='0' y1='-${r1}' x2='0' y2='-98' stroke='#111' stroke-opacity='${maj ? 0.95 : 0.6}' stroke-width='${maj ? 0.9 : 0.45}' transform='rotate(${a})'/>`; }
-    ['N', 'E', 'S', 'W'].forEach((c, i) => { h += `<text transform='rotate(${i * 90}) translate(0,-78)' text-anchor='middle' font-family='"Exo 2",sans-serif' font-weight='800' font-size='10' fill='${i ? '#111' : C.north}'>${c}</text>`; });
+    let h = `<circle r='108' fill='none' stroke='currentColor' stroke-opacity='.55' stroke-width='.4'/>`;
+    for (let r = 8; r <= 88; r += 8) h += `<circle r='${r}' fill='none' stroke='currentColor' stroke-opacity='${r % 32 === 0 ? 0.62 : 0.42}' stroke-width='${r % 32 === 0 ? 0.5 : 0.36}'/>`;
+    for (let a = 0; a < 360; a += 5) { const maj = a % 30 === 0, r1 = maj ? 90.5 : 93.5; h += `<line x1='0' y1='-${r1}' x2='0' y2='-98' stroke='currentColor' stroke-opacity='${maj ? 1 : 0.75}' stroke-width='${maj ? 0.95 : 0.5}' transform='rotate(${a})'/>`; }
+    ['N', 'E', 'S', 'W'].forEach((c, i) => { h += `<text transform='rotate(${i * 90}) translate(0,-78)' text-anchor='middle' font-family='"Exo 2",sans-serif' font-weight='800' font-size='10' fill='${i ? 'currentColor' : C.north}'>${c}</text>`; });
     h += `<path d='M-3.600 -106.500 L3.600 -106.500 L0 -100.500Z' fill='${C.north}'/>`;
     gS.innerHTML = h;
   })();
+  const LIGHT = ['mono', 'clay', 'day'], ink = () => (LIGHT.includes(S.hudTheme) ? '#111111' : '#ffffff');
 
   /* ---------- what the view is centred on ---------- */
   function ref() {
@@ -120,14 +123,14 @@
     R.refKey = rf.meet ? 'm' : 'l';
 
     const me = list.find((x) => x.me), seen = new Set(['#ref']);
-    let h = `<circle r='${(rOf(rf.R) * 100).toFixed(1)}' fill='${C.here}' fill-opacity='.16' stroke='${C.here}' stroke-opacity='.9' stroke-width='.6' stroke-dasharray='2 1.600'/>`;
+    let h = `<circle r='${(rOf(rf.R) * 100).toFixed(1)}' fill='${C.here}' fill-opacity='.1' stroke='${C.here}' stroke-opacity='.9' stroke-width='.6' stroke-dasharray='2 1.600'/>`;
     if (me && me.has && !me.here) {
       const a0 = (me.b - 20) * D2R, a1 = (me.b + 20) * D2R;
-      h += `<path d='M0 0 L${(100 * Math.sin(a0)).toFixed(1)} ${(-100 * Math.cos(a0)).toFixed(1)} A100 100 0 0 1 ${(100 * Math.sin(a1)).toFixed(1)} ${(-100 * Math.cos(a1)).toFixed(1)}Z' fill='#111' fill-opacity='.05'/>`;
+      h += `<path d='M0 0 L${(100 * Math.sin(a0)).toFixed(1)} ${(-100 * Math.cos(a0)).toFixed(1)} A100 100 0 0 1 ${(100 * Math.sin(a1)).toFixed(1)} ${(-100 * Math.cos(a1)).toFixed(1)}Z' fill='currentColor' fill-opacity='.07'/>`;
       const [mx, my] = xy(me.d, me.b);
       h += `<line x1='0' y1='0' x2='${mx.toFixed(1)}' y2='${my.toFixed(1)}' stroke='${C.here}' stroke-width='1.700' stroke-linecap='round' stroke-opacity='.85'/>`;
     }
-    setPin('#ref', 0, 0, 'ref' + (R.sel === '#ref' ? ' sel' : '') + (me && me.has && me.here ? ' quiet' : ''), '#111', '', rf.label);
+    setPin('#ref', 0, 0, 'ref' + (R.sel === '#ref' ? ' sel' : '') + (me && me.has && me.here ? ' quiet' : ''), 'var(--rd-ink)', '', rf.label);
 
     let n = 0;
     for (const x of list) {
@@ -163,12 +166,12 @@
       const hs = R.hist.get(sx.id);
       big.textContent = sx.me ? 'YOU' : String((sx.m.profile && sx.m.profile.display_name) || 'Rider').toUpperCase(); big.className = 'rd-nm';
       pill.textContent = sx.sos ? `SOS · ${fmt(sx.d)} OUT` : sx.here ? (rf.meet ? 'AT THE MEET' : 'IN RADIUS') : fmt(sx.d) + (hs && hs.eta ? ' · ETA ' + etaTxt(hs.eta) : ' · STOPPED');
-      pill.style.setProperty('--c', sx.sos ? C.sos : sx.here ? C.here : '#111');
+      pill.style.setProperty('--c', sx.sos ? C.sos : sx.here ? C.here : '');
     } else if (me && me.has) {
       big.className = '';
       if (me.here || me.lead) { big.textContent = rf.meet ? 'AT MEET' : 'IN RADIUS'; pill.textContent = n === list.length ? 'EVERYONE IS HERE' : `WAITING ON ${list.length - n}`; pill.style.setProperty('--c', C.here); }
-      else { const b = (me.b + 180) % 360; big.textContent = CARD[Math.round(b / 45) % 8] + Math.round(b) + '°'; pill.textContent = `${fmt(me.d)} TO ${rf.label} ›`; pill.style.setProperty('--c', '#111'); }
-    } else { big.className = ''; big.textContent = '--'; pill.textContent = 'WAITING FOR GPS'; pill.style.setProperty('--c', '#111'); }
+      else { const b = (me.b + 180) % 360; big.textContent = CARD[Math.round(b / 45) % 8] + Math.round(b) + '°'; pill.textContent = `${fmt(me.d)} TO ${rf.label} ›`; pill.style.setProperty('--c', ''); }
+    } else { big.className = ''; big.textContent = '--'; pill.textContent = 'WAITING FOR GPS'; pill.style.setProperty('--c', ''); }
 
     const meId = S.user && S.user.id, navTo = rf.meet ? 'meet' : rf.id && rf.id !== meId ? 'lead' : null;
     R.navTo = !sx && navTo && me && me.has && !me.here ? navTo : null;
@@ -215,9 +218,11 @@
   }
 
   /* ---------- show / hide ---------- */
+  // the see-through disc would sit on top of the map's own radius ring, so that ring steps aside while the disc is up
+  function mapRings(vis) { const m = S.map && S.map.map; if (!m) return; ['circles-fill', 'circles-line', ROSE + '-disc', ROSE + '-ring', ROSE + '-edge', ROSE + '-tick', ROSE + '-north', ROSE + '-lab'].forEach((id) => { try { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', vis ? 'visible' : 'none'); } catch (_) {} }); }
   function show(v) {
-    if (v === R.on) return; R.on = v; el.hidden = !v; document.body.classList.toggle('rd-on', v); R.camKey = null;
-    if (v) { R.last = 0; update(true); requestAnimationFrame(place); }
+    if (v === R.on) { if (v) mapRings(false); return; } R.on = v; mapRings(!v); el.hidden = !v; document.body.classList.toggle('rd-on', v); R.camKey = null;
+    if (v) { document.body.classList.toggle('rd-light', LIGHT.includes(S.hudTheme)); R.last = 0; update(true); requestAnimationFrame(place); }
     else { R.sel = null; S.camFree = false; try { V.applyCam(true); } catch (_) {} }
   }
   function sync() {
@@ -247,13 +252,13 @@
   /* ---------- 3D radius on the map ----------
      Every radius the app draws (group radius round the leader, check-in radius round the meet spot) also gets a compass
      dial painted on the ground: inner rings, tick marks and N/E/S/W. It is map geometry, so it tilts and turns with the map. */
-  const ROSE = 'u2-rose', EMPTY = { type: 'FeatureCollection', features: [] };
+  const EMPTY = { type: 'FeatureCollection', features: [] };
   function roseLayers(m) {
     if (m.getSource(ROSE)) return true;
     try {
       m.addSource(ROSE, { type: 'geojson', data: EMPTY });
       const before = m.getLayer('route-line') ? 'route-line' : undefined, k = (v) => ['==', ['get', 'k'], v];
-      m.addLayer({ id: ROSE + '-disc', type: 'fill', source: ROSE, filter: k('disc'), paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.34 } }, before);
+      m.addLayer({ id: ROSE + '-disc', type: 'fill', source: ROSE, filter: k('disc'), paint: { 'fill-color': '#ffffff', 'fill-opacity': 0 } }, before);
       m.addLayer({ id: ROSE + '-ring', type: 'line', source: ROSE, filter: k('ring'), paint: { 'line-color': '#111111', 'line-opacity': 0.28, 'line-width': 1 } }, before);
       m.addLayer({ id: ROSE + '-edge', type: 'line', source: ROSE, filter: k('edge'), paint: { 'line-color': ['get', 'color'], 'line-width': 2.5 } }, before);
       m.addLayer({ id: ROSE + '-tick', type: 'line', source: ROSE, filter: k('tick'), paint: { 'line-color': '#111111', 'line-opacity': 0.85, 'line-width': ['case', ['get', 'maj'], 2.2, 1] } }, before);
@@ -278,12 +283,13 @@
     }
     return { type: 'FeatureCollection', features: F };
   }
-  function drawRose(list) { const m = S.map && S.map.map; if (!m) return; R.circles = list || []; const go = () => { if (roseLayers(m)) { try { m.getSource(ROSE).setData(roseData(R.circles)); } catch (_) {} } }; if (m.isStyleLoaded && !m.isStyleLoaded()) m.once('idle', go); else go(); }
+  function roseInk(m) { const c = ink(); if (m.__roseInk === c || !m.getLayer(ROSE + '-ring')) return; m.__roseInk = c; try { m.setPaintProperty(ROSE + '-ring', 'line-color', c); m.setPaintProperty(ROSE + '-ring', 'line-opacity', 0.45); m.setPaintProperty(ROSE + '-tick', 'line-color', c); m.setPaintProperty(ROSE + '-lab', 'text-color', ['case', ['==', ['get', 't'], 'N'], C.north, c]); m.setPaintProperty(ROSE + '-lab', 'text-halo-color', c === '#111111' ? '#ffffff' : '#000000'); } catch (_) {} }
+  function drawRose(list) { const m = S.map && S.map.map; if (!m) return; R.circles = list || []; const go = () => { if (roseLayers(m)) { roseInk(m); try { m.getSource(ROSE).setData(roseData(R.circles)); } catch (_) {} } }; if (m.isStyleLoaded && !m.isStyleLoaded()) m.once('idle', go); else go(); }
   function hookMap() {
     const M = S.map; if (!M || M.__rose || !M.setCircles) return; M.__rose = 1;
     const orig = M.setCircles.bind(M); M.setCircles = (l) => { orig(l); drawRose(l); };
   }
-  setInterval(() => { hookMap(); const m = S.map && S.map.map; if (m && R.circles && R.circles.length && !m.getSource(ROSE)) drawRose(R.circles); }, 1000);
+  setInterval(() => { hookMap(); const m = S.map && S.map.map; if (m && R.circles && R.circles.length && !m.getSource(ROSE)) drawRose(R.circles); if (m) roseInk(m); document.body.classList.toggle('rd-light', LIGHT.includes(S.hudTheme)); }, 1000);
 
   setInterval(sync, 500);
   sync();
