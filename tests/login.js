@@ -21,7 +21,7 @@ const path = require('path');
   // Sign-up for an email that already has an account: the server says "ok" with no identities. Mocked so no real account is touched.
   await ctx.route('**/auth/v1/signup**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: '00000000-0000-0000-0000-000000000000', aud: 'authenticated', role: '', email: 'taken@example.com', identities: [], user_metadata: {} }) }));
   await pg.goto('http://localhost:8080/'); await pg.waitForTimeout(4000);
-  check('Google and Facebook buttons hidden while those providers are off', !(await box('#w-google')) || (await box('#w-google'))[4] === 'NONE' || (await box('#w-google'))[2] === 0, { g: await box('#w-google'), f: await box('#w-facebook'), email: await box('[data-screen=welcome] [data-go=login]') });
+  check('welcome offers Sign up and Sign in with email only, no Google or Facebook', (await pg.evaluate(() => !document.getElementById('w-google') && !document.getElementById('w-facebook') && !/google|facebook/i.test(document.querySelector('[data-screen=welcome]').innerText))) && (await box('#w-signup'))[4] === 'ok' && (await box('[data-screen=welcome] [data-go=login]'))[4] === 'ok');
   await pg.screenshot({ path: path.join(__dirname, 'shots') + '/login-welcome.png' });
   await pg.click('[data-screen=welcome] [data-go=login]'); await pg.waitForTimeout(600);
   const lay = await pg.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); return { title: document.querySelector('[data-screen=login] h2').textContent, emailTop: Math.round(r('#li-email').top), signInBottom: Math.round(r('#btn-login').bottom), font: getComputedStyle(document.querySelector('#li-email')).fontSize, pad: Math.round(r('#li-email').left) }; });

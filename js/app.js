@@ -284,24 +284,8 @@
       $('#wl-bg').style.backgroundImage = `url("${url}")`; $('#wl-bg').classList.add('on');
     } catch (_) {}
   })();
-  // Which sign-in providers the backend has switched on. Asking first avoids sending people to a raw error page.
-  const providersP = fetch(SUPABASE_URL + '/auth/v1/settings', { headers: { apikey: SUPABASE_KEY } }).then((r) => (r.ok ? r.json() : null)).then((d) => d?.external || null).catch(() => null);
-  providersP.then((ext) => { if (!ext) return; [['google', '#w-google'], ['facebook', '#w-facebook']].forEach(([p, q]) => { const b = $(q); if (b) b.hidden = !ext[p]; }); });
-  async function oauth(provider, label) {
-    if (!sb) return toast('No connection right now');
-    fx('tap');
-    const ext = await providersP;
-    if (ext && !ext[provider]) return toast(label + ' sign-in isn’t switched on yet. Use email for now.', 3500);
-    try {
-      const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: redirectUrl() } });
-      if (error) throw error;
-    } catch (err) {
-      const m = String(err?.message || err);
-      toast(/not enabled|unsupported provider/i.test(m) ? label + ' sign-in isn’t switched on yet. Use email for now.' : 'Couldn’t open ' + label + ' sign-in', 3500);
-    }
-  }
-  $('#w-google').onclick = () => oauth('google', 'Google');
-  $('#w-facebook').onclick = () => oauth('facebook', 'Facebook');
+  // Sign-in is email only for now (password, emailed link, or password reset). Google/Facebook were removed until
+  // those providers are set up in Supabase; see git history for the oauth() helper.
   $('#btn-signout').onclick = async () => { await sb.auth.signOut(); S.demo = false; go('welcome'); };
 
   /* ---------- home ---------- */
