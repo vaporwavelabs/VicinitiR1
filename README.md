@@ -41,7 +41,9 @@ npm install
 npm test
 ```
 
-The tests serve the files from disk, so no server is needed. They need network access to
+`npm test` serves the files from disk, so no server is needed. `npm run test:live` walks through
+the deployed site (54 checks: sign-in screens, sheet, rail, Just Ride, demo ride, phone sizes,
+offline). Pass another URL to test a preview: `node tests/full.js https://…/`. They need network access to
 `unpkg.com` (MapLibre) and `tiles.openfreemap.org` (map tiles). Screenshots land in `tests/shots/`.
 
 ## Deploy

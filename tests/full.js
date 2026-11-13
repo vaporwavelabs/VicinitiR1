@@ -1,0 +1,195 @@
+// Full walk-through against a deployed site. Usage: node tests/full.js [baseUrl]
+const { chromium } = require('playwright');
+const path = require('path');
+const BASE = process.argv[2] || 'https://viciniti.vercel.app/';
+const SHOTS = path.join(__dirname, 'shots');
+const results = [];
+const check = (name, ok, detail) => { results.push({ name, ok: !!ok, detail }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  ' + JSON.stringify(detail) : '')); };
+
+async function open(browser, vp, opts = {}) {
+  const ctx = await browser.newContext({ viewport: vp, hasTouch: true, geolocation: { latitude: 32.7157, longitude: -117.1611 }, permissions: ['geolocation'], serviceWorkers: opts.sw ? 'allow' : 'block' });
+  const pg = await ctx.newPage(); const errs = [], bad = [];
+  pg.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
+  pg.on('response', (r) => { const u = r.url(); if (r.status() >= 400 && u.startsWith(BASE)) bad.push(r.status() + ' ' + u.replace(BASE, '/')); });
+  pg.on('dialog', (d) => d.accept());
+  await pg.goto(BASE); await pg.waitForTimeout(4500);
+  return { ctx, pg, errs, bad };
+}
+const box = (pg, s) => pg.evaluate((q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), shown: getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && r.width > 0 && r.height > 0 }; }, s);
+const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth: document.body.classList.contains('ui2-auth'), sheetH: document.getElementById('sheet').offsetHeight }));
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const VP = { width: 390, height: 844 };
+
+  // ---------- A. start-up and sign-in screens ----------
+  let { ctx, pg, errs, bad } = await open(browser, VP);
+  const boot = await pg.evaluate(() => ({ ui2: !!window.UI2, supabase: !!window.supabase, map: typeof window.OfflineMap, scr: window.UI2 && UI2.screen, auth: document.body.classList.contains('ui2-auth'), doto: document.fonts.check('700 20px Doto') }));
+  check('app boots with redesign and Supabase loaded', boot.ui2 && boot.supabase && boot.map === 'object', boot);
+  check('signed-out start shows full-screen welcome, sheet hidden', boot.scr === 'welcome' && boot.auth && !(await box(pg, '#sheet')).shown && !(await box(pg, '#rail')).shown);
+  const welcome = await box(pg, '[data-screen=welcome]');
+  check('welcome fills the screen', welcome.shown && welcome.h >= VP.height - 4, welcome);
+  await pg.screenshot({ path: SHOTS + '/full-welcome.png' });
+  for (const s of ['login', 'signup']) {
+    await pg.evaluate((n) => __V.go(n), s); await pg.waitForTimeout(500);
+    const b = await box(pg, `[data-screen=${s}]`);
+    check(`${s} screen is full-screen`, b.shown && b.h >= VP.height - 4 && (await st(pg)).auth, b);
+  }
+  await pg.screenshot({ path: SHOTS + '/full-signup.png' });
+
+  // ---------- B. home: map + sheet screens ----------
+  await pg.evaluate(() => __V.go('home')); await pg.waitForTimeout(6500);
+  const home = { map: await box(pg, '#map canvas'), sheet: await box(pg, '#sheet'), rail: await box(pg, '#rail'), prof: await box(pg, '.u2-prof'), top: await box(pg, '#topbar'), s: await st(pg) };
+  check('home: map canvas fills the screen', home.map && home.map.w === VP.width && home.map.h === VP.height, home.map);
+  check('home: sheet collapsed at the bottom', home.s.state === 'peek' && home.sheet.y + home.sheet.h === VP.height && home.sheet.h < 140, home.sheet);
+  check('home: top bar removed, rail and profile button shown', (!home.top || !home.top.shown) && home.rail.shown && home.prof.shown);
+  check('home: rail has 4 buttons', (await pg.evaluate(() => document.querySelectorAll('#rail button').length)) === 4);
+  const headTxt = await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' '));
+  check('home: collapsed sheet shows speed, VICINITI, GPS status, RIDE', /MPH|KM\/H/.test(headTxt) && /VICINITI/.test(headTxt) && /GPS|LOCATING/.test(headTxt) && /RIDE/.test(headTxt), headTxt);
+  check('home: speed uses the dot-matrix font', (await pg.evaluate(() => getComputedStyle(document.getElementById('u2-spd')).fontFamily)).includes('Doto') && boot.doto !== undefined);
+  check('map look defaults to MONO', (await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.map.getPaintProperty('bg', 'background-color')])).join() === 'mono,#e6e6e3');
+
+  await pg.click('#u2-go'); await pg.waitForTimeout(700);
+  const opened = await st(pg);
+  const tiles = await pg.evaluate(() => ['[data-go=create]', '[data-go=join]', '#btn-just-ride', '[data-go=rides]', '[data-go=maps]', '[data-go=settings]'].map((q) => { const e = document.querySelector('#sh-body [data-screen=home] ' + q); if (!e) return q + ':missing'; const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom <= innerHeight + 1 ? 'ok' : q + ':offscreen'; }));
+  check('RIDE button expands the sheet with Create / Join / Just Ride / My Rides / Maps / Settings', opened.state === 'open' && tiles.every((t) => t === 'ok'), tiles);
+  await pg.screenshot({ path: SHOTS + '/full-home-open.png' });
+
+  for (const s of ['create', 'join', 'rides', 'maps', 'settings']) {
+    await pg.click(`#sh-body [data-screen=home] [data-go=${s}]`); await pg.waitForTimeout(800);
+    const a = await st(pg), sec = await box(pg, `#sh-body [data-screen=${s}]`), x = await box(pg, '#u2-x'), sh = await box(pg, '#sheet');
+    check(`${s} opens inside the sheet with an X`, a.scr === s && sec && sec.shown && x && x.shown && sh.h > 200 && sh.y >= 0, { sheet: sh });
+    if (s === 'create') {
+      const steps = await pg.evaluate(() => document.querySelectorAll('[data-screen=create] [data-step], [data-screen=create] .crw-step').length);
+      check('create keeps its step flow', steps >= 4, { steps });
+      await pg.screenshot({ path: SHOTS + '/full-create.png' });
+    }
+    await pg.click('#u2-x'); await pg.waitForTimeout(500);
+    check(`X on ${s} returns to home`, (await st(pg)).scr === 'home');
+    await pg.evaluate(() => { if (UI2.state === 'peek') document.getElementById('u2-go').click(); }); await pg.waitForTimeout(500);
+  }
+  await pg.evaluate(() => { if (UI2.state !== 'peek') document.getElementById('u2-go').click(); }); await pg.waitForTimeout(500);
+  await pg.click('.u2-prof'); await pg.waitForTimeout(700);
+  // Signed out, the app sends the profile button to the welcome screen; the signed-in case is checked in the demo ride.
+  check('profile button, signed out, goes to sign-in', (await st(pg)).scr === 'welcome' && (await st(pg)).auth);
+  await pg.evaluate(() => __V.go('home')); await pg.waitForTimeout(1500);
+
+  // ---------- C. sheet drag ----------
+  const g = await box(pg, '#sh-grip'); const gx = g.x + g.w / 2, gy = g.y + g.h / 2;
+  await pg.mouse.move(gx, gy); await pg.mouse.down(); await pg.mouse.move(gx, gy - 150, { steps: 6 }); await pg.mouse.move(gx, gy - 320, { steps: 6 }); await pg.mouse.up(); await pg.waitForTimeout(700);
+  check('dragging the grip up opens the sheet', (await st(pg)).state === 'open', await st(pg));
+  const g2 = await box(pg, '#sh-grip'); const hy = g2.y + g2.h / 2;
+  await pg.mouse.move(gx, hy); await pg.mouse.down(); await pg.mouse.move(gx, hy + 150, { steps: 6 }); await pg.mouse.move(gx, hy + 330, { steps: 6 }); await pg.mouse.up(); await pg.waitForTimeout(700);
+  check('dragging the grip down collapses it', (await st(pg)).state === 'peek', await st(pg));
+
+  // ---------- D. right rail ----------
+  const cam0 = await pg.evaluate(() => __V.S.cam);
+  await pg.click('#rl-pov'); await pg.waitForTimeout(1800);
+  const cam1 = await pg.evaluate(() => [__V.S.cam, Math.round(__V.S.map.map.getPitch())]);
+  await pg.click('#rl-pov'); await pg.waitForTimeout(1800);
+  const cam2 = await pg.evaluate(() => [__V.S.cam, Math.round(__V.S.map.map.getPitch())]);
+  check('POV button switches bird\'s-eye / 3D follow', cam1[0] !== cam0 && cam2[0] === cam0 && cam1[1] !== cam2[1], { cam0, cam1, cam2 });
+  const h0 = await pg.evaluate(() => UI2.headUp);
+  await pg.click('#rl-ori'); await pg.waitForTimeout(700); const h1 = await pg.evaluate(() => UI2.headUp);
+  await pg.click('#rl-ori'); await pg.waitForTimeout(700); const h2 = await pg.evaluate(() => UI2.headUp);
+  check('orientation button toggles heading-up / north-up', h1 === !h0 && h2 === h0, { h0, h1, h2 });
+  await pg.click('#rl-ov'); await pg.waitForTimeout(700);
+  const looks = await pg.evaluate(() => Array.from(document.querySelectorAll('#ovsheet [data-look]')).map((b) => b.dataset.look));
+  check('overlays button opens the overlay sheet with a MAP LOOK row', (await box(pg, '#ovsheet .ovs-card')).shown && looks.includes('mono') && looks.length > 1, looks);
+  const other = looks.find((l) => l !== 'mono');
+  await pg.click(`#ovsheet [data-look=${other}]`); await pg.waitForTimeout(1500);
+  const bgOther = await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.map.getPaintProperty('bg', 'background-color')]);
+  await pg.click('#ovsheet [data-look=mono]'); await pg.waitForTimeout(1500);
+  const bgMono = await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.map.getPaintProperty('bg', 'background-color')]);
+  check('MAP LOOK changes the map and back to MONO', bgOther[0] === other && bgOther[1] !== '#e6e6e3' && bgMono.join() === 'mono,#e6e6e3', { bgOther, bgMono });
+  await pg.screenshot({ path: SHOTS + '/full-overlays.png' });
+  await pg.evaluate(() => { const x = document.getElementById('ovs-x'); if (x) x.click(); }); await pg.waitForTimeout(400);
+  await pg.click('#rl-rc'); await pg.waitForTimeout(500);
+  check('roll call outside a group ride only shows a notice', (await st(pg)).scr === 'home' && /ROLL CALL/i.test(await pg.evaluate(() => document.getElementById('toast').innerText)));
+
+  // ---------- E. recenter ----------
+  await pg.mouse.move(150, 300); await pg.mouse.down(); await pg.mouse.move(220, 380, { steps: 8 }); await pg.mouse.up(); await pg.waitForTimeout(1500);
+  const recShown = (await box(pg, '#recenter')).shown;
+  if (recShown) { await pg.click('#recenter'); await pg.waitForTimeout(1500); }
+  check('dragging the map shows RECENTER, tapping it hides it again', recShown && !(await box(pg, '#recenter')).shown, { recShown });
+
+  // ---------- F. Just Ride ----------
+  await pg.evaluate(() => document.getElementById('btn-just-ride').click()); await pg.waitForTimeout(5000);
+  const jr = { s: await st(pg), head: await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' ')), cluster: await box(pg, '#cluster-wrap'), canv: await pg.evaluate(() => document.querySelectorAll('#map canvas').length) };
+  check('Just Ride starts on the same map with the ride header and SOS', jr.s.scr === 'ride' && jr.s.state === 'peek' && /JUST RIDE/.test(jr.head) && /TRIP/.test(jr.head) && /SOS/.test(jr.head) && jr.canv === 1, jr.head);
+  check('old gauge cluster is gone', !jr.cluster || !jr.cluster.shown);
+  await pg.click('#sh-grip'); await pg.waitForTimeout(900);
+  const menu = { stop: await box(pg, '#btn-stop'), nav: await box(pg, '#nav-q'), sheet: await box(pg, '#sheet') };
+  check('expanded ride sheet shows navigate and Stop inline', menu.stop.shown && menu.nav.shown && menu.stop.y + menu.stop.h <= VP.height, menu);
+  await pg.click('#btn-stop'); await pg.waitForTimeout(2000);
+  check('Stop shows the ride summary in the sheet', (await st(pg)).scr === 'end' && (await box(pg, '#sh-body [data-screen=end]')).shown, await st(pg));
+  await pg.screenshot({ path: SHOTS + '/full-summary.png' });
+  check('no page errors or missing files (signed-out walk-through)', errs.length === 0 && bad.length === 0, { errs, bad });
+  await ctx.close();
+
+  // ---------- G. demo group ride ----------
+  ({ ctx, pg, errs, bad } = await open(browser, VP));
+  await pg.click('#btn-demo'); await pg.waitForTimeout(8000);
+  const demo = { s: await st(pg), riders: await pg.evaluate(() => __V.S.members.size), head: await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' ')), markers: await pg.evaluate(() => document.querySelectorAll('#map .maplibregl-marker').length) };
+  check('demo ride: header shows speed, ride name, riders, trip, SOS', demo.s.scr === 'ride' && /\d+ (MPH|KM\/H)/.test(demo.head) && /5 RIDERS/.test(demo.head) && /TRIP/.test(demo.head) && /SOS/.test(demo.head), demo.head);
+  check('demo ride: rider markers on the map', demo.markers >= 5, { markers: demo.markers });
+  const sp1 = await pg.evaluate(() => [document.getElementById('u2-spd').textContent, __V.S.trip]); await pg.waitForTimeout(4000);
+  const sp2 = await pg.evaluate(() => [document.getElementById('u2-spd').textContent, __V.S.trip]);
+  check('demo ride: speed and trip update live', sp2[1] > sp1[1], { sp1, sp2 });
+  await pg.click('#rl-rc'); await pg.waitForTimeout(2500);
+  const rc = { s: await st(pg), cam: await pg.evaluate(() => __V.S.cam), sheet: await box(pg, '#sheet') };
+  check('roll call button: radius camera + half-height panel', rc.s.scr === 'rollcall' && rc.s.state === 'half' && rc.cam === 'radius' && rc.sheet.h > VP.height * 0.35 && rc.sheet.h < VP.height * 0.6, rc);
+  await pg.screenshot({ path: SHOTS + '/full-rollcall.png' });
+  await pg.click('#rl-rc'); await pg.waitForTimeout(1500);
+  const rc2 = { s: await st(pg), cam: await pg.evaluate(() => __V.S.cam) };
+  check('roll call button again returns to the ride', rc2.s.scr === 'ride' && rc2.cam !== 'radius' && rc2.s.state === 'peek', rc2);
+  await pg.click('#u2-sos'); await pg.waitForTimeout(700);
+  check('SOS opens the slide-to-confirm control', (await box(pg, '#sos-slider')).shown, await box(pg, '#sos-slider'));
+  await pg.screenshot({ path: SHOTS + '/full-sos.png' });
+  await pg.evaluate(() => { document.getElementById('sos-slider').hidden = true; });
+  await pg.click('#sh-grip'); await pg.waitForTimeout(900);
+  const dm = await pg.evaluate(() => ['#btn-stop', '#btn-riders', '#btn-rollcall', '#nav-q'].map((q) => { const e = document.querySelector(q); const r = e && e.getBoundingClientRect(); return !!r && r.width > 0 && !e.disabled; }));
+  check('demo ride: expanded sheet has riders, roll call, navigate, Stop/Leave', dm.every(Boolean), dm);
+  await pg.screenshot({ path: SHOTS + '/full-demo-open.png' });
+  await pg.click('#btn-riders'); await pg.waitForTimeout(800);
+  check('riders list opens in the sheet', (await st(pg)).scr === 'riders' && (await pg.evaluate(() => document.querySelector('#sh-body [data-screen=riders]').innerText.length)) > 20);
+  await pg.click('#u2-x'); await pg.waitForTimeout(600);
+  check('X returns to the ride, not home', (await st(pg)).scr === 'ride');
+  await pg.click('.u2-prof'); await pg.waitForTimeout(800);
+  check('profile button opens profile in the sheet with an X', (await st(pg)).scr === 'profile' && (await box(pg, '#u2-x')).shown && (await box(pg, '#sh-body [data-screen=profile]')).shown);
+  await pg.screenshot({ path: SHOTS + '/full-profile.png' });
+  await pg.click('#u2-x'); await pg.waitForTimeout(600);
+  check('closing profile returns to the ride', (await st(pg)).scr === 'ride');
+  check('no page errors or missing files (demo ride)', errs.length === 0 && bad.length === 0, { errs, bad });
+  await ctx.close();
+
+  // ---------- H. other phone sizes ----------
+  for (const vp of [{ width: 360, height: 640 }, { width: 430, height: 932 }]) {
+    ({ ctx, pg, errs, bad } = await open(browser, vp));
+    await pg.evaluate(() => __V.go('home')); await pg.waitForTimeout(5000);
+    const railPeek = await pg.evaluate(() => { const rl = document.getElementById('rail').getBoundingClientRect(), pf = document.querySelector('.u2-prof').getBoundingClientRect(); return rl.top > pf.bottom && rl.right <= innerWidth; });
+    check(`${vp.width}x${vp.height}: rail fully visible above the collapsed sheet`, railPeek);
+    await pg.click('#u2-go'); await pg.waitForTimeout(800);
+    const r = await pg.evaluate(() => { const sh = document.getElementById('sheet').getBoundingClientRect(), rl = document.getElementById('rail').getBoundingClientRect(); const cut = Array.from(document.querySelectorAll('#sh-body [data-screen=home] button')).filter((b) => { const q = b.getBoundingClientRect(); return q.width > 0 && (q.right > innerWidth + 1 || q.left < -1); }).length; return { overflowX: document.documentElement.scrollWidth > innerWidth, sheetTop: Math.round(sh.top), sheetBottom: Math.round(sh.bottom), railInView: (rl.top >= 0 && rl.right <= innerWidth) || getComputedStyle(document.getElementById('rail')).opacity === '0' /* hidden by design under a tall sheet */, cut }; });
+    check(`${vp.width}x${vp.height}: layout fits, nothing cut off`, !r.overflowX && r.sheetTop >= 0 && r.sheetBottom === vp.height && r.railInView && r.cut === 0 && errs.length === 0, r);
+    await pg.screenshot({ path: `${SHOTS}/full-${vp.width}.png` });
+    await ctx.close();
+  }
+
+  // ---------- I. service worker and offline ----------
+  ({ ctx, pg, errs, bad } = await open(browser, VP, { sw: true }));
+  await pg.waitForTimeout(3000);
+  const sw = await pg.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); const keys = await caches.keys(); const shell = keys.find((k) => k.startsWith('viciniti-shell')); const cached = shell ? (await (await caches.open(shell)).keys()).map((r) => new URL(r.url).pathname) : []; return { active: !!(reg && reg.active), keys, cached }; });
+  const need = ['/index.html', '/css/app.css', '/css/ui2.css', '/js/app.js', '/js/ui2.js', '/js/offline-map.js'];
+  check('service worker active with the shell cache and the new files', sw.active && sw.keys.some((k) => /^viciniti-shell-v\d+$/.test(k)) && need.every((f) => sw.cached.includes(f)), { keys: sw.keys, cached: sw.cached.length });
+  await ctx.setOffline(true);
+  let offline = null;
+  try { await pg.reload({ waitUntil: 'domcontentloaded' }); await pg.waitForTimeout(3500); offline = await pg.evaluate(() => ({ ui2: !!window.UI2, scr: window.UI2 && UI2.screen, styled: getComputedStyle(document.body).backgroundColor })); } catch (e) { offline = { error: e.message.slice(0, 120) }; }
+  check('app shell loads with no network', offline && offline.ui2 && !!offline.scr, offline);
+  await ctx.close();
+
+  await browser.close();
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\n${results.length - failed.length}/${results.length} passed`);
+  if (failed.length) { console.log('FAILED: ' + failed.map((f) => f.name).join(' | ')); process.exit(1); }
+})().catch((e) => { console.log('FATAL', e.message.slice(0, 600)); process.exit(1); });

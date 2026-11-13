@@ -230,7 +230,7 @@ details.adv summary{cursor:pointer;list-style:none}details.adv summary::-webkit-
 #cr-remind button,#nr-mode button,#mp-mode button{min-width:0;padding:10px 2px;font-size:9.5px}
 
 /* avatars + onboarding + invite */
-.av{display:inline-block;width:36px;height:36px;border-radius:50%;background:#000 url(avatars.webp) no-repeat;background-size:600% 400%;flex:none}
+.av{display:inline-block;width:36px;height:36px;border-radius:50%;background:#000 url(../avatars.webp) no-repeat;background-size:600% 400%;flex:none}
 .av-sm{width:34px;height:34px}.av-lg{width:72px;height:72px;box-shadow:5px 5px 10px var(--sd),-4px -4px 9px var(--sl)}
 .av-map{width:34px;height:34px;border:2px solid #fff}
 #btn-profile{padding:0;overflow:hidden}#btn-profile .av{width:34px;height:34px}
