@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#e4e6ea">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>VICINITI</title>
+<meta property="og:title" content="VICINITI — Group Ride System">
+<meta property="og:description" content="Meet up, follow the leader, nobody left behind.">
+<meta property="og:image" content="https://viciniti.vercel.app/logo.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@500;700&family=Exo+2:wght@300;400;700&family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
+<style>html{visibility:hidden;background:#e4e6ea}</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>html.prof .screen[data-screen=home],html.prof .screen[data-screen=welcome],html.prof .screen[data-screen=login],html.prof .screen[data-screen=onboard],html.prof .screen[data-screen=signup]{visibility:hidden}
+#pl{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#050409;color:#fff;font:700 13px system-ui,sans-serif;letter-spacing:.2em;text-align:center;padding:24px}
+#pl b{font-size:30px;letter-spacing:.08em}#pl button{border:0;border-radius:14px;padding:16px 34px;font:800 16px system-ui,sans-serif;letter-spacing:.14em;color:#050409}#pl a{color:#9a96ad;text-decoration:none;font-size:12px}</style>
+<script>(function(){var M={ghostnet:["btn-ghost","GHOSTNET","#ff3b26"],bruh:["btn-bruh","BRUH MAPs","#ff2bd6"],gma:["btn-gma","GRAND MAP AUTO","#e9b949"]},m=M[new URLSearchParams(location.search).get("mode")];if(!m)return;
+var de=document.documentElement;de.classList.add("prof");var launched=0,rode=0;
+function back(){location.href="../"}
+document.addEventListener("DOMContentLoaded",function(){var d=document.createElement("div");d.id="pl";d.innerHTML="<div>SPEEDOMETER · MAP MODE</div><b style=\"color:"+m[2]+"\">"+m[1]+"</b><button style=\"background:"+m[2]+"\">TAP TO START</button><a href=\"../\">\u2190 BACK TO SPEEDOMETER</a>";document.body.appendChild(d);
+d.querySelector("button").onclick=function(){var go=function(){var b=document.getElementById(m[0]);if(!b)return setTimeout(go,120);try{window.Voice&&Voice.unlock&&Voice.unlock()}catch(e){}b.click();d.remove();launched=Date.now()};go()}});
+setInterval(function(){if(!launched||Date.now()-launched<2500)return;var B=document.body;if(B.classList.contains("riding")){rode=1;return}
+if(document.querySelector("#ghost:not([hidden]),.gma-garage,.gma-intro,.br-intro"))return;var a=document.querySelector(".screen.active");var n=a&&a.dataset.screen;if(n==="end"||n==="ride")return;back()},800)})();</script>
+</head>
+<body><script>
+(async function(){try{var ps=await Promise.all(['h.gz', 'p0.gz', 'p1.gz', 'p2.gz', 'p3.gz', 'p4.gz', 'p5.gz', 'p6.gz', 'p7.gz', 'p8.gz', 'p9.gz'].map(async function(u){var b=new Uint8Array(await (await fetch(u,{cache:'no-cache'})).arrayBuffer());return (b[0]===0x1f&&b[1]===0x8b)?await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(b)}));
+document.body.insertAdjacentHTML('afterbegin',ps.shift());var s=document.createElement('script');s.textContent=ps.join('');document.body.appendChild(s)}catch(e){document.documentElement.style.visibility='visible';document.body.innerHTML='<p style="font:16px sans-serif;padding:24px">Please update your browser to use VICINITI.</p>'}})();
+</script>
+</body>
+</html>

@@ -24,22 +24,22 @@ body.ui2 #sh-head{flex:none;padding:0 16px 14px;touch-action:none;cursor:grab}
 body.ui2 #sh-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:2px 14px 20px;transition:opacity .2s}
 body.ui2 #sheet:not(.open) #sh-body{opacity:0;pointer-events:none}
 .u2h{display:flex;align-items:center;gap:12px;min-height:54px}
-.u2spd{font:900 49px/1 var(--dm);min-width:2ch;text-align:right;letter-spacing:-.02em;color:#fff}
-.u2u{font:700 11.5px 'Exo 2',sans-serif;color:#8f8f8f;letter-spacing:.18em;align-self:flex-end;margin:0 0 7px -6px}
+.u2spd{font:900 51px/1 var(--dm);min-width:2ch;text-align:right;letter-spacing:-.02em;color:#fff}
+.u2u{font:700 12.5px 'Exo 2',sans-serif;color:#8f8f8f;letter-spacing:.18em;align-self:flex-end;margin:0 0 7px -6px}
 .u2meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.u2meta b{font:900 19px/1.1 var(--dm);letter-spacing:.14em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
-.u2meta small{font:600 12.5px 'Exo 2',sans-serif;color:#8f8f8f;letter-spacing:.12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.u2ttl{flex:1;font:900 23.5px/1.1 var(--dm);letter-spacing:.14em;color:#fff}
-.u2pill{border:1px solid #f2f2f2;border-radius:999px;padding:11px 18px;font:800 13.5px 'Exo 2',sans-serif;letter-spacing:.18em;color:#0b0b0b;background:#f2f2f2}
-.u2sos{background:#e5322d;border:0;color:#fff;border-radius:16px;min-width:70px;height:50px;font:900 19px var(--dm);letter-spacing:.12em;box-shadow:0 0 0 4px rgba(229,50,45,.18)}
-.u2x{width:42px;height:42px;flex:none;border-radius:50%;border:1px solid #333;background:#181818;color:#fff;font-size:17px}
+.u2meta b{font:900 20px/1.1 var(--dm);letter-spacing:.14em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+.u2meta small{font:600 13.5px 'Exo 2',sans-serif;color:#8f8f8f;letter-spacing:.12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u2ttl{flex:1;font:900 24.5px/1.1 var(--dm);letter-spacing:.14em;color:#fff}
+.u2pill{border:1px solid #f2f2f2;border-radius:999px;padding:11px 18px;font:800 14.5px 'Exo 2',sans-serif;letter-spacing:.18em;color:#0b0b0b;background:#f2f2f2}
+.u2sos{background:#e5322d;border:0;color:#fff;border-radius:16px;min-width:70px;height:50px;font:900 20px var(--dm);letter-spacing:.12em;box-shadow:0 0 0 4px rgba(229,50,45,.18)}
+.u2x{width:42px;height:42px;flex:none;border-radius:50%;border:1px solid #333;background:#181818;color:#fff;font-size:18px}
 body.ui2 #sh-body>.screen{margin:0!important;padding:0!important;min-height:0!important;max-height:none!important;height:auto!important;background:transparent!important;box-shadow:none!important;border:0!important;position:static!important;inset:auto!important;transform:none!important;width:auto!important;overflow:visible!important}
 body.ui2 #sh-body>.screen:not(.active){display:none!important}
 body.ui2 #sh-body>.screen.active{display:flex!important;flex-direction:column;gap:12px}
 
 /* home: three ride keys first */
 body.ui2 #sh-body [data-screen=home] .keys.grid2{order:-1;display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:10px!important;margin:0!important}
-body.ui2 #sh-body [data-screen=home] .keys.grid2 .key{grid-column:auto!important;min-height:96px!important;height:auto!important;font:900 16px/1.15 var(--dm)!important;letter-spacing:.08em!important;border-radius:18px!important;white-space:normal!important}
+body.ui2 #sh-body [data-screen=home] .keys.grid2 .key{grid-column:auto!important;min-height:96px!important;height:auto!important;font:900 17px/1.15 var(--dm)!important;letter-spacing:.08em!important;border-radius:18px!important;white-space:normal!important}
 body.ui2 #sh-body [data-screen=home] #btn-resume{grid-column:1/-1!important;min-height:54px!important}
 body.ui2 #sh-body [data-screen=home] .lcd{order:1}
 body.ui2 #sh-body [data-screen=home] .keys.minor{order:2;margin:0!important}
@@ -58,7 +58,7 @@ body.ui2 #sheet .seg button,body.ui2 #sheet .seg4 button,body.ui2 #ovsheet .seg 
 body.ui2 #sheet .seg button.on,body.ui2 #sheet .seg4 button.on,body.ui2 #ovsheet .seg button.on,body.ui2 #ovsheet .ovs-chips button.on{background:#f2f2f2!important;color:#0a0a0a!important;border-color:#f2f2f2!important}
 body.ui2 #ovsheet .ovs-card{background:#0b0b0b!important;color:#f2f2f2!important;border:1px solid #232323!important}
 .u2-look .ovs-chips{display:flex;flex-wrap:wrap;gap:6px}
-.u2-look .ovs-chips button{border-radius:999px;padding:8px 12px;font:800 12.5px 'Exo 2',sans-serif;letter-spacing:.1em}
+.u2-look .ovs-chips button{border-radius:999px;padding:8px 12px;font:800 13.5px 'Exo 2',sans-serif;letter-spacing:.1em}
 
 /* ride: menu and launch panel live in the sheet */
 body.ui2 #sh-body #menu-sheet{display:block!important;position:static!important;inset:auto!important;transform:none!important;box-shadow:none!important;background:transparent!important;max-height:none!important;height:auto!important;padding:4px 0 0!important;border:0!important;width:auto!important;border-radius:0!important;overflow:visible!important;animation:none!important;margin:0!important}
@@ -71,8 +71,8 @@ body.ui2 #rail button{width:50px;height:50px;border-radius:50%;border:0;backgrou
 body.ui2 #rail button.on{background:#111;color:#fff}
 body.ui2 #rail svg{width:23px;height:23px;transition:transform .25s}
 body.ui2.u2-tall #rail,body.ui2.u2-tall #recenter{opacity:0;pointer-events:none}
-body.ui2 .u2-prof{position:fixed!important;right:12px!important;top:calc(var(--safe-t) + 12px)!important;left:auto!important;z-index:25!important;width:48px!important;height:48px!important;min-width:0!important;padding:0!important;margin:0!important;border-radius:50%!important;background:#fff!important;color:#111!important;border:0!important;box-shadow:0 4px 16px rgba(0,0,0,.18)!important;overflow:hidden!important;display:grid!important;place-items:center!important;font:800 14.5px 'Exo 2',sans-serif}
-body.ui2 #recenter{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sh-h) + 16px);z-index:25;background:#111;color:#fff;border:0;border-radius:999px;padding:12px 20px;font:800 13.5px 'Exo 2',sans-serif;letter-spacing:.18em;box-shadow:0 4px 16px rgba(0,0,0,.22)}
+body.ui2 .u2-prof{position:fixed!important;right:12px!important;top:calc(var(--safe-t) + 12px)!important;left:auto!important;z-index:25!important;width:48px!important;height:48px!important;min-width:0!important;padding:0!important;margin:0!important;border-radius:50%!important;background:#fff!important;color:#111!important;border:0!important;box-shadow:0 4px 16px rgba(0,0,0,.18)!important;overflow:hidden!important;display:grid!important;place-items:center!important;font:800 15.5px 'Exo 2',sans-serif}
+body.ui2 #recenter{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sh-h) + 16px);z-index:25;background:#111;color:#fff;border:0;border-radius:999px;padding:12px 20px;font:800 14.5px 'Exo 2',sans-serif;letter-spacing:.18em;box-shadow:0 4px 16px rgba(0,0,0,.22)}
 body.ui2 #recenter[hidden]{display:none}
 
 
@@ -80,21 +80,21 @@ body.ui2 #recenter[hidden]{display:none}
 body.ui2 #device>section.screen.active:is([data-screen=login],[data-screen=signup],[data-screen=newpass]){background:#0b0b0b;color:#f2f2f2;gap:18px;
   padding:calc(var(--safe-t) + 34px) 22px calc(env(safe-area-inset-bottom,0px) + 24px);font-family:'Exo 2',system-ui,sans-serif}
 body.ui2 .au-head{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
-body.ui2 .au-head b{font:700 14.5px 'Doto','Share Tech Mono',monospace;letter-spacing:.32em;color:#8e8e93}
-body.ui2 .au-head h2{margin:0;font:700 36px/1 'Doto','Share Tech Mono',monospace;letter-spacing:.04em;color:#fff}
-body.ui2 .au-head p{margin:0;font:400 15px/1.4 'Exo 2',sans-serif;color:#8e8e93}
+body.ui2 .au-head b{font:700 15.5px 'Doto','Share Tech Mono',monospace;letter-spacing:.32em;color:#8e8e93}
+body.ui2 .au-head h2{margin:0;font:700 37.5px/1 'Doto','Share Tech Mono',monospace;letter-spacing:.04em;color:#fff}
+body.ui2 .au-head p{margin:0;font:400 16px/1.4 'Exo 2',sans-serif;color:#8e8e93}
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .panel.form{background:none;box-shadow:none;padding:0;border-radius:0;gap:16px}
-body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .form label{font:700 12.5px 'Exo 2',sans-serif;letter-spacing:.16em;color:#8e8e93;gap:8px}
-body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .form label small{font:600 11.5px 'Exo 2',sans-serif;letter-spacing:.1em;color:#5c5c61;display:inline}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .form label{font:700 13.5px 'Exo 2',sans-serif;letter-spacing:.16em;color:#8e8e93;gap:8px}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .form label small{font:600 12.5px 'Exo 2',sans-serif;letter-spacing:.1em;color:#5c5c61;display:inline}
 /* 16px text stops iOS zooming the page when a field is tapped */
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .form input{background:#1a1a1c;color:#fff;border:1px solid #2c2c2e;border-radius:14px;padding:15px 14px;
-  font:500 17px 'Exo 2',sans-serif;box-shadow:none;outline:0;width:100%;-webkit-appearance:none;appearance:none}
+  font:500 18px 'Exo 2',sans-serif;box-shadow:none;outline:0;width:100%;-webkit-appearance:none;appearance:none}
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .form input:focus{border-color:#fff}
-body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .err{color:#ff6961;font:600 14.5px/1.45 'Exo 2',sans-serif;min-height:0}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .err{color:#ff6961;font:600 15.5px/1.45 'Exo 2',sans-serif;min-height:0}
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .err.ok{color:#30d158}
 /* buttons sit right under the form so the keyboard can't cover them */
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .keys{margin-top:4px;gap:10px}
-body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key{box-shadow:none;border-radius:999px;padding:17px 12px;font:800 14.5px 'Exo 2',sans-serif;letter-spacing:.14em}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key{box-shadow:none;border-radius:999px;padding:17px 12px;font:800 15.5px 'Exo 2',sans-serif;letter-spacing:.14em}
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key.primary{background:#fff;color:#0b0b0b}
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key.ghost{background:#1a1a1c;color:#d1d1d6}
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key[data-go=welcome]{background:none;color:#8e8e93}
@@ -102,7 +102,7 @@ body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .ke
 
 /* the map's "i" credit button is replaced by a small credit line above the sheet */
 body.ui2 .maplibregl-ctrl-attrib{display:none!important}
-body.ui2 #u2-credit{position:fixed;left:12px;bottom:calc(var(--sh-h) + 7px);z-index:2;font:600 10.5px 'Exo 2',sans-serif;letter-spacing:.04em;color:#fff;mix-blend-mode:difference;opacity:.75;pointer-events:none;transition:bottom .34s cubic-bezier(.2,.8,.2,1)}
+body.ui2 #u2-credit{position:fixed;left:12px;bottom:calc(var(--sh-h) + 7px);z-index:2;font:600 11.5px 'Exo 2',sans-serif;letter-spacing:.04em;color:#fff;mix-blend-mode:difference;opacity:.75;pointer-events:none;transition:bottom .34s cubic-bezier(.2,.8,.2,1)}
 body.ui2.ui2-auth #u2-credit,body.ui2.u2-tall #u2-credit,body.ui2.rd-on #u2-credit{display:none}
 
 /* ===== WHITE 3D map look: lime pin, lime rider dot ===== */
@@ -110,7 +110,7 @@ body.hud-clay .tgt-mark{width:30px;height:30px;color:#b5e02c}
 body.hud-clay .tgt-mark i{inset:0;border:4px solid #fff;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d9f56a,#a4d019 70%);box-shadow:0 0 14px rgba(181,224,44,.75),0 3px 8px rgba(0,0,0,.25);animation:none;transform:translateY(-26px)}
 body.hud-clay .tgt-mark i::before{left:50%;top:auto;bottom:-27px;height:22px;width:4px;margin-left:-2px;border-radius:2px;background:#b5e02c}
 body.hud-clay .tgt-mark i::after{display:none}
-body.hud-clay .tgt-mark b{top:38px;background:#fff;color:#111;border:0;font:700 13px 'Exo 2',sans-serif;letter-spacing:.08em;padding:4px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+body.hud-clay .tgt-mark b{top:38px;background:#fff;color:#111;border:0;font:700 14px 'Exo 2',sans-serif;letter-spacing:.08em;padding:4px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 body.hud-clay .me-mark{width:24px!important;height:24px!important;border:5px solid #fff!important;border-radius:50%;background:#b5e02c;filter:drop-shadow(0 0 8px rgba(181,224,44,.9))!important;box-sizing:border-box;position:relative}
 body.hud-clay .me-mark::after{content:'';position:absolute;left:50%;top:-14px;margin-left:-5px;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #b5e02c}
 

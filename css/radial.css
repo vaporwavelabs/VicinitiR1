@@ -12,7 +12,7 @@ body.ui2.u2-tall #radial{display:none}
 
 /* tilted disc */
 #radial .rd-stage{position:absolute;left:0;right:0;top:0;bottom:26px;display:grid;place-items:center;perspective:900px;perspective-origin:50% 50%;pointer-events:none}
-#radial .rd-plane{position:relative;flex:none;transition:transform .7s cubic-bezier(.2,.8,.2,1);will-change:transform}
+#radial .rd-plane{position:relative;flex:none;will-change:transform}
 #radial .rd-plane svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;color:var(--rd-ink);filter:drop-shadow(0 0 1.5px var(--rd-glow))}
 #radial #rd-anchors{position:absolute;inset:0}
 #radial .rd-a{position:absolute;width:2px;height:2px;margin:-1px 0 0 -1px;transition:left 1s linear,top 1s linear}
@@ -21,12 +21,12 @@ body.ui2.u2-tall #radial{display:none}
 #radial #rd-pins{position:absolute;inset:0;pointer-events:none}
 #radial .rd-pin{--c:#f08a24;position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;padding:0;margin:0;border:0;background:none;color:#fff;
   transform-origin:50% 100%;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#radial .rd-head{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font:800 11.5px/1 'Exo 2',sans-serif;letter-spacing:.02em;
+#radial .rd-head{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font:800 12.5px/1 'Exo 2',sans-serif;letter-spacing:.02em;
   box-shadow:0 0 0 2px #fff,0 5px 12px rgba(0,0,0,.3);overflow:hidden}
 #radial .rd-head .av{width:100%;height:100%;border-radius:50%;box-shadow:inset 0 0 0 2px var(--c)}
 #radial .rd-stem{display:block;width:2px;height:38px;background:var(--c);border-radius:1px;position:relative}
 #radial .rd-stem::after{content:'';position:absolute;left:50%;bottom:-2px;width:9px;height:4px;margin-left:-4.5px;border-radius:50%;background:var(--c);opacity:.85}
-#radial .rd-name{order:-1;font:700 10.5px/1 'Exo 2',sans-serif;font-style:normal;letter-spacing:.14em;padding:4px 7px;margin-bottom:4px;border-radius:999px;background:#111;color:#fff;
+#radial .rd-name{order:-1;font:700 11.5px/1 'Exo 2',sans-serif;font-style:normal;letter-spacing:.14em;padding:4px 7px;margin-bottom:4px;border-radius:999px;background:#111;color:#fff;
   white-space:nowrap;max-width:130px;overflow:hidden;text-overflow:ellipsis;display:none}
 #radial .rd-pin.sel .rd-name,#radial .rd-pin.ref .rd-name,#radial .rd-pin.sos .rd-name{display:block}
 #radial .rd-pin.sel .rd-head{box-shadow:0 0 0 2px #fff,0 0 0 4.5px #111,0 5px 12px rgba(0,0,0,.3)}
@@ -50,28 +50,29 @@ body.ui2.u2-tall #radial{display:none}
 @keyframes rd-sos{50%{box-shadow:0 0 0 2px #fff,0 0 0 9px rgba(239,68,68,.35),0 5px 12px rgba(0,0,0,.3)}}
 
 /* read-out under the disc: bearing, then distance to the meet (tap to route there) */
-#radial .rd-read{position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:none;color:var(--rd-ink);pointer-events:auto;cursor:pointer;z-index:2;max-width:78%}
-#radial #rd-big{font:700 26px/1 'Exo 2',sans-serif;letter-spacing:.02em;white-space:nowrap;text-shadow:0 0 6px var(--rd-glow),0 0 12px var(--rd-glow),0 0 2px var(--rd-glow)}
-#radial #rd-big.rd-nm{font:800 19px/1.1 'Exo 2',sans-serif;letter-spacing:.1em;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-#radial #rd-pill{background:var(--c,var(--rd-ink));color:var(--rd-paper);font:800 12.5px/1 'Exo 2',sans-serif;letter-spacing:.1em;padding:8px 13px;border-radius:999px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+#radial .rd-read{position:absolute;left:50%;transform:translateX(-50%);will-change:transform;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:none;color:var(--rd-ink);pointer-events:auto;cursor:pointer;z-index:2;max-width:78%}
+#radial #rd-big{font:700 27px/1 'Exo 2',sans-serif;letter-spacing:.02em;white-space:nowrap;text-shadow:0 0 6px var(--rd-glow),0 0 12px var(--rd-glow),0 0 2px var(--rd-glow)}
+#radial #rd-big.rd-nm{font:800 20px/1.1 'Exo 2',sans-serif;letter-spacing:.1em;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#radial #rd-pill{background:var(--c,var(--rd-ink));color:var(--rd-paper);font:800 13.5px/1 'Exo 2',sans-serif;letter-spacing:.1em;padding:8px 13px;border-radius:999px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 10px rgba(0,0,0,.2)}
 #radial.rd-tight .rd-read{display:none}
 
 /* countdown pill between the top buttons */
 body.ui2 #rd-cap{position:fixed;left:68px;right:68px;top:calc(var(--safe-t) + 10px);z-index:24;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 12px 11px;border-radius:26px;
   background:#0b0b0b;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);pointer-events:none}
 body.ui2 #rd-cap[hidden],body.ui2.u2-tall #rd-cap{display:none}
-#rd-cap b{font:700 38px/1 'Doto','Share Tech Mono',monospace;letter-spacing:.04em;white-space:nowrap}
-#rd-cap small{font:500 14px/1 'Exo 2',sans-serif;color:#e5e5ea}
+#rd-cap b{font:700 39.5px/1 'Doto','Share Tech Mono',monospace;letter-spacing:.04em;white-space:nowrap}
+#rd-cap small{font:500 15px/1 'Exo 2',sans-serif;color:#e5e5ea}
 
 /* present / absent chips just above the sheet */
 body.ui2 #rd-chips{position:fixed;left:12px;bottom:calc(var(--sh-h) + 14px);z-index:24;display:flex;gap:8px;transition:bottom .34s cubic-bezier(.2,.8,.2,1)}
 body.ui2 #rd-chips[hidden],body.ui2.u2-tall #rd-chips{display:none}
-#rd-chips button{display:flex;align-items:baseline;gap:7px;border:0;border-radius:999px;padding:11px 15px;font:700 12.5px/1 'Exo 2',sans-serif;letter-spacing:.1em;color:#111;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer;white-space:nowrap}
-#rd-chips button b{font:600 19px/1 'Exo 2',sans-serif;letter-spacing:0}
+#rd-chips button{display:flex;align-items:baseline;gap:7px;border:0;border-radius:999px;padding:11px 15px;font:700 13.5px/1 'Exo 2',sans-serif;letter-spacing:.1em;color:#111;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer;white-space:nowrap}
+#rd-chips button b{font:600 20px/1 'Exo 2',sans-serif;letter-spacing:0}
 #rd-chips #rd-in{background:#b5e02c}
 
 /* roll call mode chrome */
-body.ui2.rd-rc #recenter,body.ui2.rd-rc #sr-nav,body.ui2.rd-rc #u2-credit{display:none!important}
+body.ui2.rd-on:not(.rd-moved) #recenter,body.ui2.rd-rc #sr-nav,body.ui2.rd-rc #sr-trip,body.ui2.rd-rc #u2-credit{display:none!important}
+body.ui2.rd-on.rd-moved #recenter{display:block!important;bottom:calc(var(--sh-h) + 66px)}
 body.ui2.rd-rc #rail #rl-rc{background:#111;color:#fff}
 
 @media (min-width:720px){

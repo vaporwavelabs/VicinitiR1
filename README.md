@@ -21,6 +21,9 @@ deploys it from `main` on every push.
 | `js/ui2.js` | Map-first shell layered on the app through `window.__V` |
 | `js/search.js`, `css/search.css` | Magnifying-glass search: address directions plus Gas / POI / Custom nearby places, and the directions banner |
 | `js/radial.js`, `css/radial.css` | Roll call's 3D radial view: riders plotted by bearing and distance around the meet spot |
+| `api/invite.js` | Serverless function behind invite links (`/i/CODE`): link preview card and a tappable flyer page |
+| `speedometer/` | Standalone speedometer app linked from the home sheet (still in its packed form) |
+| `flyer.jpg` | Invite flyer artwork used by the invite page |
 | `sw.js` | Service worker (offline shell cache, push notifications) |
 | `wb*.bin`, `fx*.bin`, `l*.bin` | Images stored in pieces; the app fetches and joins them |
 | `tests/` | Playwright checks |

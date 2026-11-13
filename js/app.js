@@ -933,7 +933,9 @@
     toast('Building your flyer…', 1500);
     let blob; try { blob = await flyerBlob(r); } catch (_) { toast('Flyer image needs internet the first time'); return false; }
     const file = new File([blob], (r.name || 'ride').replace(/[^\w]+/g, '-') + '-invite.jpg', { type: 'image/jpeg' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Ride invite: ' + r.name, text: withText ? eventText(r) : undefined }); return true; } catch (e) { if (e && e.name === 'AbortError') return true; } }
+    // the picture can't be tapped, so the live invite link always travels with it (and is copied, for apps that drop the text)
+    const link = joinUrl(r); try { await navigator.clipboard?.writeText(link); } catch (_) {}
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Ride invite: ' + r.name, text: withText ? eventText(r) : 'Tap to join: ' + link }); return true; } catch (e) { if (e && e.name === 'AbortError') return true; } }
     const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = file.name; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 20000);
     toast('Flyer saved — attach it to your invite'); return true;
   }

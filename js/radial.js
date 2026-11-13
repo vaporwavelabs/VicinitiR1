@@ -184,12 +184,13 @@
   /* the live 3D map sits behind the disc: same centre, same tilt, same rotation */
   function camSync(rf) {
     const m = S.map && S.map.map; if (!m || !R.on) return;
-    S.camFree = true;
-    const pr = plane.getBoundingClientRect(), mc = m.getContainer().getBoundingClientRect(); if (!pr.width || !mc.width) return;
+    S.camFree = true; R.rf = rf; watchMap(m);
+    if (R.moved) return;   // the rider has taken hold of the map: leave their view alone until they tap RECENTER
+    const pr = $('.rd-stage', el).getBoundingClientRect(), mc = m.getContainer().getBoundingClientRect(); if (!pr.width || !mc.width) return;
     const off = [Math.round(pr.left + pr.width / 2 - (mc.left + mc.width / 2)), Math.round(pr.top + pr.height / 2 - (mc.top + mc.height / 2))];
     const span = Math.max(rf.R * 5, 420), d = plane.offsetWidth || 300, zoom = Math.max(12, Math.min(17.5, Math.log2(156543.03 * Math.cos(rf.lat * D2R) * d / span)));
     const bearing = ((-R.rot % 360) + 540) % 360 - 180, key = [rf.lat.toFixed(5), rf.lng.toFixed(5), bearing.toFixed(0), zoom.toFixed(1), off.join()].join('|');
-    if (key === R.camKey) return; R.camKey = key;
+    if (key === R.camKey) return; R.camKey = key; R.z0 = zoom;
     try { if (m.getLayer('buildings-3d')) m.setLayoutProperty('buildings-3d', 'visibility', 'visible'); } catch (_) {}
     try { m.easeTo({ center: [rf.lng, rf.lat], zoom, pitch: TILT, bearing, offset: off, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 800, u2raw: true }); } catch (_) {}
   }
@@ -197,7 +198,7 @@
     const w = el.clientWidth, hgt = el.clientHeight - 26; if (!w || hgt <= 0) return;
     const d = Math.max(180, Math.min(w * 0.86, (hgt - 190) * 2.1, 620));
     plane.style.width = plane.style.height = d + 'px';
-    plane.style.transform = `rotateX(${TILT}deg) rotateZ(${R.rot.toFixed(1)}deg)`;
+    if (!(S.map && S.map.map)) plane.style.transform = `rotateX(${TILT}deg) rotateZ(${R.rot.toFixed(1)}deg)`;
     // the read-out hangs just under the disc's near edge
     const st = $('.rd-stage', el).getBoundingClientRect(), top = Math.round(st.height / 2 + d * Math.cos(TILT * D2R) / 2 * 1.12 + 26); $('#rd-read').style.top = top + 'px';
     // no room between the disc and the chips (sheet pulled up): drop the read-out rather than overlap
@@ -205,8 +206,24 @@
   }
 
   /* pins stand upright: read where each anchor on the tilted disc lands on screen, every frame */
+  /* The disc is pinned to the meet spot on the map, not to the screen: every frame it takes the map's position, tilt,
+     turn and zoom, so dragging, rotating or zooming the map leaves the radius sitting where it belongs. */
+  function watchMap(m) {
+    if (m.__rdEv) return; m.__rdEv = 1;
+    const grab = (e) => { if (R.on && e && e.originalEvent && !R.moved) { R.moved = true; document.body.classList.add('rd-moved'); } };
+    ['dragstart', 'rotatestart', 'pitchstart', 'zoomstart'].forEach((n) => m.on(n, grab));
+  }
+  function recenter() { R.moved = false; document.body.classList.remove('rd-moved'); R.camKey = null; update(true); }
+  function pinDisc() {
+    const m = S.map && S.map.map, rf = R.rf; if (!m || !rf) return;
+    const p = m.project([rf.lng, rf.lat]), mc = m.getContainer().getBoundingClientRect(), st = $('.rd-stage', el).getBoundingClientRect();
+    const dx = p.x + mc.left - (st.left + st.width / 2), dy = p.y + mc.top - (st.top + st.height / 2), k = R.z0 != null ? Math.max(0.25, Math.min(4, Math.pow(2, m.getZoom() - R.z0))) : 1;
+    plane.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) rotateX(${m.getPitch().toFixed(1)}deg) rotateZ(${(-m.getBearing()).toFixed(1)}deg) scale(${k.toFixed(3)})`;
+    $('#rd-read').style.transform = `translate(calc(-50% + ${dx.toFixed(0)}px),${(dy + (k - 1) * plane.offsetWidth * 0.28).toFixed(0)}px)`;
+  }
   function place() {
     if (!R.on) return;
+    pinDisc();
     const o = el.getBoundingClientRect();
     for (const [id, p] of R.pins) {
       const a = R.anchors.get(id).getBoundingClientRect(), x = a.left + a.width / 2 - o.left, y = a.top + a.height / 2 - o.top;
@@ -223,7 +240,7 @@
   function show(v) {
     if (v === R.on) { if (v) mapRings(false); return; } R.on = v; mapRings(!v); el.hidden = !v; document.body.classList.toggle('rd-on', v); R.camKey = null;
     if (v) { document.body.classList.toggle('rd-light', LIGHT.includes(S.hudTheme)); R.last = 0; update(true); requestAnimationFrame(place); }
-    else { R.sel = null; S.camFree = false; try { V.applyCam(true); } catch (_) {} }
+    else { R.sel = null; R.moved = false; document.body.classList.remove('rd-moved'); S.camFree = false; try { V.applyCam(true); } catch (_) {} }
   }
   function sync() {
     const a = $('.screen.active'), rc = !!a && a.dataset.screen === 'rollcall' && !!ref();
@@ -236,6 +253,8 @@
   /* the rail's cube button flips between the disc and the plain map; its compass button turns the disc */
   R.toggle = () => { R.map = !R.map; sync(); try { V.toast(R.map ? 'MAP VIEW' : '3D RADIUS', 1000); } catch (_) {} };
   R.refresh = () => { R.camKey = null; if (R.on) update(true); };
+  // RECENTER, while the disc is up, brings the map back under the meet spot instead of following the rider
+  document.addEventListener('click', (e) => { if (R.on && e.target && e.target.id === 'recenter') { e.stopImmediatePropagation(); e.preventDefault(); tap(); recenter(); } }, true);
   el.addEventListener('click', () => { if (R.sel) { R.sel = null; update(true); } });
   $('#rd-read').onclick = (e) => {
     e.stopPropagation(); if (!R.navTo) return; tap();
