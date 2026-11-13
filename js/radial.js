@@ -35,7 +35,7 @@
   /* ---------- static disc: rings, compass ticks, N/E/S/W ---------- */
   // The disc is see-through: only its lines are drawn, in an ink colour that follows the map look (dark on light maps, light on dark).
   (function disc() {
-    let h = `<circle r='108' fill='none' stroke='currentColor' stroke-opacity='.55' stroke-width='.4'/>`;
+    let h = `<circle r='108' fill='currentColor' fill-opacity='.07' stroke='currentColor' stroke-opacity='.55' stroke-width='.4'/><circle r='98' fill='currentColor' fill-opacity='.05'/>`;
     for (let r = 8; r <= 88; r += 8) h += `<circle r='${r}' fill='none' stroke='currentColor' stroke-opacity='${r % 32 === 0 ? 0.62 : 0.42}' stroke-width='${r % 32 === 0 ? 0.5 : 0.36}'/>`;
     for (let a = 0; a < 360; a += 5) { const maj = a % 30 === 0, r1 = maj ? 90.5 : 93.5; h += `<line x1='0' y1='-${r1}' x2='0' y2='-98' stroke='currentColor' stroke-opacity='${maj ? 1 : 0.75}' stroke-width='${maj ? 0.95 : 0.5}' transform='rotate(${a})'/>`; }
     ['N', 'E', 'S', 'W'].forEach((c, i) => { h += `<text transform='rotate(${i * 90}) translate(0,-78)' text-anchor='middle' font-family='"Exo 2",sans-serif' font-weight='800' font-size='10' fill='${i ? 'currentColor' : C.north}'>${c}</text>`; });
@@ -123,7 +123,7 @@
     R.refKey = rf.meet ? 'm' : 'l';
 
     const me = list.find((x) => x.me), seen = new Set(['#ref']);
-    let h = `<circle r='${(rOf(rf.R) * 100).toFixed(1)}' fill='${C.here}' fill-opacity='.1' stroke='${C.here}' stroke-opacity='.9' stroke-width='.6' stroke-dasharray='2 1.600'/>`;
+    let h = `<circle r='${(rOf(rf.R) * 100).toFixed(1)}' fill='${C.here}' fill-opacity='.22' stroke='${C.here}' stroke-opacity='.9' stroke-width='.6' stroke-dasharray='2 1.600'/>`;
     if (me && me.has && !me.here) {
       const a0 = (me.b - 20) * D2R, a1 = (me.b + 20) * D2R;
       h += `<path d='M0 0 L${(100 * Math.sin(a0)).toFixed(1)} ${(-100 * Math.cos(a0)).toFixed(1)} A100 100 0 0 1 ${(100 * Math.sin(a1)).toFixed(1)} ${(-100 * Math.cos(a1)).toFixed(1)}Z' fill='currentColor' fill-opacity='.07'/>`;
@@ -258,7 +258,7 @@
     try {
       m.addSource(ROSE, { type: 'geojson', data: EMPTY });
       const before = m.getLayer('route-line') ? 'route-line' : undefined, k = (v) => ['==', ['get', 'k'], v];
-      m.addLayer({ id: ROSE + '-disc', type: 'fill', source: ROSE, filter: k('disc'), paint: { 'fill-color': '#ffffff', 'fill-opacity': 0 } }, before);
+      m.addLayer({ id: ROSE + '-disc', type: 'fill', source: ROSE, filter: k('disc'), paint: { 'fill-color': '#22c55e', 'fill-opacity': 0.1 } }, before);
       m.addLayer({ id: ROSE + '-ring', type: 'line', source: ROSE, filter: k('ring'), paint: { 'line-color': '#111111', 'line-opacity': 0.28, 'line-width': 1 } }, before);
       m.addLayer({ id: ROSE + '-edge', type: 'line', source: ROSE, filter: k('edge'), paint: { 'line-color': ['get', 'color'], 'line-width': 2.5 } }, before);
       m.addLayer({ id: ROSE + '-tick', type: 'line', source: ROSE, filter: k('tick'), paint: { 'line-color': '#111111', 'line-opacity': 0.85, 'line-width': ['case', ['get', 'maj'], 2.2, 1] } }, before);
