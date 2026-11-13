@@ -1,4 +1,4 @@
-const SHELL='viciniti-shell-v23', ASSETS='viciniti-assets-v1';
+const SHELL='viciniti-shell-v24', ASSETS='viciniti-assets-v1';
 const FILES=['./','./index.html','./css/app.css','./css/ui2.css','./css/radial.css','./css/search.css','./js/offline-map.js','./js/nav.js','./js/voice.js','./js/gauges.js','./js/app.js','./js/voice-tts.js','./js/westcoast.js','./js/ui2.js','./js/radial.js','./js/search.js'];for(let i=0;i<6;i++)FILES.push('./wb'+i+'.bin');FILES.push('./manifest.webmanifest','./icon-192.png','./icon-512.png','./avatars.webp');
 self.addEventListener('install',e=>e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES).catch(()=>{})).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('viciniti-')&&![SHELL,ASSETS].includes(k)).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

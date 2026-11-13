@@ -25,7 +25,7 @@ const path = require('path');
   await pg.screenshot({ path: path.join(__dirname, 'shots') + '/login-welcome.png' });
   await pg.click('[data-screen=welcome] [data-go=login]'); await pg.waitForTimeout(600);
   const lay = await pg.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); return { title: document.querySelector('[data-screen=login] h2').textContent, emailTop: Math.round(r('#li-email').top), signInBottom: Math.round(r('#btn-login').bottom), font: getComputedStyle(document.querySelector('#li-email')).fontSize, pad: Math.round(r('#li-email').left) }; });
-  check('sign-in screen has a title, side padding, and SIGN IN in the top half (clear of the keyboard)', lay.title === 'SIGN IN' && lay.pad >= 16 && lay.signInBottom < 844 * 0.55 && lay.font === '16px', lay);
+  check('sign-in screen has a title, side padding, and SIGN IN in the top half (clear of the keyboard)', lay.title === 'SIGN IN' && lay.pad >= 16 && lay.signInBottom < 844 * 0.55 && parseFloat(lay.font) >= 16, lay);
   await pg.click('#btn-login'); await pg.waitForTimeout(400);
   check('empty form: asks for the email, no request sent', /email/i.test(await txt('#li-err')), await txt('#li-err'));
   await pg.fill('#li-email', 'nobody-test@example.com'); await pg.fill('#li-pass', 'wrong-password-123');

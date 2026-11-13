@@ -94,9 +94,9 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   await pg.click('#rl-ori'); await pg.waitForTimeout(700); const h2 = await pg.evaluate(() => UI2.headUp);
   check('orientation button toggles heading-up / north-up', h1 === !h0 && h2 === h0, { h0, h1, h2 });
   const lk = [];
-  for (let k = 0; k < 9; k++) { await pg.click('#rl-ov'); await pg.waitForTimeout(300); lk.push(await pg.evaluate(() => __V.S.hudTheme)); }
+  for (let k = 0; k < 10; k++) { await pg.click('#rl-ov'); await pg.waitForTimeout(300); lk.push(await pg.evaluate(() => __V.S.hudTheme)); }
   const ovOpen = await pg.evaluate(() => { const o = document.getElementById('ovsheet'); return !!o && !o.hidden && o.getBoundingClientRect().height > 0; });
-  check('map colors button cycles all 9 looks back to COLOR-SAFE without opening a menu', new Set(lk).size === 9 && lk[0] === 'mono' && lk[8] === 'cb' && !ovOpen, lk);
+  check('map colors button cycles all 10 looks back to COLOR-SAFE without opening a menu', new Set(lk).size === 10 && lk[0] === 'clay' && lk[9] === 'cb' && !ovOpen, lk);
   const tp = { sr: await box(pg, '#sr-btn'), prof: await box(pg, '.u2-prof'), info: await pg.evaluate(() => { const e = document.querySelector('.maplibregl-ctrl-attrib'); return !!e && getComputedStyle(e).display !== 'none'; }) };
   check('magnifying glass top-left, profile top-right, no info icon', tp.sr.shown && tp.sr.x < 40 && tp.prof.x > VP.width - 80 && !tp.info, tp);
   await pg.click('#sr-btn'); await pg.waitForTimeout(500);

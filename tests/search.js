@@ -38,9 +38,9 @@ const path = require('path');
   check('app starts on the COLOR-SAFE map look', (await pg.evaluate(() => __V.S.hudTheme)) === 'cb');
   await shot('search-home');
   const seq = [];
-  for (let i = 0; i < 9; i++) { await pg.click('#rl-ov'); await pg.waitForTimeout(350); seq.push(await pg.evaluate(() => __V.S.hudTheme)); }
+  for (let i = 0; i < 10; i++) { await pg.click('#rl-ov'); await pg.waitForTimeout(350); seq.push(await pg.evaluate(() => __V.S.hudTheme)); }
   const menuOpen = await pg.evaluate(() => { const o = document.getElementById('ovsheet'); return !!o && !o.hidden && o.getBoundingClientRect().height > 0; });
-  check('map colors button steps through every look and comes back round, without opening the menu', new Set(seq).size === 9 && seq[8] === 'cb' && seq[0] === 'mono' && !menuOpen, { seq, menuOpen });
+  check('map colors button steps through every look and comes back round, without opening the menu', new Set(seq).size === 10 && seq[9] === 'cb' && seq[0] === 'clay' && !menuOpen, { seq, menuOpen });
   await pg.waitForTimeout(800);
   check('the map itself changed back to color-safe', (await pg.evaluate(() => __V.S.map.hud())) === 'cb');
 
@@ -80,6 +80,10 @@ const path = require('path');
   const lay = { nav: await box('#sr-nav'), sr: await box('#sr-btn'), prof: await box('.u2-prof') };
   check('banner fits between the search and profile buttons', lay.nav[0] >= lay.sr[0] + lay.sr[2] && lay.nav[0] + lay.nav[2] <= lay.prof[0], lay);
   await shot('search-directions');
+  await pg.evaluate(() => { __V.setHudTheme('clay'); __V.S.cam = 'chase'; __V.S.camFree = false; __V.applyCam(true); }); await pg.waitForTimeout(3500);
+  const clay = await pg.evaluate(() => { const m = __V.S.map.map; return [m.getPaintProperty('bg', 'background-color'), m.getPaintProperty('route-line', 'line-color'), m.getPaintProperty('route-line', 'line-width'), m.getPaintProperty('route-line', 'line-dasharray') || null, m.getPaintProperty('buildings-3d', 'fill-extrusion-color')]; });
+  check('WHITE 3D look: gray ground, white 3D buildings, solid lime route', clay.join() === '#c8c8c6,#b5e02c,7,,#fbfbfa', clay);
+  await shot('look-clay');
   await pg.click('#sr-end'); await pg.waitForTimeout(1200);
   check('END stops directions', (await pg.evaluate(() => !__V.S.target && document.getElementById('sr-nav').hidden)));
   check('no page errors', errs.length === 0, errs);

@@ -13,33 +13,33 @@ body.ui2 #sr-pan[hidden]{display:none}
 #sr-pan .sr-bar:focus-within{border-color:#fff}
 #sr-pan .sr-bar svg{width:19px;height:19px;flex:none;color:#8e8e93}
 /* 16px text stops iOS zooming when the field is tapped */
-#sr-pan #sr-q{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:500 16px 'Exo 2',sans-serif;padding:14px 0;box-shadow:none;-webkit-appearance:none;appearance:none}
+#sr-pan #sr-q{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:500 17px 'Exo 2',sans-serif;padding:14px 0;box-shadow:none;-webkit-appearance:none;appearance:none}
 #sr-pan #sr-q::placeholder{color:#6e6e73}
 #sr-pan #sr-q::-webkit-search-cancel-button{display:none}
-#sr-pan #sr-x{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:none;color:#d1d1d6;font-size:15px;cursor:pointer}
+#sr-pan #sr-x{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:none;color:#d1d1d6;font-size:16px;cursor:pointer}
 #sr-pan .sr-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #sr-pan .sr-chips button{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 6px;border-radius:14px;border:0;background:#1a1a1c;color:#d1d1d6;
-  font:800 11px 'Exo 2',sans-serif;letter-spacing:.16em;cursor:pointer}
+  font:800 12.5px 'Exo 2',sans-serif;letter-spacing:.16em;cursor:pointer}
 #sr-pan .sr-chips svg{width:18px;height:18px}
 #sr-pan .sr-chips button.on{background:#fff;color:#0b0b0b}
 #sr-pan .sr-kinds{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:0 2px}
 #sr-pan .sr-kinds[hidden]{display:none}
 #sr-pan .sr-kinds::-webkit-scrollbar{display:none}
-#sr-pan .sr-kinds button{flex:none;padding:8px 11px;border-radius:999px;border:1px solid #2c2c2e;background:none;color:#8e8e93;font:700 10px 'Exo 2',sans-serif;letter-spacing:.1em;cursor:pointer;white-space:nowrap}
+#sr-pan .sr-kinds button{flex:none;padding:8px 11px;border-radius:999px;border:1px solid #2c2c2e;background:none;color:#8e8e93;font:700 11.5px 'Exo 2',sans-serif;letter-spacing:.1em;cursor:pointer;white-space:nowrap}
 #sr-pan .sr-kinds button.on{border-color:#fff;color:#fff}
 #sr-pan #sr-res{overflow-y:auto;display:flex;flex-direction:column;gap:2px;min-height:0;-webkit-overflow-scrolling:touch}
 #sr-pan #sr-res:empty{display:none}
-#sr-pan .sr-msg{padding:10px 6px 8px;font:500 13px/1.4 'Exo 2',sans-serif;color:#8e8e93}
+#sr-pan .sr-msg{padding:10px 6px 8px;font:500 14.5px/1.4 'Exo 2',sans-serif;color:#8e8e93}
 #sr-pan .sr-row{display:flex;align-items:center;gap:10px;padding:9px 6px;border-radius:14px;cursor:pointer}
 #sr-pan .sr-row.on{background:#1a1a1c}
-#sr-pan .sr-row>i{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#1a1a1c;font-style:normal;font-size:16px}
+#sr-pan .sr-row>i{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#1a1a1c;font-style:normal;font-size:17px}
 #sr-pan .sr-row.on>i{background:#2c2c2e}
 #sr-pan .sr-row>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-#sr-pan .sr-row b{font:700 14px 'Exo 2',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#sr-pan .sr-row small{font:500 11px 'Exo 2',sans-serif;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sr-pan .sr-row b{font:700 15px 'Exo 2',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sr-pan .sr-row small{font:500 12.5px 'Exo 2',sans-serif;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sr-pan .sr-row small:empty{display:none}
-#sr-pan .sr-row em{flex:none;font:700 11px 'Exo 2',sans-serif;font-style:normal;letter-spacing:.06em;color:#d1d1d6}
-#sr-pan .sr-row>button{flex:none;min-width:48px;height:38px;border-radius:999px;border:0;background:#30d158;color:#04130a;font:800 12px 'Exo 2',sans-serif;letter-spacing:.12em;cursor:pointer}
+#sr-pan .sr-row em{flex:none;font:700 12.5px 'Exo 2',sans-serif;font-style:normal;letter-spacing:.06em;color:#d1d1d6}
+#sr-pan .sr-row>button{flex:none;min-width:48px;height:38px;border-radius:999px;border:0;background:#30d158;color:#04130a;font:800 13.5px 'Exo 2',sans-serif;letter-spacing:.12em;cursor:pointer}
 
 /* place markers from a search */
 .poi.sr-mk{border-color:#111;transition:transform .15s}
@@ -49,11 +49,11 @@ body.ui2 #sr-pan[hidden]{display:none}
 body.ui2 #sr-nav{position:fixed;left:68px;right:68px;top:calc(var(--safe-t) + 12px);z-index:24;min-height:48px;display:flex;align-items:center;gap:10px;padding:7px 7px 7px 12px;border-radius:24px;
   background:#0b0b0b;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);font-family:'Exo 2',system-ui,sans-serif}
 body.ui2 #sr-nav[hidden]{display:none}
-#sr-nav .sr-arrow{flex:none;width:26px;text-align:center;font:900 24px/1 'Exo 2',sans-serif;color:#30d158}
+#sr-nav .sr-arrow{flex:none;width:26px;text-align:center;font:900 25.5px/1 'Exo 2',sans-serif;color:#30d158}
 #sr-nav .sr-nt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-#sr-nav b{font:800 12px 'Exo 2',sans-serif;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#sr-nav small{font:600 10px 'Exo 2',sans-serif;letter-spacing:.06em;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#sr-nav #sr-end{flex:none;height:34px;padding:0 12px;border-radius:999px;border:0;background:#2a2a2c;color:#fff;font:800 10px 'Exo 2',sans-serif;letter-spacing:.14em;cursor:pointer}
+#sr-nav b{font:800 13.5px 'Exo 2',sans-serif;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sr-nav small{font:600 11.5px 'Exo 2',sans-serif;letter-spacing:.06em;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sr-nav #sr-end{flex:none;height:34px;padding:0 12px;border-radius:999px;border:0;background:#2a2a2c;color:#fff;font:800 11.5px 'Exo 2',sans-serif;letter-spacing:.14em;cursor:pointer}
 
 @media (min-width:720px){body.ui2 #sr-btn{left:452px}body.ui2 #sr-pan{left:450px;max-width:460px;right:auto;width:calc(100vw - 470px)}body.ui2 #sr-nav{left:510px;max-width:420px}}
 @media (prefers-reduced-motion:reduce){body.ui2 #sr-pan{animation:none}}
