@@ -19,6 +19,7 @@ deploys it from `main` on every push.
 | `js/gauges.js` | Speedometer skins |
 | `js/app.js` | The app: auth, rides, lobby, live ride, roll call, SOS (Supabase backend) |
 | `js/ui2.js` | Map-first shell layered on the app through `window.__V` |
+| `js/radial.js`, `css/radial.css` | Roll call's 3D radial view: riders plotted by bearing and distance around the meet spot |
 | `sw.js` | Service worker (offline shell cache, push notifications) |
 | `wb*.bin`, `fx*.bin`, `l*.bin` | Images stored in pieces; the app fetches and joins them |
 | `tests/` | Playwright checks |

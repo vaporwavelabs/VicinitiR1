@@ -1,0 +1,90 @@
+/* ===== roll call: 3D radial view ===== */
+body.ui2 #radial{position:fixed;left:0;right:0;top:0;bottom:calc(var(--sh-h) - 26px);z-index:20;overflow:hidden;color:#fff;
+  background:radial-gradient(120% 80% at 50% 58%,#161616 0,#060606 55%,#000 100%);font-family:'Exo 2',system-ui,sans-serif;
+  touch-action:none;user-select:none;-webkit-user-select:none}
+body.ui2 #radial[hidden]{display:none}
+
+/* caption */
+#radial .rd-cap{position:absolute;left:72px;right:72px;top:calc(var(--safe-t) + 16px);text-align:center;display:flex;flex-direction:column;gap:5px;pointer-events:none;z-index:2}
+#radial .rd-cap b{font:800 12px 'Exo 2',sans-serif;letter-spacing:.2em}
+#radial .rd-cap small{font:600 10px 'Exo 2',sans-serif;letter-spacing:.16em;color:#8e8e93}
+
+/* tilted disc */
+#radial .rd-stage{position:absolute;left:0;right:0;top:0;bottom:26px;display:grid;place-items:center;perspective:900px;perspective-origin:50% 42%;pointer-events:none}
+#radial .rd-plane{position:relative;flex:none;transition:transform .7s cubic-bezier(.2,.8,.2,1);will-change:transform}
+#radial .rd-plane svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 28px rgba(255,255,255,.07))}
+#radial #rd-anchors{position:absolute;inset:0}
+#radial .rd-a{position:absolute;width:2px;height:2px;margin:-1px 0 0 -1px;transition:left 1s linear,top 1s linear}
+
+/* upright pins */
+#radial #rd-pins{position:absolute;inset:0;pointer-events:none}
+#radial .rd-pin{--c:#ff9f0a;position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;padding:0;margin:0;border:0;background:none;color:#fff;
+  transform-origin:50% 100%;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#radial .rd-head{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font:800 10px/1 'Exo 2',sans-serif;letter-spacing:.02em;
+  box-shadow:0 0 0 2px rgba(0,0,0,.55),0 6px 16px rgba(0,0,0,.6);overflow:hidden}
+#radial .rd-head .av{width:100%;height:100%;border-radius:50%;box-shadow:inset 0 0 0 2px var(--c)}
+#radial .rd-stem{display:block;width:2px;height:20px;background:var(--c);border-radius:1px;position:relative}
+#radial .rd-stem::after{content:'';position:absolute;left:50%;bottom:-2px;width:9px;height:4px;margin-left:-4.5px;border-radius:50%;background:var(--c);opacity:.85}
+#radial .rd-name{order:-1;font:700 9px/1 'Exo 2',sans-serif;font-style:normal;letter-spacing:.14em;padding:4px 7px;margin-bottom:4px;border-radius:999px;background:rgba(0,0,0,.72);
+  box-shadow:0 0 0 1px rgba(255,255,255,.16);white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis;display:none}
+#radial .rd-pin.sel .rd-name,#radial .rd-pin.ref .rd-name,#radial .rd-pin.sos .rd-name{display:block}
+#radial .rd-pin.sel .rd-head{box-shadow:0 0 0 2px #000,0 0 0 4px #fff,0 6px 16px rgba(0,0,0,.6)}
+
+/* riders already at the meet lie flat on the disc as a dot */
+#radial .rd-pin.dot{transform-origin:50% 50%}
+#radial .rd-pin.dot .rd-stem{display:none}
+#radial .rd-pin.dot .rd-head{width:13px;height:8px;box-shadow:0 0 0 1.5px rgba(0,0,0,.5),0 0 10px var(--c)}
+#radial .rd-pin.dot::before{content:'';position:absolute;inset:-12px}
+#radial .rd-pin.dot.sel .rd-head{box-shadow:0 0 0 2px #000,0 0 0 3.5px #fff}
+#radial .rd-pin.dot .rd-name{position:absolute;bottom:14px;margin:0}
+
+/* the meet spot: white ball on a post, like a flag in the middle */
+#radial .rd-pin.ref .rd-head{width:11px;height:11px;background:radial-gradient(circle at 35% 30%,#fff,#b9b9b9);box-shadow:0 2px 8px rgba(0,0,0,.7)}
+#radial .rd-pin.ref .rd-stem{height:24px;width:2.5px;background:linear-gradient(#f2f2f2,#8a8a8a)}
+#radial .rd-pin.ref .rd-stem::after{width:16px;height:6px;margin-left:-8px;background:#d6d6d6;opacity:1}
+#radial .rd-pin.ref .rd-name{background:#fff;color:#111;box-shadow:none}
+#radial .rd-pin.ref.quiet:not(.sel) .rd-name{display:none}
+
+#radial .rd-pin.sos .rd-head{animation:rd-sos 1s ease-in-out infinite}
+#radial .rd-pin.sos .rd-name{background:#ff453a}
+@keyframes rd-sos{50%{box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 0 9px rgba(255,69,58,.35),0 6px 16px rgba(0,0,0,.6)}}
+
+/* read-out and buttons */
+#radial .rd-read{position:absolute;left:76px;right:76px;bottom:38px;display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;z-index:2}
+#radial #rd-big{font:700 30px/1 'Doto','Share Tech Mono',monospace;letter-spacing:.04em;white-space:nowrap}
+#radial #rd-big.rd-nm{font:800 19px/1.1 'Exo 2',sans-serif;letter-spacing:.12em;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#radial #rd-pill{--c:#fff;background:var(--c);color:#0b0b0b;font:800 11px/1 'Exo 2',sans-serif;letter-spacing:.12em;padding:7px 12px;border-radius:999px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#radial .rd-btn{position:absolute;bottom:40px;width:52px;height:52px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:#2a2a2c;color:#fff;cursor:pointer;z-index:3}
+#radial .rd-btn[hidden]{display:none}
+#radial .rd-btn svg{width:23px;height:23px}
+#radial .rd-bl{left:16px}
+#radial .rd-bl svg{transform:rotate(45deg)}
+#radial .rd-bl.on{background:#fff;color:#111}
+#radial .rd-bl.on svg{transform:none}
+#radial .rd-br{right:16px;background:#30d158;color:#04130a}
+
+/* too little room (sheet dragged high): keep the disc, drop the chrome */
+#radial.rd-tight .rd-read,#radial.rd-tight .rd-btn,#radial.rd-tight .rd-cap small{display:none}
+
+/* radial / map switch sits where the profile button is while the radial view is up */
+body.ui2 #rd-toggle{position:fixed;left:12px;top:calc(var(--safe-t) + 72px);z-index:25;width:48px;height:48px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;
+  background:#111;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.22);cursor:pointer}
+body.ui2 #rd-toggle[hidden],body.ui2.ui2-auth #rd-toggle,body.ui2.u2-tall #rd-toggle{display:none}
+body.ui2 #rd-toggle svg{width:22px;height:22px}
+body.ui2.rd-on #rd-toggle{top:calc(var(--safe-t) + 12px);background:#2a2a2c;box-shadow:none}
+body.ui2.rd-on .u2-prof,body.ui2.rd-on #recenter{display:none!important}
+/* the map tools make no sense over the radial view; keep only the roll call button to get back */
+body.ui2.rd-on #rail button:not(#rl-rc){display:none}
+body.ui2.rd-on #rail{z-index:26}
+body.ui2.rd-on #rail #rl-rc{box-shadow:none}
+body.ui2.rd-on #radial .rd-br{bottom:calc(40px + 62px)}
+
+@media (min-width:720px){
+  body.ui2 #radial{left:452px;bottom:0}
+  #radial .rd-stage{bottom:0}
+  #radial .rd-read{bottom:24px}
+  #radial .rd-btn{bottom:24px}
+  body.ui2.rd-on #radial .rd-br{bottom:24px}
+  body.ui2.rd-on #rd-toggle{left:464px}
+}
+@media (prefers-reduced-motion:reduce){#radial .rd-plane,#radial .rd-a{transition:none}#radial .rd-pin.sos .rd-head{animation:none}}

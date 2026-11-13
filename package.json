@@ -4,7 +4,7 @@
   "description": "Viciniti group ride PWA. Static site, no build step.",
   "scripts": {
     "start": "python3 -m http.server 8080",
-    "test": "node tests/smoke.js && node tests/demo.js",
+    "test": "node tests/smoke.js && node tests/demo.js && node tests/radial.js",
     "test:live": "node tests/full.js"
   },
   "devDependencies": {

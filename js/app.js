@@ -1332,7 +1332,7 @@
     const live = S.ride.status === 'live', radiusM = (S.ride.checkin_radius_ft || 300) / 3.28084;
     const list = [...S.members.values()].filter((m) => m.status !== 'left' && m.role !== 'spectator' && (m.rsvp || 'going') !== 'cancelled');
     list.forEach((m) => {
-      t++; const pos = S.positions.get(m.user_id), dm = pos ? distToMeet(pos.lat, pos.lng) : null;
+      t++; const pos = posOf(m.user_id), dm = pos ? distToMeet(pos.lat, pos.lng) : null;
       const inside = (m.rsvp === 'checked_in') || (dm != null && dm <= radiusM) || S.responses.has(m.user_id); if (inside) n++;
       const g = S.groups.get(m.subgroup_id), d = document.createElement('div'); d.className = 'member';
       d.innerHTML = `<span class="av av-sm" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}<br><small class="dim">${RSVP_TXT[m.rsvp || 'going']}${m.rsvp_note ? ' · ' + esc(m.rsvp_note) : ''}</small></span><span class="st" style="text-align:right"><b class="badge ${inside ? 'in' : 'out'}">${inside ? 'IN' : 'OUT'}</b><br><small class="dim">${dm != null ? fmtDist(dm) : 'no location'}</small></span>`;
@@ -2006,7 +2006,7 @@
   if (qs.get('ride')) S.openRide = qs.get('ride');
   const pm = location.pathname.match(/^\/i\/([A-Za-z0-9]{3,8})/); if (pm) { localStorage.setItem('pendingJoin', pm[1].toUpperCase()); history.replaceState(null, '', '/'); }
   if (qs.get('join') || qs.get('ride')) history.replaceState(null, '', location.pathname + location.hash);
-  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI) }; } catch (e) { console.warn('expose', e); }
+  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart) }; } catch (e) { console.warn('expose', e); }
   boot();
 })();
 ;

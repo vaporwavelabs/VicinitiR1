@@ -186,7 +186,7 @@
     head(n);
     if (n === 'ride' && U.ownMap && S.map) adoptMap();
     B.scrollTop = 0;
-    const st = n === 'home' || n === 'ride' ? 'peek' : (n === 'rollcall' && U.rcOn ? 'half' : 'open');
+    const st = n === 'home' || n === 'ride' ? 'peek' : (n === 'rollcall' && S.ride && !S.solo ? 'half' : 'open');
     requestAnimationFrame(() => setState(st, !!prev && !AUTH.includes(prev)));
     syncRail();
   }
