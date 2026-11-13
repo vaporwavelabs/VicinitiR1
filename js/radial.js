@@ -35,7 +35,7 @@
   /* ---------- static disc: rings, compass ticks, N/E/S/W ---------- */
   // The disc is see-through: only its lines are drawn, in an ink colour that follows the map look (dark on light maps, light on dark).
   (function disc() {
-    let h = `<circle r='108' fill='currentColor' fill-opacity='.07' stroke='currentColor' stroke-opacity='.55' stroke-width='.4'/><circle r='98' fill='currentColor' fill-opacity='.05'/>`;
+    let h = `<circle r='108' fill='${C.here}' fill-opacity='.09' stroke='currentColor' stroke-opacity='.55' stroke-width='.4'/><circle r='98' fill='${C.here}' fill-opacity='.07'/>`;
     for (let r = 8; r <= 88; r += 8) h += `<circle r='${r}' fill='none' stroke='currentColor' stroke-opacity='${r % 32 === 0 ? 0.62 : 0.42}' stroke-width='${r % 32 === 0 ? 0.5 : 0.36}'/>`;
     for (let a = 0; a < 360; a += 5) { const maj = a % 30 === 0, r1 = maj ? 90.5 : 93.5; h += `<line x1='0' y1='-${r1}' x2='0' y2='-98' stroke='currentColor' stroke-opacity='${maj ? 1 : 0.75}' stroke-width='${maj ? 0.95 : 0.5}' transform='rotate(${a})'/>`; }
     ['N', 'E', 'S', 'W'].forEach((c, i) => { h += `<text transform='rotate(${i * 90}) translate(0,-78)' text-anchor='middle' font-family='"Exo 2",sans-serif' font-weight='800' font-size='10' fill='${i ? 'currentColor' : C.north}'>${c}</text>`; });
