@@ -7,39 +7,37 @@
   const V = window.__V, U = window.UI2; if (!V || !U || window.Radial) return;
   const S = V.S, dev = document.getElementById('device'); if (!dev) return;
   const $ = (q, r) => (r || document).querySelector(q);
-  const D2R = Math.PI / 180, FT = 3.28084, TILT = 62;
+  const D2R = Math.PI / 180, FT = 3.28084, TILT = 60;
   const dist = (a, b) => { const x = Math.sin((b.lat - a.lat) * D2R / 2) ** 2 + Math.cos(a.lat * D2R) * Math.cos(b.lat * D2R) * Math.sin((b.lng - a.lng) * D2R / 2) ** 2; return 12742000 * Math.asin(Math.min(1, Math.sqrt(x))); };
   const brg = (a, b) => { const l1 = a.lat * D2R, l2 = b.lat * D2R, dn = (b.lng - a.lng) * D2R; return (Math.atan2(Math.sin(dn) * Math.cos(l2), Math.cos(l1) * Math.sin(l2) - Math.sin(l1) * Math.cos(l2) * Math.cos(dn)) / D2R + 360) % 360; };
   const CARD = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (m) => { try { return V.fmtDist(m).toUpperCase(); } catch (_) { return Math.round(m) + ' M'; } };
   const tap = () => { try { V.fx('tap'); } catch (_) {} };
-  const C = { here: '#30d158', come: '#ff9f0a', sos: '#ff453a', me: '#0a84ff', idle: '#8e8e93' };
+  const C = { here: '#22c55e', come: '#f08a24', sos: '#ef4444', me: '#22c55e', idle: '#8e8e93', north: '#f08a24' };
 
-  const R = window.Radial = { on: false, map: false, headUp: !!U.headUp, sel: null, max: 0, rot: 0, hist: new Map(), anchors: new Map(), pins: new Map(), last: 0 };
+  const R = window.Radial = { on: false, map: false, sel: null, max: 0, rot: 0, hist: new Map(), anchors: new Map(), pins: new Map(), last: 0 };
 
   /* ---------- DOM ---------- */
   const SV = `viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'`;
   const el = document.createElement('div'); el.id = 'radial'; el.hidden = true;
-  el.innerHTML = `<div class='rd-cap'><b id='rd-cap1'>ROLL CALL</b><small id='rd-cap2'></small></div>
-<div class='rd-stage'><div class='rd-plane' id='rd-plane'><svg viewBox='-110 -110 220 220' aria-hidden='true'><g id='rd-static'></g><g id='rd-dyn'></g></svg><div id='rd-anchors'></div></div></div>
+  el.innerHTML = `<div class='rd-stage'><div class='rd-plane' id='rd-plane'><svg viewBox='-110 -110 220 220' aria-hidden='true'><g id='rd-static'></g><g id='rd-dyn'></g></svg><div id='rd-anchors'></div></div></div>
 <div id='rd-pins'></div>
-<button type='button' class='rd-btn rd-bl' id='rd-ori' aria-label='Rotate with my heading'><svg ${SV}><path d='M12 3l6.5 17L12 16.5 5.5 20z' fill='currentColor' stroke='none'/></svg></button>
-<div class='rd-read'><b id='rd-big'>--</b><span id='rd-pill'></span></div>
-<button type='button' class='rd-btn rd-br' id='rd-nav' aria-label='Navigate there'><svg ${SV}><circle cx='6' cy='18' r='2.2'/><circle cx='18' cy='6' r='2.2' fill='currentColor'/><path d='M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8'/></svg></button>`;
-  const tog = document.createElement('button'); tog.type = 'button'; tog.id = 'rd-toggle'; tog.hidden = true;
-  const I_MAP = `<svg ${SV}><path d='M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.500V4l-6 2.500z'/><path d='M9 4v13.5M15 6.500V20'/></svg>`;
-  const I_RAD = `<svg ${SV}><ellipse cx='12' cy='14' rx='9.5' ry='4.6'/><ellipse cx='12' cy='14' rx='4.6' ry='2.200'/><path d='M12 14V4'/><circle cx='12' cy='4' r='1.800' fill='currentColor'/></svg>`;
-  dev.append(el, tog);
+<button type='button' class='rd-read' id='rd-read'><b id='rd-big'>--</b><span id='rd-pill'></span></button>`;
+  // countdown pill (top) and present / absent chips (above the sheet) stay up in both the disc and the plain-map view
+  const cap = document.createElement('div'); cap.id = 'rd-cap'; cap.hidden = true; cap.innerHTML = `<b id='rd-cap1'></b><small id='rd-cap2'></small>`;
+  const chips = document.createElement('div'); chips.id = 'rd-chips'; chips.hidden = true;
+  chips.innerHTML = `<button type='button' id='rd-in'><b>0</b> PRESENT</button><button type='button' id='rd-out'><b>0</b> ABSENT</button>`;
+  dev.append(el, cap, chips);
   const plane = $('#rd-plane'), gS = $('#rd-static'), gD = $('#rd-dyn'), aBox = $('#rd-anchors'), pBox = $('#rd-pins');
 
   /* ---------- static disc: rings, compass ticks, N/E/S/W ---------- */
   (function disc() {
-    let h = `<defs><radialGradient id='rd-g'><stop offset='0' stop-color='#2a2a2a'/><stop offset='.55' stop-color='#151515'/><stop offset='1' stop-color='#050505'/></radialGradient></defs><circle r='106' fill='url(#rd-g)'/>`;
-    for (let r = 8; r <= 96; r += 8) h += `<circle r='${r}' fill='none' stroke='#fff' stroke-opacity='${r % 32 === 0 ? 0.26 : 0.09}' stroke-width='${r % 32 === 0 ? 0.45 : 0.3}'/>`;
-    for (let a = 0; a < 360; a += 5) { const maj = a % 30 === 0, r1 = maj ? 92.5 : 96.5; h += `<line x1='0' y1='-${r1}' x2='0' y2='-101' stroke='#fff' stroke-opacity='${maj ? 0.95 : 0.4}' stroke-width='${maj ? 0.9 : 0.4}' transform='rotate(${a})'/>`; }
-    ['N', 'E', 'S', 'W'].forEach((c, i) => { h += `<text transform='rotate(${i * 90}) translate(0,-80)' text-anchor='middle' font-family='"Exo 2",sans-serif' font-weight='800' font-size='10' fill='${i ? '#fff' : C.sos}'>${c}</text>`; });
-    h += `<path d='M-3.200 -103 L3.200 -103 L0 -108.500Z' fill='${C.sos}'/>`;
+    let h = `<defs><radialGradient id='rd-g'><stop offset='0' stop-color='#fff' stop-opacity='.98'/><stop offset='.8' stop-color='#fff' stop-opacity='.95'/><stop offset='1' stop-color='#fff' stop-opacity='.8'/></radialGradient></defs><circle r='108' fill='url(#rd-g)' stroke='#111' stroke-opacity='.35' stroke-width='.35'/>`;
+    for (let r = 8; r <= 88; r += 8) h += `<circle r='${r}' fill='none' stroke='#111' stroke-opacity='${r % 32 === 0 ? 0.3 : 0.16}' stroke-width='${r % 32 === 0 ? 0.4 : 0.28}'/>`;
+    for (let a = 0; a < 360; a += 5) { const maj = a % 30 === 0, r1 = maj ? 90.5 : 93.5; h += `<line x1='0' y1='-${r1}' x2='0' y2='-98' stroke='#111' stroke-opacity='${maj ? 0.95 : 0.6}' stroke-width='${maj ? 0.9 : 0.45}' transform='rotate(${a})'/>`; }
+    ['N', 'E', 'S', 'W'].forEach((c, i) => { h += `<text transform='rotate(${i * 90}) translate(0,-78)' text-anchor='middle' font-family='"Exo 2",sans-serif' font-weight='800' font-size='10' fill='${i ? '#111' : C.north}'>${c}</text>`; });
+    h += `<path d='M-3.600 -106.500 L3.600 -106.500 L0 -100.500Z' fill='${C.north}'/>`;
     gS.innerHTML = h;
   })();
 
@@ -125,11 +123,11 @@
     let h = `<circle r='${(rOf(rf.R) * 100).toFixed(1)}' fill='${C.here}' fill-opacity='.16' stroke='${C.here}' stroke-opacity='.9' stroke-width='.6' stroke-dasharray='2 1.600'/>`;
     if (me && me.has && !me.here) {
       const a0 = (me.b - 20) * D2R, a1 = (me.b + 20) * D2R;
-      h += `<path d='M0 0 L${(100 * Math.sin(a0)).toFixed(1)} ${(-100 * Math.cos(a0)).toFixed(1)} A100 100 0 0 1 ${(100 * Math.sin(a1)).toFixed(1)} ${(-100 * Math.cos(a1)).toFixed(1)}Z' fill='#fff' fill-opacity='.075'/>`;
+      h += `<path d='M0 0 L${(100 * Math.sin(a0)).toFixed(1)} ${(-100 * Math.cos(a0)).toFixed(1)} A100 100 0 0 1 ${(100 * Math.sin(a1)).toFixed(1)} ${(-100 * Math.cos(a1)).toFixed(1)}Z' fill='#111' fill-opacity='.05'/>`;
       const [mx, my] = xy(me.d, me.b);
-      h += `<line x1='0' y1='0' x2='${mx.toFixed(1)}' y2='${my.toFixed(1)}' stroke='${C.here}' stroke-width='1.100' stroke-dasharray='3 2.200' stroke-linecap='round'/>`;
+      h += `<line x1='0' y1='0' x2='${mx.toFixed(1)}' y2='${my.toFixed(1)}' stroke='${C.here}' stroke-width='1.700' stroke-linecap='round' stroke-opacity='.85'/>`;
     }
-    setPin('#ref', 0, 0, 'ref' + (R.sel === '#ref' ? ' sel' : '') + (me && me.has && me.here ? ' quiet' : ''), '#fff', '', rf.label);
+    setPin('#ref', 0, 0, 'ref' + (R.sel === '#ref' ? ' sel' : '') + (me && me.has && me.here ? ' quiet' : ''), '#111', '', rf.label);
 
     let n = 0;
     for (const x of list) {
@@ -153,36 +151,53 @@
     gD.innerHTML = h;
 
     /* captions and read-out */
-    const noGps = list.length - located.length;
-    $('#rd-cap1').textContent = `ROLL CALL · ${n}/${list.length} ${rf.meet ? 'HERE' : 'IN RADIUS'}`;
-    $('#rd-cap2').textContent = `OUTER RING ${fmt(R.max)}` + (noGps ? ` · ${noGps} NO GPS` : '');
+    /* top pill: time until roll-out when one is set, otherwise the head count */
+    const cd = S.launch && S.launch.cdAt ? S.launch.cdAt : rf.meet && S.ride.scheduled_at ? new Date(S.ride.scheduled_at).getTime() : null, left = cd ? cd - now : -1;
+    if (left > 0) { const t = Math.floor(left / 1000), d = Math.floor(t / 86400), hh = Math.floor(t % 86400 / 3600), mm = Math.floor(t % 3600 / 60), ss = t % 60, p = (v) => String(v).padStart(2, '0');
+      $('#rd-cap1').textContent = d ? d + 'D ' + p(hh) + 'H' : hh ? hh + ':' + p(mm) + ':' + p(ss) : p(mm) + ':' + p(ss); $('#rd-cap2').textContent = 'until Roll out'; }
+    else { $('#rd-cap1').textContent = n + '/' + list.length; $('#rd-cap2').textContent = rf.meet ? 'at the meet spot' : 'inside the radius'; }
+    $('#rd-in b').textContent = n; $('#rd-out b').textContent = list.length - n;
+    R.count = { n, t: list.length };
     const big = $('#rd-big'), pill = $('#rd-pill'), sx = R.sel && R.sel !== '#ref' ? list.find((x) => x.id === R.sel) : null;
     if (sx) {
       const hs = R.hist.get(sx.id);
       big.textContent = sx.me ? 'YOU' : String((sx.m.profile && sx.m.profile.display_name) || 'Rider').toUpperCase(); big.className = 'rd-nm';
       pill.textContent = sx.sos ? `SOS · ${fmt(sx.d)} OUT` : sx.here ? (rf.meet ? 'AT THE MEET' : 'IN RADIUS') : fmt(sx.d) + (hs && hs.eta ? ' · ETA ' + etaTxt(hs.eta) : ' · STOPPED');
-      pill.style.setProperty('--c', sx.sos ? C.sos : sx.here ? C.here : '#fff');
+      pill.style.setProperty('--c', sx.sos ? C.sos : sx.here ? C.here : '#111');
     } else if (me && me.has) {
       big.className = '';
       if (me.here || me.lead) { big.textContent = rf.meet ? 'AT MEET' : 'IN RADIUS'; pill.textContent = n === list.length ? 'EVERYONE IS HERE' : `WAITING ON ${list.length - n}`; pill.style.setProperty('--c', C.here); }
-      else { const b = (me.b + 180) % 360; big.textContent = CARD[Math.round(b / 45) % 8] + Math.round(b) + '°'; pill.textContent = `${fmt(me.d)} TO ${rf.label}`; pill.style.setProperty('--c', '#fff'); }
-    } else { big.className = ''; big.textContent = '--'; pill.textContent = 'WAITING FOR GPS'; pill.style.setProperty('--c', '#fff'); }
+      else { const b = (me.b + 180) % 360; big.textContent = CARD[Math.round(b / 45) % 8] + Math.round(b) + '°'; pill.textContent = `${fmt(me.d)} TO ${rf.label} ›`; pill.style.setProperty('--c', '#111'); }
+    } else { big.className = ''; big.textContent = '--'; pill.textContent = 'WAITING FOR GPS'; pill.style.setProperty('--c', '#111'); }
 
     const meId = S.user && S.user.id, navTo = rf.meet ? 'meet' : rf.id && rf.id !== meId ? 'lead' : null;
-    $('#rd-nav').hidden = !navTo || !!(me && me.here); R.navTo = navTo;
+    R.navTo = !sx && navTo && me && me.has && !me.here ? navTo : null;
 
-    /* rotation: north-up, or turned so my direction of travel points away from me */
-    const want2 = R.headUp && S.me ? -(S.me.heading || 0) : 0;
+    /* rotation: north-up, or turned so my direction of travel points away from me (the rail's compass button) */
+    const want2 = U.headUp && S.me ? -(S.me.heading || 0) : 0;
     R.rot += ((want2 - R.rot) % 360 + 540) % 360 - 180;
-    layout();
-    $('#rd-ori').classList.toggle('on', R.headUp);
+    layout(); camSync(rf);
+  }
+  /* the live 3D map sits behind the disc: same centre, same tilt, same rotation */
+  function camSync(rf) {
+    const m = S.map && S.map.map; if (!m || !R.on) return;
+    S.camFree = true;
+    const pr = plane.getBoundingClientRect(), mc = m.getContainer().getBoundingClientRect(); if (!pr.width || !mc.width) return;
+    const off = [Math.round(pr.left + pr.width / 2 - (mc.left + mc.width / 2)), Math.round(pr.top + pr.height / 2 - (mc.top + mc.height / 2))];
+    const span = Math.max(rf.R * 5, 420), d = plane.offsetWidth || 300, zoom = Math.max(12, Math.min(17.5, Math.log2(156543.03 * Math.cos(rf.lat * D2R) * d / span)));
+    const bearing = ((-R.rot % 360) + 540) % 360 - 180, key = [rf.lat.toFixed(5), rf.lng.toFixed(5), bearing.toFixed(0), zoom.toFixed(1), off.join()].join('|');
+    if (key === R.camKey) return; R.camKey = key;
+    try { if (m.getLayer('buildings-3d')) m.setLayoutProperty('buildings-3d', 'visibility', 'visible'); } catch (_) {}
+    try { m.easeTo({ center: [rf.lng, rf.lat], zoom, pitch: TILT, bearing, offset: off, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 800, u2raw: true }); } catch (_) {}
   }
   function layout() {
     const w = el.clientWidth, hgt = el.clientHeight - 26; if (!w || hgt <= 0) return;
-    const d = Math.max(180, Math.min(w * 0.8, (hgt - 150) * 2.1, 620));
+    const d = Math.max(180, Math.min(w * 0.86, (hgt - 190) * 2.1, 620));
     plane.style.width = plane.style.height = d + 'px';
-    plane.style.transform = `translateY(${Math.round(Math.max(0, (hgt - 300) * 0.06))}px) rotateX(${TILT}deg) rotateZ(${R.rot.toFixed(1)}deg)`;
-    el.classList.toggle('rd-tight', hgt < 250);
+    plane.style.transform = `rotateX(${TILT}deg) rotateZ(${R.rot.toFixed(1)}deg)`;
+    el.classList.toggle('rd-tight', hgt < 300);
+    // the read-out hangs just under the disc's near edge
+    const st = $('.rd-stage', el).getBoundingClientRect(); $('#rd-read').style.top = Math.round(st.height / 2 + d * Math.cos(TILT * D2R) / 2 * 1.12 + 26) + 'px';
   }
 
   /* pins stand upright: read where each anchor on the tilted disc lands on screen, every frame */
@@ -200,28 +215,75 @@
 
   /* ---------- show / hide ---------- */
   function show(v) {
-    if (v === R.on) return; R.on = v; el.hidden = !v; document.body.classList.toggle('rd-on', v);
-    if (v) { R.last = 0; update(true); requestAnimationFrame(place); } else { R.sel = null; }
+    if (v === R.on) return; R.on = v; el.hidden = !v; document.body.classList.toggle('rd-on', v); R.camKey = null;
+    if (v) { R.last = 0; update(true); requestAnimationFrame(place); }
+    else { R.sel = null; S.camFree = false; try { V.applyCam(true); } catch (_) {} }
   }
   function sync() {
     const a = $('.screen.active'), rc = !!a && a.dataset.screen === 'rollcall' && !!ref();
     if (!rc) R.map = false;
-    document.body.classList.toggle('rd-rc', rc);
-    tog.hidden = !rc; if (rc) { const want = R.map ? I_RAD : I_MAP; if (tog._i !== want) { tog.innerHTML = tog._i = want; tog.setAttribute('aria-label', R.map ? 'Show the radial view' : 'Show the map'); } }
-    show(rc && !R.map); if (R.on) update();
+    document.body.classList.toggle('rd-rc', rc); cap.hidden = chips.hidden = !rc;
+    show(rc && !R.map); if (R.on) update(); else if (rc) counts();
   }
-  tog.onclick = () => { tap(); R.map = !R.map; sync(); };
+  // plain-map view of roll call still needs the pill and chips kept current
+  function counts() { const rf = ref(); if (!rf) return; const l = riders(rf), n = l.filter((x) => x.here).length; $('#rd-in b').textContent = n; $('#rd-out b').textContent = l.length - n; if (!/until/.test($('#rd-cap2').textContent)) { $('#rd-cap1').textContent = n + '/' + l.length; $('#rd-cap2').textContent = rf.meet ? 'at the meet spot' : 'inside the radius'; } }
+  /* the rail's cube button flips between the disc and the plain map; its compass button turns the disc */
+  R.toggle = () => { R.map = !R.map; sync(); try { V.toast(R.map ? 'MAP VIEW' : '3D RADIUS', 1000); } catch (_) {} };
+  R.refresh = () => { R.camKey = null; if (R.on) update(true); };
   el.addEventListener('click', () => { if (R.sel) { R.sel = null; update(true); } });
-  $('#rd-ori').onclick = (e) => { e.stopPropagation(); tap(); R.headUp = !R.headUp; try { V.toast(R.headUp ? 'HEADING UP' : 'NORTH UP', 1000); } catch (_) {} update(true); };
-  $('#rd-nav').onclick = (e) => {
-    e.stopPropagation(); tap();
+  $('#rd-read').onclick = (e) => {
+    e.stopPropagation(); if (!R.navTo) return; tap();
     const b = document.getElementById(R.navTo === 'meet' ? 'nav-meet' : 'nav-lead'); if (!b) return;
-    b.click(); R.map = true; sync();
-    try { V.toast(R.navTo === 'meet' ? 'ROUTE TO THE MEET SPOT' : 'ROUTE TO THE LEADER', 1600); } catch (_) {}
+    const to = R.navTo; b.click(); R.map = true; sync();
+    try { V.toast(to === 'meet' ? 'ROUTE TO THE MEET SPOT' : 'ROUTE TO THE LEADER', 1600); } catch (_) {}
   };
+  // either chip opens the roll call list in the sheet
+  const openList = () => { tap(); const g = document.getElementById('u2-go'); if (g && U.state === 'peek') g.click(); };
+  $('#rd-in').onclick = $('#rd-out').onclick = openList;
   new MutationObserver(sync).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', () => { if (R.on) layout(); });
   new MutationObserver(() => { if (R.on) layout(); }).observe(document.getElementById('sheet'), { attributes: true, attributeFilter: ['style'] });
+  /* ---------- 3D radius on the map ----------
+     Every radius the app draws (group radius round the leader, check-in radius round the meet spot) also gets a compass
+     dial painted on the ground: inner rings, tick marks and N/E/S/W. It is map geometry, so it tilts and turns with the map. */
+  const ROSE = 'u2-rose', EMPTY = { type: 'FeatureCollection', features: [] };
+  function roseLayers(m) {
+    if (m.getSource(ROSE)) return true;
+    try {
+      m.addSource(ROSE, { type: 'geojson', data: EMPTY });
+      const before = m.getLayer('route-line') ? 'route-line' : undefined, k = (v) => ['==', ['get', 'k'], v];
+      m.addLayer({ id: ROSE + '-disc', type: 'fill', source: ROSE, filter: k('disc'), paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.34 } }, before);
+      m.addLayer({ id: ROSE + '-ring', type: 'line', source: ROSE, filter: k('ring'), paint: { 'line-color': '#111111', 'line-opacity': 0.28, 'line-width': 1 } }, before);
+      m.addLayer({ id: ROSE + '-edge', type: 'line', source: ROSE, filter: k('edge'), paint: { 'line-color': ['get', 'color'], 'line-width': 2.5 } }, before);
+      m.addLayer({ id: ROSE + '-tick', type: 'line', source: ROSE, filter: k('tick'), paint: { 'line-color': '#111111', 'line-opacity': 0.85, 'line-width': ['case', ['get', 'maj'], 2.2, 1] } }, before);
+      m.addLayer({ id: ROSE + '-north', type: 'fill', source: ROSE, filter: k('north'), paint: { 'fill-color': C.north } }, before);
+      m.addLayer({ id: ROSE + '-lab', type: 'symbol', source: ROSE, filter: k('lab'), minzoom: 13,
+        layout: { 'text-field': ['get', 't'], 'text-font': ['Noto Sans Bold'], 'text-size': 14, 'text-rotate': ['get', 'rot'], 'text-pitch-alignment': 'map', 'text-rotation-alignment': 'map', 'text-allow-overlap': true, 'text-ignore-placement': true },
+        paint: { 'text-color': ['case', ['==', ['get', 't'], 'N'], C.north, '#111111'], 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } });
+      return true;
+    } catch (e) { return false; }
+  }
+  function roseData(list) {
+    const F = [], at = (c, d, b) => [c.lng + d * Math.sin(b * D2R) / (111320 * Math.cos(c.lat * D2R)), c.lat + d * Math.cos(b * D2R) / 110540];
+    const loop = (c, d) => { const o = []; for (let a = 0; a <= 360; a += 5) o.push(at(c, d, a)); return o; };
+    for (const c of list || []) {
+      if (!c || c.lat == null || !(c.r > 0)) continue;
+      F.push({ type: 'Feature', properties: { k: 'disc' }, geometry: { type: 'Polygon', coordinates: [loop(c, c.r)] } });
+      F.push({ type: 'Feature', properties: { k: 'edge', color: c.color || '#22c55e' }, geometry: { type: 'LineString', coordinates: loop(c, c.r) } });
+      for (const f of [0.25, 0.5, 0.75]) F.push({ type: 'Feature', properties: { k: 'ring' }, geometry: { type: 'LineString', coordinates: loop(c, c.r * f) } });
+      for (let a = 0; a < 360; a += 10) { const maj = a % 30 === 0; F.push({ type: 'Feature', properties: { k: 'tick', maj }, geometry: { type: 'LineString', coordinates: [at(c, c.r * (maj ? 0.9 : 0.95), a), at(c, c.r, a)] } }); }
+      F.push({ type: 'Feature', properties: { k: 'north' }, geometry: { type: 'Polygon', coordinates: [[at(c, c.r * 1.02, -4), at(c, c.r * 1.02, 4), at(c, c.r * 1.12, 0), at(c, c.r * 1.02, -4)]] } });
+      ['N', 'E', 'S', 'W'].forEach((t, i) => F.push({ type: 'Feature', properties: { k: 'lab', t, rot: i * 90 }, geometry: { type: 'Point', coordinates: at(c, c.r * 0.8, i * 90) } }));
+    }
+    return { type: 'FeatureCollection', features: F };
+  }
+  function drawRose(list) { const m = S.map && S.map.map; if (!m) return; R.circles = list || []; const go = () => { if (roseLayers(m)) { try { m.getSource(ROSE).setData(roseData(R.circles)); } catch (_) {} } }; if (m.isStyleLoaded && !m.isStyleLoaded()) m.once('idle', go); else go(); }
+  function hookMap() {
+    const M = S.map; if (!M || M.__rose || !M.setCircles) return; M.__rose = 1;
+    const orig = M.setCircles.bind(M); M.setCircles = (l) => { orig(l); drawRose(l); };
+  }
+  setInterval(() => { hookMap(); const m = S.map && S.map.map; if (m && R.circles && R.circles.length && !m.getSource(ROSE)) drawRose(R.circles); }, 1000);
+
   setInterval(sync, 500);
   sync();
 })();

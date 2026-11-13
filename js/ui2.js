@@ -44,8 +44,10 @@
   const unit = () => (S.units === 'kmh' ? 'KM/H' : 'MPH');
   const spd = () => { const v = (S.me && S.me.speed) || 0; return Math.round(S.units === 'kmh' ? v * 3.6 : v * 2.23694); };
   const dist = (m) => (S.units === 'kmh' ? (m / 1000).toFixed(1) + ' KM' : (m / 1609.344).toFixed(1) + ' MI');
+  // roll call during a group ride is a map mode (collapsed sheet, disc on the map), not a full-height panel
+  const rcMode = (n) => n === 'rollcall' && !!S.ride && !S.solo;
   function head(n) {
-    if (n === 'home' || n === 'ride') {
+    if (n === 'home' || n === 'ride' || rcMode(n)) {
       H.innerHTML = `<div class='u2h'><b class='u2spd' id='u2-spd'>--</b><span class='u2u' id='u2-u'>${unit()}</span><div class='u2meta'><b id='u2-t'></b><small id='u2-s'></small></div>` + (n === 'ride' ? `<button type='button' class='u2sos' id='u2-sos'>SOS</button>` : `<button type='button' class='u2pill' id='u2-go'>RIDE</button>`) + `</div>`;
       const sos = $('#u2-sos'); if (sos) sos.onclick = () => { const b = $('#btn-sos'); if (b) b.click(); };
       const g = $('#u2-go'); if (g) g.onclick = () => toggle();
@@ -64,7 +66,7 @@
       t.textContent = S.solo ? 'JUST RIDE' : String(nm || 'GROUP RIDE').toUpperCase();
       sub.textContent = (S.solo ? '' : ((S.members ? S.members.size : 0) + ' RIDERS · ')) + 'TRIP ' + dist(S.trip || 0);
     } else {
-      t.textContent = 'VICINITI';
+      t.textContent = rcMode(U.screen) ? 'ROLL CALL' : 'VICINITI';
       sub.textContent = !S.me ? 'LOCATING…' : (S.me.acc ? 'GPS ±' + Math.round(S.units === 'kmh' ? S.me.acc : S.me.acc * 3.281) + (S.units === 'kmh' ? ' M' : ' FT') : 'GPS LOCKED');
     }
   }
@@ -105,7 +107,7 @@
   function wrap() {
     const m = S.map && S.map.map; if (!m || m.__u2) return; m.__u2 = 1;
     const ease = m.easeTo.bind(m);
-    m.easeTo = function (o, ...r) { if (o && o.bearing !== undefined) o = Object.assign({}, o, { bearing: U.headUp ? ((S.me && S.me.heading) || 0) : 0 }); return ease(o, ...r); };
+    m.easeTo = function (o, ...r) { if (o && o.bearing !== undefined && !o.u2raw) o = Object.assign({}, o, { bearing: U.headUp ? ((S.me && S.me.heading) || 0) : 0 }); return ease(o, ...r); };
     m.on('rotate', comp); comp();
     const hud = () => { try { S.map.setHud(S.hudTheme); } catch (_) {} };
     hud(); m.once('load', hud); m.once('idle', hud);
@@ -171,12 +173,12 @@
     b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.onclick = () => { if (held) { held = false; return; } tap(); nextLook(); };
   })();
-  $('#rl-pov').onclick = () => { tap(); if (U.rcOn) endRc(); S.cam = S.cam === 'bird' ? 'chase' : 'bird'; localStorage.setItem('cam', S.cam); free(); toast(S.me ? (S.cam === 'bird' ? 'BIRD’S-EYE VIEW' : 'FOLLOW VIEW') : 'WAITING FOR GPS', 1100); syncRail(); };
-  $('#rl-ori').onclick = () => { tap(); U.headUp = !U.headUp; localStorage.setItem('headUp', U.headUp ? '1' : '0'); free(); if (!S.me) { try { S.map.map.easeTo({ bearing: 0, duration: 400 }); } catch (_) {} } toast(U.headUp ? 'HEADING UP' : 'NORTH UP', 1000); syncRail(); };
+  $('#rl-pov').onclick = () => { tap(); if (window.Radial && document.body.classList.contains('rd-rc')) { window.Radial.toggle(); return; } if (U.rcOn) endRc(); S.cam = S.cam === 'bird' ? 'chase' : 'bird'; localStorage.setItem('cam', S.cam); free(); toast(S.me ? (S.cam === 'bird' ? 'BIRD’S-EYE VIEW' : 'FOLLOW VIEW') : 'WAITING FOR GPS', 1100); syncRail(); };
+  $('#rl-ori').onclick = () => { tap(); U.headUp = !U.headUp; localStorage.setItem('headUp', U.headUp ? '1' : '0'); free(); if (!S.me) { try { S.map.map.easeTo({ bearing: 0, duration: 400 }); } catch (_) {} } toast(U.headUp ? 'HEADING UP' : 'NORTH UP', 1000); syncRail(); if (window.Radial && window.Radial.refresh) window.Radial.refresh(); };
   $('#rl-rc').onclick = () => {
     tap();
     if (!S.ride || S.solo) return toast('ROLL CALL WORKS IN A GROUP RIDE', 1600);
-    if (U.rcOn) { endRc(); V.go(S.startedAt ? 'ride' : 'lobby'); }
+    if (U.rcOn || U.screen === 'rollcall') { endRc(); V.go(S.startedAt ? 'ride' : 'lobby'); }
     else {
       U.rcOn = true; U.prevCam = S.cam; S.cam = 'radius';
       try { if (V.OV && !V.OV.ring) { V.OV.ring = true; if (V.saveOV) V.saveOV(); if (V.applyOV) V.applyOV(); } } catch (_) {}
@@ -198,7 +200,7 @@
     head(n);
     if (n === 'ride' && U.ownMap && S.map) adoptMap();
     B.scrollTop = 0;
-    const st = n === 'home' || n === 'ride' ? 'peek' : (n === 'rollcall' && S.ride && !S.solo ? 'half' : 'open');
+    const st = n === 'home' || n === 'ride' || rcMode(n) ? 'peek' : 'open';
     requestAnimationFrame(() => setState(st, !!prev && !AUTH.includes(prev)));
     syncRail();
   }
