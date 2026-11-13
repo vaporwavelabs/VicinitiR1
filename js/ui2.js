@@ -17,7 +17,8 @@
   try {
     if (V.HUD_T && !V.HUD_T.includes('mono')) { V.HUD_T.unshift('mono'); V.HUD_N.mono = 'MONO'; if (V.HUD_HELP) V.HUD_HELP.mono = 'Light gray map, white roads, 3D buildings.'; }
     const ht = $('#hud-themes'); if (ht && !ht.querySelector('[data-hudt=mono]')) { const b = document.createElement('button'); b.dataset.hudt = 'mono'; b.textContent = 'MONO'; b.onclick = () => V.setHudTheme('mono', true); ht.prepend(b); }
-    if (!localStorage.getItem('ui2v')) { localStorage.setItem('ui2v', '1'); V.setHudTheme('mono'); } else V.setHudTheme(S.hudTheme);
+    // first run of this version starts on the color-safe look
+    if (!localStorage.getItem('ui3look')) { localStorage.setItem('ui3look', '1'); V.setHudTheme('cb'); } else V.setHudTheme(S.hudTheme);
   } catch (_) {}
 
   /* layout: map layer, right rail, bottom sheet */
@@ -30,7 +31,7 @@
     rc: `<svg ${SV}><circle cx='12' cy='12' r='2.4' fill='currentColor'/><circle cx='12' cy='12' r='6.3'/><circle cx='12' cy='12' r='10' stroke-dasharray='2 3'/></svg>`
   };
   const rail = document.createElement('div'); rail.id = 'rail';
-  rail.innerHTML = `<button type='button' id='rl-ov' aria-label='Map overlays'>${ICON.ov}</button><button type='button' id='rl-pov' aria-label='Map view'>${ICON.pov}</button><button type='button' id='rl-ori' aria-label='Orientation'>${ICON.ori}</button><button type='button' id='rl-rc' aria-label='Roll call'>${ICON.rc}</button>`;
+  rail.innerHTML = `<button type='button' id='rl-ov' aria-label='Change map colors'>${ICON.ov}</button><button type='button' id='rl-pov' aria-label='Map view'>${ICON.pov}</button><button type='button' id='rl-ori' aria-label='Orientation'>${ICON.ori}</button><button type='button' id='rl-rc' aria-label='Roll call'>${ICON.rc}</button>`;
   const rec = document.createElement('button'); rec.type = 'button'; rec.id = 'recenter'; rec.textContent = 'RECENTER'; rec.hidden = true;
   const sh = document.createElement('div'); sh.id = 'sheet';
   sh.innerHTML = `<div id='sh-grip'><i></i></div><div id='sh-head'></div><div id='sh-body'></div>`;
@@ -158,7 +159,18 @@
   function free() { S.camFree = false; S.camFocus = null; try { V.setFollowUI && V.setFollowUI(true); } catch (_) {} cam(true); }
   function endRc() { U.rcOn = false; if (U.prevCam) { S.cam = U.prevCam; U.prevCam = null; } free(); }
   function syncRail() { $('#rl-pov').classList.toggle('on', S.cam === 'chase'); $('#rl-ori').classList.toggle('on', U.headUp); $('#rl-rc').classList.toggle('on', U.rcOn); }
-  $('#rl-ov').onclick = () => { tap(); try { if (V.openOV) V.openOV(); else $('#btn-overlay').click(); } catch (_) {} look(); };
+  /* map colors button: each tap steps to the next map look, starting from COLOR-SAFE. Press and hold opens the overlay options. */
+  const LOOKS = ['cb', 'mono', 'std', 'day', 'night', 'amber', 'nvg', 'holo', 'infra'];
+  const looks = () => { const have = V.HUD_T || []; return LOOKS.filter((t) => have.includes(t)).concat(have.filter((t) => !LOOKS.includes(t))); };
+  function nextLook() { const L = looks(); if (!L.length) return; const t = L[(L.indexOf(S.hudTheme) + 1) % L.length]; V.setHudTheme(t); try { S.map && S.map.setHud(t); } catch (_) {} toast((V.HUD_N[t] || t) + ' · ' + (L.indexOf(t) + 1) + '/' + L.length, 1300); }
+  (function () {
+    const b = $('#rl-ov'); let hold = null, held = false;
+    const openMenu = () => { held = true; tap(); try { if (V.openOV) V.openOV(); else $('#btn-overlay').click(); } catch (_) {} look(); };
+    b.addEventListener('pointerdown', () => { held = false; clearTimeout(hold); hold = setTimeout(openMenu, 650); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((e) => b.addEventListener(e, () => clearTimeout(hold)));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.onclick = () => { if (held) { held = false; return; } tap(); nextLook(); };
+  })();
   $('#rl-pov').onclick = () => { tap(); if (U.rcOn) endRc(); S.cam = S.cam === 'bird' ? 'chase' : 'bird'; localStorage.setItem('cam', S.cam); free(); toast(S.me ? (S.cam === 'bird' ? 'BIRD’S-EYE VIEW' : 'FOLLOW VIEW') : 'WAITING FOR GPS', 1100); syncRail(); };
   $('#rl-ori').onclick = () => { tap(); U.headUp = !U.headUp; localStorage.setItem('headUp', U.headUp ? '1' : '0'); free(); if (!S.me) { try { S.map.map.easeTo({ bearing: 0, duration: 400 }); } catch (_) {} } toast(U.headUp ? 'HEADING UP' : 'NORTH UP', 1000); syncRail(); };
   $('#rl-rc').onclick = () => {

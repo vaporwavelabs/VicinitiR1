@@ -72,7 +72,7 @@ body.ui2 #rd-toggle{position:fixed;left:12px;top:calc(var(--safe-t) + 72px);z-in
 body.ui2 #rd-toggle[hidden],body.ui2.ui2-auth #rd-toggle,body.ui2.u2-tall #rd-toggle{display:none}
 body.ui2 #rd-toggle svg{width:22px;height:22px}
 body.ui2.rd-on #rd-toggle{top:calc(var(--safe-t) + 12px);background:#2a2a2c;box-shadow:none}
-body.ui2.rd-on .u2-prof,body.ui2.rd-on #recenter{display:none!important}
+body.ui2.rd-on .u2-prof,body.ui2.rd-on #recenter,body.ui2.rd-on #sr-btn,body.ui2.rd-on #sr-nav{display:none!important}
 /* the map tools make no sense over the radial view; keep only the roll call button to get back */
 body.ui2.rd-on #rail button:not(#rl-rc){display:none}
 body.ui2.rd-on #rail{z-index:26}

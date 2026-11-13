@@ -47,7 +47,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   const headTxt = await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' '));
   check('home: collapsed sheet shows speed, VICINITI, GPS status, RIDE', /MPH|KM\/H/.test(headTxt) && /VICINITI/.test(headTxt) && /GPS|LOCATING/.test(headTxt) && /RIDE/.test(headTxt), headTxt);
   check('home: speed uses the dot-matrix font', (await pg.evaluate(() => getComputedStyle(document.getElementById('u2-spd')).fontFamily)).includes('Doto') && boot.doto !== undefined);
-  check('map look defaults to MONO', (await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.map.getPaintProperty('bg', 'background-color')])).join() === 'mono,#e6e6e3');
+  check('map look defaults to COLOR-SAFE', (await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.hud()])).join() === 'cb,cb');
 
   await pg.click('#u2-go'); await pg.waitForTimeout(700);
   const opened = await st(pg);
@@ -93,17 +93,17 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   await pg.click('#rl-ori'); await pg.waitForTimeout(700); const h1 = await pg.evaluate(() => UI2.headUp);
   await pg.click('#rl-ori'); await pg.waitForTimeout(700); const h2 = await pg.evaluate(() => UI2.headUp);
   check('orientation button toggles heading-up / north-up', h1 === !h0 && h2 === h0, { h0, h1, h2 });
-  await pg.click('#rl-ov'); await pg.waitForTimeout(700);
-  const looks = await pg.evaluate(() => Array.from(document.querySelectorAll('#ovsheet [data-look]')).map((b) => b.dataset.look));
-  check('overlays button opens the overlay sheet with a MAP LOOK row', (await box(pg, '#ovsheet .ovs-card')).shown && looks.includes('mono') && looks.length > 1, looks);
-  const other = looks.find((l) => l !== 'mono');
-  await pg.click(`#ovsheet [data-look=${other}]`); await pg.waitForTimeout(1500);
-  const bgOther = await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.map.getPaintProperty('bg', 'background-color')]);
-  await pg.click('#ovsheet [data-look=mono]'); await pg.waitForTimeout(1500);
-  const bgMono = await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.map.getPaintProperty('bg', 'background-color')]);
-  check('MAP LOOK changes the map and back to MONO', bgOther[0] === other && bgOther[1] !== '#e6e6e3' && bgMono.join() === 'mono,#e6e6e3', { bgOther, bgMono });
-  await pg.screenshot({ path: SHOTS + '/full-overlays.png' });
-  await pg.evaluate(() => { const x = document.getElementById('ovs-x'); if (x) x.click(); }); await pg.waitForTimeout(400);
+  const lk = [];
+  for (let k = 0; k < 9; k++) { await pg.click('#rl-ov'); await pg.waitForTimeout(300); lk.push(await pg.evaluate(() => __V.S.hudTheme)); }
+  const ovOpen = await pg.evaluate(() => { const o = document.getElementById('ovsheet'); return !!o && !o.hidden && o.getBoundingClientRect().height > 0; });
+  check('map colors button cycles all 9 looks back to COLOR-SAFE without opening a menu', new Set(lk).size === 9 && lk[0] === 'mono' && lk[8] === 'cb' && !ovOpen, lk);
+  const tp = { sr: await box(pg, '#sr-btn'), prof: await box(pg, '.u2-prof'), info: await pg.evaluate(() => { const e = document.querySelector('.maplibregl-ctrl-attrib'); return !!e && getComputedStyle(e).display !== 'none'; }) };
+  check('magnifying glass top-left, profile top-right, no info icon', tp.sr.shown && tp.sr.x < 40 && tp.prof.x > VP.width - 80 && !tp.info, tp);
+  await pg.click('#sr-btn'); await pg.waitForTimeout(500);
+  check('search panel opens with GAS / POI / CUSTOM', (await box(pg, '#sr-pan')).shown && (await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-pan .sr-chips button')).map((b) => b.textContent.trim()).join())) === 'GAS,POI,CUSTOM');
+  await pg.screenshot({ path: SHOTS + '/full-search.png' });
+  await pg.click('#sr-x'); await pg.waitForTimeout(400);
+  check('search panel closes', !(await box(pg, '#sr-pan')).shown);
   await pg.click('#rl-rc'); await pg.waitForTimeout(500);
   check('roll call outside a group ride only shows a notice', (await st(pg)).scr === 'home' && /ROLL CALL/i.test(await pg.evaluate(() => document.getElementById('toast').innerText)));
 

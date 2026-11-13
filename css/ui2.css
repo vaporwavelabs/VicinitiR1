@@ -71,12 +71,10 @@ body.ui2 #rail button{width:50px;height:50px;border-radius:50%;border:0;backgrou
 body.ui2 #rail button.on{background:#111;color:#fff}
 body.ui2 #rail svg{width:23px;height:23px;transition:transform .25s}
 body.ui2.u2-tall #rail,body.ui2.u2-tall #recenter{opacity:0;pointer-events:none}
-body.ui2 .u2-prof{position:fixed!important;left:12px!important;top:calc(var(--safe-t) + 12px)!important;right:auto!important;z-index:25!important;width:48px!important;height:48px!important;min-width:0!important;padding:0!important;margin:0!important;border-radius:50%!important;background:#fff!important;color:#111!important;border:0!important;box-shadow:0 4px 16px rgba(0,0,0,.18)!important;overflow:hidden!important;display:grid!important;place-items:center!important;font:800 13px 'Exo 2',sans-serif}
+body.ui2 .u2-prof{position:fixed!important;right:12px!important;top:calc(var(--safe-t) + 12px)!important;left:auto!important;z-index:25!important;width:48px!important;height:48px!important;min-width:0!important;padding:0!important;margin:0!important;border-radius:50%!important;background:#fff!important;color:#111!important;border:0!important;box-shadow:0 4px 16px rgba(0,0,0,.18)!important;overflow:hidden!important;display:grid!important;place-items:center!important;font:800 13px 'Exo 2',sans-serif}
 body.ui2 #recenter{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sh-h) + 16px);z-index:25;background:#111;color:#fff;border:0;border-radius:999px;padding:12px 20px;font:800 12px 'Exo 2',sans-serif;letter-spacing:.18em;box-shadow:0 4px 16px rgba(0,0,0,.22)}
 body.ui2 #recenter[hidden]{display:none}
 
-/* keep the map credit clear of the profile button */
-body.ui2 .maplibregl-ctrl-bottom-right{left:68px}
 
 /* ===== email sign-in, sign-up and new-password screens ===== */
 body.ui2 #device>section.screen.active:is([data-screen=login],[data-screen=signup],[data-screen=newpass]){background:#0b0b0b;color:#f2f2f2;gap:18px;
@@ -101,3 +99,8 @@ body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .ke
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key.ghost{background:#1a1a1c;color:#d1d1d6}
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key[data-go=welcome]{background:none;color:#8e8e93}
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key:disabled{opacity:.55}
+
+/* the map's "i" credit button is replaced by a small credit line above the sheet */
+body.ui2 .maplibregl-ctrl-attrib{display:none!important}
+body.ui2 #u2-credit{position:fixed;left:12px;bottom:calc(var(--sh-h) + 7px);z-index:2;font:600 9px 'Exo 2',sans-serif;letter-spacing:.04em;color:#fff;mix-blend-mode:difference;opacity:.75;pointer-events:none;transition:bottom .34s cubic-bezier(.2,.8,.2,1)}
+body.ui2.ui2-auth #u2-credit,body.ui2.u2-tall #u2-credit,body.ui2.rd-on #u2-credit{display:none}
