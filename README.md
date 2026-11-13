@@ -21,6 +21,7 @@ deploys it from `main` on every push.
 | `js/ui2.js` | Map-first shell layered on the app through `window.__V` |
 | `js/search.js`, `css/search.css` | Magnifying-glass search: address directions plus Gas / POI / Custom nearby places, and the directions banner |
 | `js/flyer.js`, `css/flyer.css` | Flyer maker: the rider's own photo with the ride details drawn over it (three layouts), share and save |
+| `js/group.js`, `css/group.css` | Group chat for every rider, quick alerts with a banner for the others, and joined riders drawn on the map before the ride rolls |
 | `js/radial.js`, `css/radial.css` | Roll call's 3D radial view: riders plotted by bearing and distance around the meet spot |
 | `api/invite.js` | Serverless function behind invite links (`/i/CODE`): link preview card and a tappable flyer page |
 | `speedometer/` | Standalone speedometer app linked from the home sheet (still in its packed form) |

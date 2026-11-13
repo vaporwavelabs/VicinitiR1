@@ -1,0 +1,155 @@
+/* ===== VICINITI group: everyone who joined a ride can see, message and alert each other =====
+   - Chat for every rider (it used to open for the host only), from a button under the profile button.
+   - Quick alerts (need gas, pulling over, hazard, slow down, wait up, all good): one tap, and every other rider gets a
+     banner with the sender's name and distance, a spoken call-out and a buzz.
+   - Riders and the meet spot are drawn on the map as soon as someone is in the ride, not only once it is rolling.
+   - A note when someone joins.
+   Messages and alerts travel as the app's existing 'message' ride event; an alert just carries an extra `alert` key. */
+(function () {
+  'use strict';
+  const V = window.__V, U = window.UI2; if (!V || !U || window.Group) return;
+  const S = V.S, dev = document.getElementById('device'); if (!dev) return;
+  const $ = (q, r) => (r || document).querySelector(q), $$ = (q, r) => Array.from((r || document).querySelectorAll(q));
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tap = () => { try { V.fx('tap'); } catch (_) {} };
+  const toast = (t, ms) => { try { V.toast(t, ms); } catch (_) {} };
+  const fmt = (m) => { try { return V.fmtDist(m).toUpperCase(); } catch (_) { return Math.round(m) + ' M'; } };
+  const D2R = Math.PI / 180;
+  const dist = (a, b) => { const x = Math.sin((b.lat - a.lat) * D2R / 2) ** 2 + Math.cos(a.lat * D2R) * Math.cos(b.lat * D2R) * Math.sin((b.lng - a.lng) * D2R / 2) ** 2; return 12742000 * Math.asin(Math.min(1, Math.sqrt(x))); };
+  const ALERTS = {
+    gas: { icon: '⛽', label: 'NEED GAS', say: 'needs gas', color: '#f08a24' },
+    stop: { icon: '🅿️', label: 'PULLING OVER', say: 'is pulling over', color: '#f08a24' },
+    hazard: { icon: '⚠️', label: 'HAZARD AHEAD', say: 'reports a hazard ahead', color: '#ef4444' },
+    slow: { icon: '🐢', label: 'SLOW DOWN', say: 'says slow down', color: '#f08a24' },
+    wait: { icon: '✋', label: 'WAIT UP', say: 'says wait up', color: '#f08a24' },
+    ok: { icon: '👍', label: 'ALL GOOD', say: 'is all good', color: '#22c55e' }
+  };
+  const G = window.Group = { open: false, seen: new Set(), rideId: null, members: null, lastRead: 0, drawn: false };
+
+  /* ---------- DOM ---------- */
+  const SV = `viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'`;
+  const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'gc-btn'; btn.hidden = true; btn.setAttribute('aria-label', 'Ride chat and alerts');
+  btn.innerHTML = `<svg ${SV}><path d='M4 5.500h16v10.500H10l-5 4v-4H4z'/></svg><i id='gc-n' hidden>0</i>`;
+  const pan = document.createElement('div'); pan.id = 'gc-pan'; pan.hidden = true;
+  pan.innerHTML = `<div class='gc-h'><b id='gc-title'>RIDE CHAT</b><button type='button' id='gc-x' aria-label='Close chat'>✕</button></div>
+<div class='gc-alerts' role='group' aria-label='Send an alert to the group'>${Object.entries(ALERTS).map(([k, a]) => `<button type='button' data-al='${k}'><span>${a.icon}</span>${a.label}</button>`).join('')}</div>
+<div class='gc-list' id='gc-list' role='log' aria-live='polite'></div>
+<div class='gc-in'><input id='gc-text' maxlength='240' autocomplete='off' enterkeyhint='send' placeholder='Message the group' aria-label='Message the group'><button type='button' id='gc-send'>SEND</button></div>`;
+  const ban = document.createElement('div'); ban.id = 'gc-ban'; ban.hidden = true; ban.setAttribute('role', 'alert');
+  ban.innerHTML = `<span class='gc-bi' id='gc-bi'></span><div class='gc-bt'><b id='gc-bw'></b><small id='gc-bs'></small></div><button type='button' id='gc-bshow'>SHOW</button><button type='button' id='gc-bx' aria-label='Dismiss'>✕</button>`;
+  dev.append(btn, pan, ban);
+  const LIST = $('#gc-list'), TXT = $('#gc-text');
+
+  /* ---------- who and what ---------- */
+  const inGroup = () => !!S.ride && !S.solo;
+  const meId = () => S.user && S.user.id;
+  const first = (id) => { const m = S.members.get(id), n = (m && m.profile && m.profile.display_name) || (id === meId() ? 'You' : 'Rider'); return n.split(' ')[0]; };
+  const riders = () => [...S.members.values()].filter((m) => m.status !== 'left' && m.role !== 'spectator');
+  const feed = () => (Array.isArray(S.feed) ? S.feed : []);
+  const tOf = (e) => new Date(e.created_at || Date.now()).getTime();
+  const line = (e) => {
+    const p = e.payload || {};
+    return { message: p.text || '', on_way: 'is on the way', late: 'is running late' + (p.minutes ? ' (' + p.minutes + ' min)' : ''), cancel: 'can’t make it', check_in: 'checked in at the meet spot', reminder: p.text || 'Roll out soon', ride_updated: p.text || 'Ride updated' }[e.type] || '';
+  };
+
+  /* ---------- sending ---------- */
+  async function send(payload) {
+    if (!inGroup() || !meId()) return toast('Join a ride to message the group');
+    if (S.demo) { feed().unshift({ id: 'l' + Date.now(), type: 'message', user_id: meId(), payload, created_at: new Date().toISOString() }); if (!Array.isArray(S.feed)) S.feed = feed(); render(true); return; }
+    try { const { error } = await V.event('message', payload); if (error) throw error; }
+    catch (e) { console.warn('send', e); toast(navigator.onLine === false ? 'No signal. Message not sent.' : 'Couldn’t send. Try again.', 3000); }
+  }
+  const sendText = () => { const t = TXT.value.trim().slice(0, 240); if (!t) return; TXT.value = ''; tap(); send({ text: t }); };
+  $('#gc-send').onclick = sendText;
+  TXT.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendText(); } });
+  $$('.gc-alerts button', pan).forEach((b) => (b.onclick = () => {
+    const k = b.dataset.al, a = ALERTS[k]; if (b.disabled) return; tap();
+    // a short lock stops a gloved double tap sending the alert twice
+    b.disabled = true; setTimeout(() => (b.disabled = false), 4000);
+    send({ text: a.icon + ' ' + a.label, alert: k }); toast('ALERT SENT: ' + a.label, 1800);
+  }));
+
+  /* ---------- chat panel ---------- */
+  function render(force) {
+    if (!G.open) return;
+    const items = feed().filter((e) => line(e)).slice(0, 80).reverse(), sig = items.length + ':' + (items.length ? items[items.length - 1].id : '');
+    $('#gc-title').textContent = 'RIDE CHAT · ' + riders().length + ' RIDER' + (riders().length === 1 ? '' : 'S');
+    if (!force && sig === G.sig) return; G.sig = sig;
+    LIST.innerHTML = items.length ? items.map((e) => {
+      const mine = e.user_id === meId(), al = e.payload && ALERTS[e.payload.alert], sys = e.type !== 'message', time = new Date(tOf(e)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      if (sys) return `<div class='gc-sys'>${esc(e.type === 'reminder' || e.type === 'ride_updated' ? line(e) : first(e.user_id) + ' ' + line(e))} · ${time}</div>`;
+      return `<div class='gc-m${mine ? ' me' : ''}${al ? ' al' : ''}'${al ? ` style='--ac:${al.color}'` : ''}><small>${mine ? 'You' : esc(first(e.user_id))} · ${time}</small><p>${esc(line(e))}</p></div>`;
+    }).join('') : `<div class='gc-empty'>No messages yet. Say hello, or tap an alert above to flag the whole group.</div>`;
+    LIST.scrollTop = LIST.scrollHeight;
+    G.lastRead = Date.now(); try { localStorage.setItem('gcRead:' + S.ride.id, String(G.lastRead)); } catch (_) {}
+  }
+  function show(v) {
+    G.open = v; pan.hidden = !v; document.body.classList.toggle('gc-open', v);
+    if (v) { G.sig = null; render(true); badge(); } else TXT.blur();
+  }
+  btn.onclick = () => { tap(); show(!G.open); };
+  $('#gc-x').onclick = () => { tap(); show(false); };
+  function badge() {
+    const n = G.open ? 0 : feed().filter((e) => line(e) && e.user_id !== meId() && tOf(e) > G.lastRead).length, b = $('#gc-n');
+    b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); btn.classList.toggle('new', n > 0);
+  }
+
+  /* ---------- incoming alerts ---------- */
+  let banT = 0;
+  function banner(e, a) {
+    const p = V.posOf && V.posOf(e.user_id), d = p && S.me && p.lat != null ? dist(S.me, p) : null;
+    $('#gc-bi').textContent = a.icon; $('#gc-bw').textContent = first(e.user_id).toUpperCase() + ': ' + a.label;
+    $('#gc-bs').textContent = d != null ? fmt(d) + ' FROM YOU' : 'LOCATION NOT SHARED YET';
+    ban.style.setProperty('--ac', a.color); ban.hidden = false; ban.dataset.uid = e.user_id; $('#gc-bshow').hidden = !p;
+    clearTimeout(banT); banT = setTimeout(() => (ban.hidden = true), 14000);
+    try { V.say(first(e.user_id) + ' ' + a.say); } catch (_) {}
+    try { navigator.vibrate && navigator.vibrate(k(a)); } catch (_) {}
+  }
+  const k = (a) => (a.color === '#ef4444' ? [300, 100, 300, 100, 300] : [160, 80, 160]);
+  $('#gc-bx').onclick = () => { ban.hidden = true; };
+  $('#gc-bshow').onclick = () => {
+    tap(); ban.hidden = true; const p = V.posOf && V.posOf(ban.dataset.uid), m = S.map && S.map.map; if (!p || !m) return;
+    try { S.camFree = true; if (S.map.showBoth && S.me) S.map.showBoth(p.lat, p.lng, 90); else m.easeTo({ center: [p.lng, p.lat], zoom: 15.5, duration: 700 }); } catch (_) {}
+  };
+
+  /* ---------- riders on the map before the ride is rolling ---------- */
+  const riding = () => document.body.classList.contains('riding');
+  function mapRiders() {
+    const M = S.map; if (!M || !M.setMarkers) return;
+    if (riding()) { G.drawn = false; return; }               // the ride view draws its own markers every second
+    if (!inGroup()) { if (G.drawn) { try { M.setMarkers([]); M.setMeetingSpot(null); } catch (_) {} G.drawn = false; } return; }
+    const lead = S.ride.host_id, marks = [];
+    for (const m of riders()) {
+      const p = S.positions.get(m.user_id); if (!p || p.lat == null || m.user_id === meId()) continue;
+      marks.push({ id: m.user_id, lat: p.lat, lng: p.lng, label: first(m.user_id) + (m.user_id === lead ? ' ★' : ''), color: m.user_id === lead ? '#3cff7a' : m.rsvp === 'checked_in' ? '#22c55e' : '#f08a24', av: (m.profile && m.profile.avatar) ?? null });
+    }
+    try {
+      M.setMarkers(marks); const r = S.ride;
+      if (r.meeting_lat != null) M.setMeetingSpot(r.meeting_lat, r.meeting_lng, r.meeting_label || 'MEET');
+      // first look at a ride: bring the meet spot into view once
+      if (G.fitFor !== r.id && r.meeting_lat != null && M.map) { G.fitFor = r.id; S.camFree = true; M.map.easeTo({ center: [r.meeting_lng, r.meeting_lat], zoom: 14.5, pitch: 0, bearing: 0, duration: 800, u2raw: true }); }
+    } catch (_) {}
+    G.drawn = true;
+  }
+
+  /* ---------- heartbeat ---------- */
+  function tick() {
+    const on = inGroup(); btn.hidden = !on; document.body.classList.toggle('gc-on', on);
+    if (!on) { if (G.open) show(false); ban.hidden = true; G.rideId = null; G.members = null; mapRiders(); return; }
+    const first_ = G.rideId !== S.ride.id;
+    if (first_) { G.rideId = S.ride.id; G.seen = new Set(); G.members = null; G.t0 = Date.now(); G.lastRead = +(localStorage.getItem('gcRead:' + S.ride.id) || 0) || Date.now(); }
+    // new feed entries: alerts from other riders raise the banner (old ones, loaded with the ride, do not replay)
+    for (const e of feed()) {
+      if (G.seen.has(e.id)) continue; G.seen.add(e.id);
+      const a = e.payload && ALERTS[e.payload.alert];
+      if (a && e.user_id !== meId() && tOf(e) > G.t0 - 5000 && Date.now() - tOf(e) < 120000) banner(e, a);
+    }
+    // someone new in the ride
+    const ids = new Set(riders().map((m) => m.user_id));
+    if (G.members) { for (const id of ids) if (!G.members.has(id) && id !== meId()) toast(first(id).toUpperCase() + ' JOINED THE RIDE', 3000); }
+    G.members = ids;
+    render(); badge(); mapRiders();
+  }
+  setInterval(tick, 1000);
+  tick();
+})();
