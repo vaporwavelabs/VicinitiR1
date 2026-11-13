@@ -116,7 +116,8 @@
   const riding = () => document.body.classList.contains('riding');
   function mapRiders() {
     const M = S.map; if (!M || !M.setMarkers) return;
-    if (riding()) { G.drawn = false; return; }               // the ride view draws its own markers every second
+    // once the ride session is running (ride view, roll call, lobby of a live ride) the app draws its own markers and owns the camera
+    if (S.tick || riding() || (window.Radial && window.Radial.on)) { G.drawn = false; return; }
     if (!inGroup()) { if (G.drawn) { try { M.setMarkers([]); M.setMeetingSpot(null); } catch (_) {} G.drawn = false; } return; }
     const lead = S.ride.host_id, marks = [];
     for (const m of riders()) {
