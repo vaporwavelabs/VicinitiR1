@@ -77,3 +77,27 @@ body.ui2 #recenter[hidden]{display:none}
 
 /* keep the map credit clear of the profile button */
 body.ui2 .maplibregl-ctrl-bottom-right{left:68px}
+
+/* ===== email sign-in, sign-up and new-password screens ===== */
+body.ui2 #device>section.screen.active:is([data-screen=login],[data-screen=signup],[data-screen=newpass]){background:#0b0b0b;color:#f2f2f2;gap:18px;
+  padding:calc(var(--safe-t) + 34px) 22px calc(env(safe-area-inset-bottom,0px) + 24px);font-family:'Exo 2',system-ui,sans-serif}
+body.ui2 .au-head{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+body.ui2 .au-head b{font:700 13px 'Doto','Share Tech Mono',monospace;letter-spacing:.32em;color:#8e8e93}
+body.ui2 .au-head h2{margin:0;font:700 34px/1 'Doto','Share Tech Mono',monospace;letter-spacing:.04em;color:#fff}
+body.ui2 .au-head p{margin:0;font:400 14px/1.4 'Exo 2',sans-serif;color:#8e8e93}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .panel.form{background:none;box-shadow:none;padding:0;border-radius:0;gap:16px}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .form label{font:700 11px 'Exo 2',sans-serif;letter-spacing:.16em;color:#8e8e93;gap:8px}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .form label small{font:600 10px 'Exo 2',sans-serif;letter-spacing:.1em;color:#5c5c61;display:inline}
+/* 16px text stops iOS zooming the page when a field is tapped */
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .form input{background:#1a1a1c;color:#fff;border:1px solid #2c2c2e;border-radius:14px;padding:15px 14px;
+  font:500 16px 'Exo 2',sans-serif;box-shadow:none;outline:0;width:100%;-webkit-appearance:none;appearance:none}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .form input:focus{border-color:#fff}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .err{color:#ff6961;font:600 13px/1.45 'Exo 2',sans-serif;min-height:0}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .err.ok{color:#30d158}
+/* buttons sit right under the form so the keyboard can't cover them */
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .keys{margin-top:4px;gap:10px}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key{box-shadow:none;border-radius:999px;padding:17px 12px;font:800 13px 'Exo 2',sans-serif;letter-spacing:.14em}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key.primary{background:#fff;color:#0b0b0b}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key.ghost{background:#1a1a1c;color:#d1d1d6}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key[data-go=welcome]{background:none;color:#8e8e93}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key:disabled{opacity:.55}

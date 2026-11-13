@@ -52,10 +52,11 @@
   </section>
 
   <section data-screen="login" class="screen">
+    <div class="au-head"><b>VICINITI</b><h2>SIGN IN</h2><p>Use the email for your rider account.</p></div>
     <div class="panel form">
-      <label>EMAIL<input id="li-email" type="email" autocomplete="email" inputmode="email"></label>
-      <label>PASSWORD<input id="li-pass" type="password" autocomplete="current-password"></label>
-      <div class="err" id="li-err"></div>
+      <label>EMAIL<input id="li-email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+      <label>PASSWORD<input id="li-pass" type="password" autocomplete="current-password" enterkeyhint="go"></label>
+      <div class="err" id="li-err" role="status" aria-live="polite"></div>
     </div>
     <div class="keys">
       <button class="key wide primary" id="btn-login">SIGN IN</button>
@@ -66,8 +67,8 @@
   </section>
 
   <section data-screen="newpass" class="screen">
+    <div class="au-head"><b>VICINITI</b><h2>NEW PASSWORD</h2><p>Pick a new password for your account.</p></div>
     <div class="panel form">
-      <div class="share-title">SET A NEW PASSWORD</div>
       <label>NEW PASSWORD<input id="np-pass" type="password" autocomplete="new-password"></label>
       <label>CONFIRM PASSWORD<input id="np-pass2" type="password" autocomplete="new-password"></label>
       <div class="err" id="np-err"></div>
@@ -124,11 +125,12 @@
   </section>
 
   <section data-screen="signup" class="screen">
+    <div class="au-head"><b>VICINITI</b><h2>CREATE ACCOUNT</h2><p>One account for hosting and joining rides.</p></div>
     <div class="panel form">
-      <label>RIDER NAME<input id="su-name" autocomplete="nickname"></label>
-      <label>EMAIL<input id="su-email" type="email" autocomplete="email" inputmode="email"></label>
-      <label>PASSWORD<input id="su-pass" type="password" autocomplete="new-password"></label>
-      <div class="err" id="su-err"></div>
+      <label>RIDER NAME<input id="su-name" autocomplete="nickname" enterkeyhint="next"></label>
+      <label>EMAIL<input id="su-email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+      <label>PASSWORD <small>AT LEAST 6 CHARACTERS</small><input id="su-pass" type="password" autocomplete="new-password" enterkeyhint="go"></label>
+      <div class="err" id="su-err" role="status" aria-live="polite"></div>
     </div>
     <div class="keys">
       <button class="key wide primary" id="btn-signup">CREATE ACCOUNT</button>

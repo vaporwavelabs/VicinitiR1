@@ -216,20 +216,45 @@
     try { ({ data } = await sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle()); } catch (err) { console.warn(err); }
     S.profile = data || { id: S.user.id, display_name: 'Rider', vehicle_class: 'motorbike' };
   }
-  $('#btn-login').onclick = async () => {
-    const { error } = await sb.auth.signInWithPassword({ email: $('#li-email').value.trim(), password: $('#li-pass').value });
-    $('#li-err').textContent = error ? error.message : '';
+  /* ---------- sign in / sign up: plain-language errors, one request at a time ---------- */
+  const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  const authMsg = (error) => {
+    const m = String(error?.message || error || ''), c = error?.code;
+    if (c === 'invalid_credentials' || /invalid login/i.test(m)) return 'Wrong email or password. Tap FORGOT PASSWORD? to reset it, or EMAIL ME A LINK to sign in without one.';
+    if (c === 'email_not_confirmed' || /not confirmed/i.test(m)) return 'This email isn’t confirmed yet. Tap EMAIL ME A LINK and open the link we send you.';
+    if (c === 'over_email_send_rate_limit' || /rate limit|only request this after/i.test(m)) return 'Too many emails requested. Wait a few minutes, then try again.';
+    if (c === 'weak_password' || /password should/i.test(m)) return 'Pick a longer password (at least 6 characters).';
+    if (/failed to fetch|network|load failed/i.test(m)) return 'No connection. Check your signal and try again.';
+    return m || 'Something went wrong. Try again.';
   };
-  $('#btn-magic').onclick = async () => {
-    const email = $('#li-email').value.trim(); if (!email) return ($('#li-err').textContent = 'Enter your email first');
+  const setMsg = (sel, text, ok) => { const e = $(sel); e.textContent = text || ''; e.classList.toggle('ok', !!ok && !!text); };
+  // runs one auth request per button: shows progress, blocks double taps, never leaves the button stuck
+  const authBtn = (sel, errSel, fn) => { const b = $(sel); b.onclick = async () => {
+    if (b.disabled) return; if (!sb) return setMsg(errSel, 'No connection. Check your signal and try again.');
+    const label = b.textContent; b.disabled = true; b.textContent = 'ONE MOMENT…'; setMsg(errSel, '');
+    try { await fn(); } catch (err) { console.warn(err); setMsg(errSel, authMsg(err)); } finally { b.disabled = false; b.textContent = label; }
+  }; };
+  authBtn('#btn-login', '#li-err', async () => {
+    const email = $('#li-email').value.trim(), password = $('#li-pass').value;
+    if (!isEmail(email)) return setMsg('#li-err', 'Enter the email for your account.');
+    if (!password) return setMsg('#li-err', 'Enter your password, or tap EMAIL ME A LINK to sign in without one.');
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) setMsg('#li-err', authMsg(error));
+  });
+  authBtn('#btn-magic', '#li-err', async () => {
+    const email = $('#li-email').value.trim(); if (!isEmail(email)) return setMsg('#li-err', 'Enter your email first.');
     const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectUrl() } });
-    $('#li-err').textContent = error ? error.message : ''; if (!error) toast('Check your email for the sign-in link');
-  };
-  $('#btn-forgot').onclick = async () => {
-    const email = $('#li-email').value.trim(); if (!email) return ($('#li-err').textContent = 'Type your email above first');
+    if (error) return setMsg('#li-err', authMsg(error));
+    setMsg('#li-err', 'Sign-in link sent to ' + email + '. Open it on this phone. Check spam if it isn’t there in a minute.', true);
+  });
+  authBtn('#btn-forgot', '#li-err', async () => {
+    const email = $('#li-email').value.trim(); if (!isEmail(email)) return setMsg('#li-err', 'Type your email above first.');
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-    $('#li-err').textContent = error ? error.message : ''; if (!error) toast('Password reset link sent — check your email', 4000);
-  };
+    if (error) return setMsg('#li-err', authMsg(error));
+    setMsg('#li-err', 'Password reset link sent to ' + email + '. Open it on this phone to pick a new password.', true);
+  });
+  // Enter / Go on the keyboard submits the form
+  [['#li-email', '#btn-login'], ['#li-pass', '#btn-login'], ['#su-pass', '#btn-signup'], ['#np-pass2', '#btn-newpass']].forEach(([i, b]) => $(i)?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); $(b).click(); } }));
   $('#btn-newpass').onclick = async () => {
     const p = $('#np-pass').value, p2 = $('#np-pass2').value;
     if (p.length < 6) return ($('#np-err').textContent = 'Use at least 6 characters');
@@ -238,12 +263,19 @@
     if (error) return ($('#np-err').textContent = error.message);
     S.recovering = false; history.replaceState(null, '', location.pathname); toast('Password updated'); await loadProfile(); go('home');
   };
-  $('#btn-signup').onclick = async () => {
-    const name = $('#su-name').value.trim() || 'Rider';
-    const { error } = await sb.auth.signUp({ email: $('#su-email').value.trim(), password: $('#su-pass').value, options: { data: { display_name: name }, emailRedirectTo: redirectUrl() } });
-    $('#su-err').textContent = error ? error.message : '';
-    if (!error) { toast('Account created — check email to confirm if asked'); }
-  };
+  authBtn('#btn-signup', '#su-err', async () => {
+    const name = $('#su-name').value.trim() || 'Rider', email = $('#su-email').value.trim(), password = $('#su-pass').value;
+    if (!isEmail(email)) return setMsg('#su-err', 'Enter a valid email address.');
+    if (password.length < 6) return setMsg('#su-err', 'Pick a password with at least 6 characters.');
+    const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name }, emailRedirectTo: redirectUrl() } });
+    if (error) return setMsg('#su-err', authMsg(error));
+    // For an email that already has an account the server answers "ok" with an empty identity list and sends nothing.
+    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      go('login'); $('#li-email').value = email; $('#li-pass').value = '';
+      return setMsg('#li-err', 'You already have an account with this email. Sign in here. Forgot the password? Tap FORGOT PASSWORD? or EMAIL ME A LINK.');
+    }
+    if (!data?.session) setMsg('#su-err', 'Almost there. We sent a confirmation link to ' + email + '. Open it on this phone to finish. Check spam if it isn’t there in a minute.', true);
+  });
   // welcome art: stitched from small pieces, shown full-bleed behind the sign-in buttons
   (async () => {
     try {
@@ -252,9 +284,14 @@
       $('#wl-bg').style.backgroundImage = `url("${url}")`; $('#wl-bg').classList.add('on');
     } catch (_) {}
   })();
+  // Which sign-in providers the backend has switched on. Asking first avoids sending people to a raw error page.
+  const providersP = fetch(SUPABASE_URL + '/auth/v1/settings', { headers: { apikey: SUPABASE_KEY } }).then((r) => (r.ok ? r.json() : null)).then((d) => d?.external || null).catch(() => null);
+  providersP.then((ext) => { if (!ext) return; [['google', '#w-google'], ['facebook', '#w-facebook']].forEach(([p, q]) => { const b = $(q); if (b) b.hidden = !ext[p]; }); });
   async function oauth(provider, label) {
     if (!sb) return toast('No connection right now');
     fx('tap');
+    const ext = await providersP;
+    if (ext && !ext[provider]) return toast(label + ' sign-in isn’t switched on yet. Use email for now.', 3500);
     try {
       const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: redirectUrl() } });
       if (error) throw error;

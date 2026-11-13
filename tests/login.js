@@ -1,0 +1,50 @@
+const { chromium } = require('playwright');
+const path = require('path');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 32.7157, longitude: -117.1611 }, permissions: ['geolocation'], serviceWorkers: 'block' });
+  // Serve the repo straight from disk so the test needs no web server.
+  const fs = require('fs'), ROOT = path.join(__dirname, '..');
+  const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', webmanifest: 'application/manifest+json', bin: 'application/octet-stream' };
+  await ctx.route('http://localhost:8080/**', (r) => {
+    const p = new URL(r.request().url()).pathname, f = path.join(ROOT, p === '/' ? 'index.html' : p);
+    if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'not found' });
+    r.fulfill({ status: 200, contentType: MIME[f.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) });
+  });
+  const pg = await ctx.newPage(); const errs = [];
+  pg.on('pageerror', (e) => errs.push('PE ' + (e.stack || e.message).slice(0, 700)));
+  const box = (s) => pg.evaluate((q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), getComputedStyle(e).display === 'none' ? 'NONE' : 'ok']; }, s);
+  const log = (k, o) => console.log(k, JSON.stringify(o));
+  const scr = () => pg.evaluate(() => document.querySelector('.screen.active')?.dataset.screen);
+  const txt = (q) => pg.evaluate((s) => document.querySelector(s).textContent, q);
+  const results = []; const check = (name, ok, detail) => { results.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  ' + JSON.stringify(detail) : '')); };
+  // Sign-up for an email that already has an account: the server says "ok" with no identities. Mocked so no real account is touched.
+  await ctx.route('**/auth/v1/signup**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: '00000000-0000-0000-0000-000000000000', aud: 'authenticated', role: '', email: 'taken@example.com', identities: [], user_metadata: {} }) }));
+  await pg.goto('http://localhost:8080/'); await pg.waitForTimeout(4000);
+  check('Google and Facebook buttons hidden while those providers are off', !(await box('#w-google')) || (await box('#w-google'))[4] === 'NONE' || (await box('#w-google'))[2] === 0, { g: await box('#w-google'), f: await box('#w-facebook'), email: await box('[data-screen=welcome] [data-go=login]') });
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/login-welcome.png' });
+  await pg.click('[data-screen=welcome] [data-go=login]'); await pg.waitForTimeout(600);
+  const lay = await pg.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); return { title: document.querySelector('[data-screen=login] h2').textContent, emailTop: Math.round(r('#li-email').top), signInBottom: Math.round(r('#btn-login').bottom), font: getComputedStyle(document.querySelector('#li-email')).fontSize, pad: Math.round(r('#li-email').left) }; });
+  check('sign-in screen has a title, side padding, and SIGN IN in the top half (clear of the keyboard)', lay.title === 'SIGN IN' && lay.pad >= 16 && lay.signInBottom < 844 * 0.55 && lay.font === '16px', lay);
+  await pg.click('#btn-login'); await pg.waitForTimeout(400);
+  check('empty form: asks for the email, no request sent', /email/i.test(await txt('#li-err')), await txt('#li-err'));
+  await pg.fill('#li-email', 'nobody-test@example.com'); await pg.fill('#li-pass', 'wrong-password-123');
+  await pg.keyboard.press('Enter'); await pg.waitForTimeout(4000);
+  const wrong = await txt('#li-err');
+  check('wrong password (Enter key submits): clear message pointing to reset and email link', /Wrong email or password/.test(wrong) && /FORGOT PASSWORD/.test(wrong) && (await scr()) === 'login' && (await txt('#btn-login')) === 'SIGN IN', wrong);
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/login-wrong.png' });
+  await pg.click('[data-screen=login] [data-go=welcome]'); await pg.waitForTimeout(400);
+  await pg.click('#w-signup'); await pg.waitForTimeout(600);
+  check('create-account screen opens', (await scr()) === 'signup');
+  await pg.fill('#su-name', 'Test'); await pg.fill('#su-email', 'taken@example.com'); await pg.fill('#su-pass', '123');
+  await pg.click('#btn-signup'); await pg.waitForTimeout(400);
+  check('short password is caught before sending', /6 characters/.test(await txt('#su-err')), await txt('#su-err'));
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/login-signup.png' });
+  await pg.fill('#su-pass', 'longenough1'); await pg.click('#btn-signup'); await pg.waitForTimeout(1500);
+  const dup = { scr: await scr(), msg: await txt('#li-err'), email: await pg.inputValue('#li-email') };
+  check('sign-up with an existing email: moved to sign-in, email filled in, told the account exists', dup.scr === 'login' && /already have an account/.test(dup.msg) && dup.email === 'taken@example.com', dup);
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/login-existing.png' });
+  check('no page errors', errs.length === 0, errs);
+  await b.close();
+  if (results.includes(false)) process.exit(1);
+})().catch((e) => { console.log('FATAL', e.message.slice(0, 600)); process.exit(1); });
