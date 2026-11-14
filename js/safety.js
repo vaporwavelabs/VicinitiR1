@@ -102,7 +102,7 @@
     $('#cd-msg').textContent = solo ? 'Opening your emergency card' : 'Sending SOS to your group';
     $('#cd-now').textContent = solo ? 'OPEN IT NOW' : 'SEND SOS NOW';
     $('#cd-n').textContent = CFG.countdown; ov.hidden = false; document.body.classList.add('cd-alarm');
-    try { V.say('Crash detected. ' + (solo ? 'Opening your emergency card' : 'Sending S O S') + ' in ' + CFG.countdown + ' seconds. Tap I am OK to cancel.'); } catch (_) {}
+    try { V.say('Crash detected. ' + (solo ? 'Opening your emergency card' : 'Sending S O S') + ' in ' + CFG.countdown + ' seconds. Tap I am OK to cancel.', { prio: 3 }); } catch (_) {}   // an emergency: heard with MUTE or VOICE off (an SOS still cuts it off)
     beep();
     D.alarm.iv = setInterval(() => {
       if (!D.alarm) return; const left = Math.ceil((D.alarm.end - Date.now()) / 1000);

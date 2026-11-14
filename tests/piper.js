@@ -113,6 +113,27 @@ const { chromium } = require('playwright');
   await pg.waitForFunction(() => Piper.log && Piper.log.includes('group_radius_300ft'), null, { timeout: 20000 }).catch(() => {});
   ok('both clips actually played', await E(() => Piper.log.includes('ride_started') && Piper.log.includes('group_radius_300ft')), await E(() => Piper.log));
 
+  // crash countdown (js/safety.js) is an emergency: heard muted and with VOICE off, MUTE mid-countdown does not stop it, an SOS still cuts it off.
+  // The speech engine is faked as busy for 3 s per line so "still playing" and "cut off" can be seen.
+  const LINE = 'Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.';
+  const hit = (g) => E((g) => { const a = g * 9.80665; window.dispatchEvent(new DeviceMotionEvent('devicemotion', { acceleration: { x: a, y: 0, z: 0 }, accelerationIncludingGravity: { x: a, y: 0, z: 9.8 }, interval: 16 })); }, g);
+  const crash = async () => { await E(() => { Safety.state.muteUntil = 0; window.__sp = 20; }); await sleep(1300); await hit(7); await E(() => (window.__sp = 0));
+    return pg.waitForFunction(() => !document.getElementById('cd-ov').hidden, null, { timeout: 8000 }).then(() => true, () => false); };
+  await E(async () => { window.__busy = 0; window.__cancels = 0; Object.defineProperty(speechSynthesis, 'speaking', { configurable: true, get: () => Date.now() < __busy });
+    speechSynthesis.cancel = () => { __cancels++; __busy = 0; }; Voice.speak = (m) => { if (Voice.voiceOn()) { __said.push(m); __busy = Date.now() + 3000; } };
+    Object.assign(Safety.cfg, { stillFor: 1200, settle: 2500, countdown: 8, lookback: 4000 }); Safety._speed = () => window.__sp || 0; await Safety.enable(true); });
+  await hit(0.2); await sleep(400);
+  await E(() => { Piper.stop(); __said.length = 0; Piper.setMuted(true); const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change')); });
+  const cdA = await crash(); await sleep(300);
+  ok('crash countdown: spoken with MUTE on and VOICE off', cdA && await E((l) => __said.includes(l), LINE), await E(() => [__said, Safety.state.state]));
+  await E(() => { document.getElementById('cd-ok').click(); Piper.stop(); Piper.setMuted(false); const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); __said.length = 0; }); await sleep(4300);
+  const cdB = await crash(); await sleep(300);
+  const c0 = await E(() => __cancels);
+  await E(() => { document.querySelector('#mn-mute').click(); }); await sleep(300);
+  ok('crash countdown: pressing MUTE mid-line does not stop it', cdB && await E((a) => [Piper.muted, Piper.queue()[0] === a[0], __cancels === a[1], speechSynthesis.speaking].every(Boolean), [LINE, c0]), await E(() => [Piper.muted, Piper.queue(), __cancels, __said]));
+  await E(() => Piper.cue('sos', 'S O S from Kai', { then: 'Kai' })); await sleep(250);
+  ok('an SOS still cuts the crash countdown off (the countdown line plays again after it)', await E((l) => Piper.queue()[0] === 'sos' && Piper.queue().includes(l) && __cancels > 0, LINE), await E(() => Piper.queue()));
+  await E(() => { document.getElementById('cd-ok').click(); Safety.disable(); Piper.stop(); Piper.setMuted(false); delete speechSynthesis.speaking; delete speechSynthesis.cancel; Voice.speak = (m) => { if (Voice.voiceOn()) __said.push(m); }; });
   // no voice pack at all (js/piper.js missing): the app still runs and an SOS is still spoken with VOICE off
   { const c2 = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c2.route('**/js/piper.js', (r) => r.fulfill({ status: 404, body: '' }));
     const p2 = await c2.newPage(), e2 = []; p2.on('pageerror', (e) => e2.push(e.message.slice(0, 200)));

@@ -28,11 +28,12 @@
   const FT = [100, 250, 300, 500, 1000, 1500, 2500];
   const KEYS = STATIC.concat(...TEMPLATES.map((b) => FT.map((d) => b + '_' + d + 'ft')));
   const CACHE = 'viciniti-audio-v1';
-  // 3 = emergency (cuts everything off), 2 = alert, 1 = everything else, 0 = can wait
-  const PRIO = { sos: 3, medical: 3, rider_down: 3, hazard: 2, traffic: 2, roll_call: 2, rider_left: 2, battery_20: 2, battery_10: 2, drifting: 2, ride_complete_1: 0, ride_complete_2: 0, ride_complete_3: 0 };
+  // 4 = SOS / medical / rider down (cuts everything off, the crash countdown too), 3 = crash countdown (js/safety.js),
+  // 2 = alert, 1 = everything else, 0 = can wait. 3 and up are emergencies: always heard, MUTE cannot stop them.
+  const PRIO = { sos: 4, medical: 4, rider_down: 4, hazard: 2, traffic: 2, roll_call: 2, rider_left: 2, battery_20: 2, battery_10: 2, drifting: 2, ride_complete_1: 0, ride_complete_2: 0, ride_complete_3: 0 };
   const NAV = /^(turn_left|turn_right|continue_straight|lead_distance)_/;
   const prioOf = (k) => (k ? PRIO[k] ?? PRIO[k.replace(/_\d+ft$/, '')] ?? 1 : 1);
-  const EMERGENCY = 3;   // SOS, medical, rider down: always heard, even with MUTE on or the VOICE switch off
+  const EMERGENCY = 3;   // SOS, medical, rider down, crash countdown: always heard, even with MUTE on or the VOICE switch off
   const P = window.Piper = { LANGS, KEYS, FT, CACHE, lang: LANGS[lsGet('voiceLang')] ? lsGet('voiceLang') : 'filipino', muted: lsGet('voiceMute') === '1', missing: new Set(), clips: new Map() };
   const url = (k, l) => new URL('audio/' + (l || P.lang) + '/viciniti_' + k + '.mp3', location.href).href;
 
