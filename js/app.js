@@ -1377,7 +1377,19 @@
   /* ride buttons */
   $('#btn-riders').onclick = () => { menu(false); if (S.solo) return toast('Solo ride — no group'); go('riders'); };
   $('#btn-rollcall').onclick = $('#btn-rollcall2').onclick = async () => { menu(false); if (S.solo) return toast('Solo ride — no group'); if (S.demo) { S.rollcall = { user_id: S.user.id }; S.responses.clear(); go('rollcall'); renderRollcall(); return; } await event('roll_call'); S.rollcall = { user_id: S.user.id }; S.responses.clear(); go('rollcall'); renderRollcall(); };
-  $('#btn-here').onclick = async () => { S.responses.add(S.user.id); if (!S.demo) { await event('roll_call_response'); if (S.ride?.status !== 'live') { await setRsvp('checked_in'); await event('check_in'); } } renderRollcall(); toast('Checked in'); };
+  /* Check-in is only allowed inside the roll call radius: the check-in radius round the meet spot before roll-out,
+     the group radius round the leader once the ride is live. */
+  function checkInGate() {
+    const r = S.ride; if (!r) return { ok: false, msg: 'No ride to check in to.' };
+    const live = r.status === 'live', atMeet = !live && r.meeting_lat != null, lid = leaderId();
+    if (!atMeet && lid === S.user?.id) return { ok: true, what: 'leader' };            // the leader is the centre of the radius
+    const ref = atMeet ? { lat: r.meeting_lat, lng: r.meeting_lng } : posOf(lid), R = atMeet ? checkInR() : (r.radius_ft || 200) / 3.28084, what = atMeet ? 'meet spot' : 'leader';
+    if (!ref || ref.lat == null) return { ok: true, what };                              // nothing to measure against yet
+    if (!S.me || S.me.lat == null) return { ok: false, what, R, ref, msg: 'Waiting for GPS. You can check in once your location is found.' };
+    const d = Geo.distanceMeters(S.me.lat, S.me.lng, ref.lat, ref.lng);
+    return d <= R ? { ok: true, d, R, ref, what } : { ok: false, d, R, ref, what, far: true, msg: `You’re ${fmtDist(d)} from the ${what}. Get within ${fmtDist(R)} to check in.` };
+  }
+  $('#btn-here').onclick = async () => { const gate = checkInGate(); if (!gate.ok) { fx('tap'); return toast(gate.msg, 4500); } S.responses.add(S.user.id); if (!S.demo) { await event('roll_call_response'); if (S.ride?.status !== 'live') { await setRsvp('checked_in'); await event('check_in'); } } renderRollcall(); toast('Checked in'); };
   $('#btn-stop').onclick = async () => { if (S.solo) { if (confirm('Stop recording and show stats?')) showEnd(); return; } menu(false); if (S.ride.host_id !== S.user?.id) { if (confirm('Leave this ride?')) { await sb.from('ride_members').update({ status: 'left', left_at: new Date().toISOString() }).eq('ride_id', S.ride.id).eq('user_id', S.user.id); fx('end'); leaveRide(); go('home'); } return; } if (confirm('End the ride for everyone?\n(Cancel = group stop only)')) { await sb.from('rides').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', S.ride.id); showEnd(); } else { await event('stop'); showAlert('GROUP STOP', 'warn'); } };
   function renderRollcall() {
     const el = $('#rc-list'); if (!el || !S.ride) return; el.innerHTML = ''; let n = 0, t = 0;
@@ -2058,7 +2070,7 @@
   if (qs.get('ride')) S.openRide = qs.get('ride');
   const pm = location.pathname.match(/^\/i\/([A-Za-z0-9]{3,8})/); if (pm) { localStorage.setItem('pendingJoin', pm[1].toUpperCase()); history.replaceState(null, '', '/'); }
   if (qs.get('join') || qs.get('ride')) history.replaceState(null, '', location.pathname + location.hash);
-  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom) }; } catch (e) { console.warn('expose', e); }
+  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI) }; } catch (e) { console.warn('expose', e); }
   boot();
 })();
 ;

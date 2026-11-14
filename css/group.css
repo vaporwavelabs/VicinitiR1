@@ -76,3 +76,13 @@ body.ui2.sr-navon #gc-me{bottom:calc(var(--sh-h) + 122px)}
 body.ui2:not(.rd-on) #recenter{display:none!important}
 body.ui2 #u2-credit{left:72px}
 @media (min-width:720px){body.ui2 #gc-me{left:464px;bottom:24px}}
+
+/* outside the radius: green way back to the group, beside the locate button */
+body.ui2 #gc-nav{position:fixed;left:72px;bottom:calc(var(--sh-h) + 14px);z-index:24;height:50px;padding:0 20px;border:0;border-radius:999px;background:#30d158;color:#04130a;font:800 14px/1 'Exo 2',sans-serif;letter-spacing:.1em;
+  box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer;white-space:nowrap;transition:bottom .34s cubic-bezier(.2,.8,.2,1)}
+body.ui2 #gc-nav[hidden],body.ui2.ui2-auth #gc-nav,body.ui2.u2-tall #gc-nav{display:none}
+body.ui2 #gc-nav:disabled{opacity:.6}
+body.ui2.rd-rc #gc-nav{bottom:calc(var(--sh-h) + 70px)}
+/* check-in button while out of range */
+body.ui2 #btn-here.far{opacity:.6}
+@media (min-width:720px){body.ui2 #gc-nav{left:524px;bottom:24px}}

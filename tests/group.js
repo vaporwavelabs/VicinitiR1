@@ -22,6 +22,9 @@ const path = require('path');
   // position uploads are captured instead of being sent to the real backend
   const ups = [];
   await ctx.route('**/rest/v1/positions**', (r) => { try { ups.push(JSON.parse(r.request().postData() || '{}')); } catch (_) {} r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); });
+  const writes = [];
+  await ctx.route(/\/rest\/v1\/(ride_members|ride_events)/, (r) => { writes.push(r.request().method() + ' ' + new URL(r.request().url()).pathname.split('/').pop() + ' ' + (r.request().postData() || '')); r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); });
+  await ctx.route('https://router.project-osrm.org/**', (r) => r.fulfill({ status: 503, body: '' }));
   await pg.goto('http://localhost:8080/'); await pg.waitForTimeout(3500);
 
   // ---- before the ride rolls: a rider who joined shows on the host's map ----
@@ -50,6 +53,22 @@ const path = require('path');
   const v0 = await pg.evaluate(() => ({ on: document.getElementById('gc-vis-b').getAttribute('aria-checked'), lock: document.getElementById('gc-vis-b').disabled, text: document.getElementById('gc-vis-t').textContent, must: __V.mustShare() }));
   const shared = ups.filter((u) => u.user_id === 'me' && u.ride_id === 'vis1' && Math.abs(u.lat - 32.716) < 0.01);
   check('after joining, a rider is visible by default and their real position is being shared', v0.on === 'true' && !v0.lock && !v0.must && /can see where you are/.test(v0.text) && shared.length >= 1, { v0, uploads: ups.length });
+  // ---- check-in only inside the roll call radius (meet spot is ~450 m away, radius 300 ft) ----
+  await pg.click('#gc-x'); await pg.waitForTimeout(400);
+  const far0 = await pg.evaluate(() => { const g = __V.checkInGate(); return { ok: g.ok, far: g.far, d: Math.round(g.d), R: Math.round(g.R), here: document.getElementById('btn-here').textContent, nav: !document.getElementById('gc-nav').hidden, navText: document.getElementById('gc-nav').textContent, navBg: getComputedStyle(document.getElementById('gc-nav')).backgroundColor }; });
+  writes.length = 0; await pg.evaluate(() => document.getElementById('btn-here').click()); await pg.waitForTimeout(800);
+  const far1 = await pg.evaluate(() => ({ rsvp: __V.S.members.get('me').rsvp || null, responded: __V.S.responses.has('me'), toast: document.getElementById('toast').innerText }));
+  check('outside the radius a rider cannot check in, and is told how far they are', !far0.ok && far0.far && far0.d > 300 && far0.R === 91 && /TOO FAR TO CHECK IN/.test(far0.here) && far1.rsvp !== 'checked_in' && !far1.responded && /Get within 300 ft to check in/.test(far1.toast) && writes.length === 0, { far0, far1, writes });
+  const nb = { nav: await box('#gc-nav'), me: await box('#gc-me'), rail: await box('#rail'), sheet: await box('#sheet') };
+  check('a green NAVIGATE TO VICINITI button appears while outside the radius', far0.nav && far0.navText === 'NAVIGATE TO VICINITI' && far0.navBg === 'rgb(48, 209, 88)' && nb.nav[0] >= nb.me[0] + nb.me[2] && nb.nav[0] + nb.nav[2] <= nb.rail[0] && nb.nav[1] + nb.nav[3] <= nb.sheet[1], nb);
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/group-navigate.png' });
+  await ctx.setGeolocation({ latitude: 32.7200, longitude: -117.1601 }); await pg.waitForTimeout(3000);
+  const near0 = await pg.evaluate(() => ({ ok: __V.checkInGate().ok, here: document.getElementById('btn-here').textContent, nav: !document.getElementById('gc-nav').hidden }));
+  check('inside the radius the button goes away and check-in is allowed', near0.ok && near0.here === 'I’M HERE' && !near0.nav, near0);
+  await pg.evaluate(() => document.getElementById('btn-here').click()); await pg.waitForTimeout(1200);
+  check('checking in inside the radius goes through', await pg.evaluate(() => __V.S.responses.has('me') && __V.S.members.get('me').rsvp === 'checked_in'), writes.map((w) => w.slice(0, 60)));
+  await pg.evaluate(() => { __V.S.members.get('me').rsvp = null; __V.S.responses.clear(); }); await ctx.setGeolocation({ latitude: 32.7160, longitude: -117.1612 }); await pg.waitForTimeout(3000);
+  await pg.click('#gc-btn'); await pg.waitForTimeout(500);
   ups.length = 0; await pg.click('#gc-vis-b'); await pg.waitForTimeout(2500);
   const v1 = await pg.evaluate(() => ({ on: document.getElementById('gc-vis-b').getAttribute('aria-checked'), text: document.getElementById('gc-vis-t').textContent, hidden: __V.hiddenByMe(), watch: __V.S.lobbyWatch, struck: document.getElementById('gc-me').classList.contains('hid') }));
   check('the rider can switch visibility off: sharing stops and the stored position is wiped', v1.on === 'false' && v1.hidden && v1.watch == null && /Hidden from the ride until check-in/.test(v1.text) && v1.struck && ups.length >= 1 && ups.every((u) => u.accuracy_m === -1 && u.lat === 0 && u.lng === 0), { v1, ups: ups.slice(0, 2) });
@@ -68,7 +87,13 @@ const path = require('path');
   await pg.click('#gc-me'); await pg.waitForTimeout(1500);
   const back = await pg.evaluate(() => { const m = __V.S.map.map, c = m.getCenter(), me = __V.S.me; return { d: Math.round(Math.hypot((c.lat - me.lat) * 111000, (c.lng - me.lng) * 93000)), box: (() => { const r = document.getElementById('gc-me').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.bottom)]; })(), sheetTop: Math.round(document.getElementById('sheet').getBoundingClientRect().top), pill: getComputedStyle(document.getElementById('recenter')).display }; });
   check('the locate button (bottom left) brings the map back to my location after it was dragged away', off > 150 && back.d < 40 && back.box[0] === 12 && back.box[1] <= back.sheetTop && back.pill === 'none', { off: Math.round(off), back });
-  await pg.evaluate(() => { const S = __V.S; S.ride = null; S.members.clear(); S.positions.clear(); }); await pg.waitForTimeout(2200);
+  // ---- the green button routes to the group ----
+  await pg.evaluate(() => { __V.S.members.get('me').rsvp = null; __V.S.ride.checkin_at = new Date(Date.now() + 7200e3).toISOString(); }); await pg.waitForTimeout(2200);
+  await pg.click('#gc-nav'); await pg.waitForTimeout(7000);
+  const nv = await pg.evaluate(() => ({ target: __V.S.target && [__V.S.target.kind, __V.S.target.label], scr: UI2.screen, banner: !document.getElementById('sr-nav').hidden, ins: document.getElementById('sr-ins').textContent, btn: !document.getElementById('gc-nav').hidden, stop: !document.getElementById('sr-trip').hidden }));
+  check('tapping it opens the ride view and starts a route to the meet spot; the button steps aside', nv.target && nv.target[0] === 'meet' && nv.scr === 'ride' && nv.banner && !nv.btn && nv.stop, nv);
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/group-navigating.png' });
+  await pg.evaluate(() => { const S = __V.S; clearInterval(S.tick); S.tick = null; S.target = null; S.ride = null; S.members.clear(); S.positions.clear(); document.body.classList.remove('riding'); __V.go('home'); }); await pg.waitForTimeout(2500);
   check('leaving the ride clears riders, meet spot and the chat button', await pg.evaluate(() => document.querySelectorAll('#map .rider-mark').length === 0 && document.getElementById('gc-btn').hidden));
 
   // ---- in a ride, as a rider who is NOT the host ----

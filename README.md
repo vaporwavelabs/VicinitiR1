@@ -19,7 +19,7 @@ deploys it from `main` on every push.
 | `js/gauges.js` | Speedometer skins |
 | `js/app.js` | The app: auth, rides, lobby, live ride, roll call, SOS (Supabase backend) |
 | `js/ui2.js` | Map-first shell layered on the app through `window.__V` |
-| `js/search.js`, `css/search.css` | Magnifying-glass search: address directions plus Gas / POI / Custom nearby places, and the directions banner |
+| `js/search.js`, `css/search.css` | Magnifying-glass search and the directions banner. Nearby gas and places come from OpenStreetMap via the Overpass API (with public mirrors as fallback), typed search from Photon with Nominatim as fallback |
 | `js/flyer.js`, `css/flyer.css` | Flyer maker: the rider's own photo with the ride details drawn over it (three layouts), share and save |
 | `js/group.js`, `css/group.css` | Group chat for every rider, quick alerts with a banner for the others, and joined riders drawn on the map before the ride rolls |
 | `js/radial.js`, `css/radial.css` | Roll call's 3D radial view: riders plotted by bearing and distance around the meet spot |

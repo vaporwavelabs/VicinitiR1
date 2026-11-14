@@ -40,7 +40,9 @@
   ban.innerHTML = `<span class='gc-bi' id='gc-bi'></span><div class='gc-bt'><b id='gc-bw'></b><small id='gc-bs'></small></div><button type='button' id='gc-bshow'>SHOW</button><button type='button' id='gc-bx' aria-label='Dismiss'>✕</button>`;
   const loc = document.createElement('button'); loc.type = 'button'; loc.id = 'gc-me'; loc.setAttribute('aria-label', 'Back to my location');
   loc.innerHTML = `<svg ${SV}><circle cx='12' cy='12' r='3.200' fill='currentColor' stroke='none'/><circle cx='12' cy='12' r='7.500'/><path d='M12 2v3M12 19v3M2 12h3M19 12h3'/></svg>`;
-  dev.append(btn, pan, ban, loc);
+  // shown in a group ride while you are outside the radius: one tap routes you to the group
+  const navb = document.createElement('button'); navb.type = 'button'; navb.id = 'gc-nav'; navb.hidden = true; navb.textContent = 'NAVIGATE TO VICINITI';
+  dev.append(btn, pan, ban, loc, navb);
   const LIST = $('#gc-list'), TXT = $('#gc-text');
 
   /* ---------- who and what ---------- */
@@ -120,9 +122,10 @@
   const riding = () => document.body.classList.contains('riding');
   function mapRiders() {
     const M = S.map; if (!M || !M.setMarkers) return;
+    if (!inGroup()) { if (G.drawn || G.hadRide) { try { M.setMarkers([]); M.setMeetingSpot(null); } catch (_) {} G.drawn = false; G.hadRide = false; } return; }   // out of the ride: nothing of it stays on the map
+    G.hadRide = true;
     // once the ride session is running (ride view, roll call, lobby of a live ride) the app draws its own markers and owns the camera
     if (S.tick || riding() || (window.Radial && window.Radial.on)) { G.drawn = false; return; }
-    if (!inGroup()) { if (G.drawn) { try { M.setMarkers([]); M.setMeetingSpot(null); } catch (_) {} G.drawn = false; } return; }
     const lead = S.ride.host_id, marks = [];
     for (const m of riders()) {
       const p = S.positions.get(m.user_id); if (!p || p.lat == null || m.user_id === meId()) continue;
@@ -176,10 +179,35 @@
     try { if (S.tick && V.applyCam) V.applyCam(true); else m.easeTo({ center: [S.me.lng, S.me.lat], zoom: Math.max(m.getZoom(), 15.5), duration: 700 }); } catch (_) {}
   };
 
+  /* ---------- outside the radius: check-in is blocked and a way back is offered ---------- */
+  const until = (f, ms) => new Promise((res) => { const t0 = Date.now(), id = setInterval(() => { if (f() || Date.now() - t0 > ms) { clearInterval(id); res(!!f()); } }, 200); });
+  function gateUI() {
+    let gate = null; try { gate = V.checkInGate && V.checkInGate(); } catch (_) {}
+    const here = document.getElementById('btn-here'), me = S.members.get(meId()), cancelled = !!me && me.rsvp === 'cancelled';
+    if (here) { const far = !!gate && !gate.ok; here.classList.toggle('far', far); const t = far ? (gate.far ? 'TOO FAR TO CHECK IN · ' + fmt(gate.d) : 'WAITING FOR GPS') : 'I’M HERE'; if (here.textContent !== t) here.textContent = t; }
+    const T = S.target, toGroup = !!T && (T.kind === 'meet' || T.kind === 'leader');
+    const show = !!gate && !!gate.far && !cancelled && !toGroup && !document.body.classList.contains('sr-navon') && !document.body.classList.contains('sr-sumon');
+    navb.hidden = !show; G.gate = gate;
+  }
+  navb.onclick = async () => {
+    const gate = G.gate; if (!gate || !gate.ref || navb.disabled) return; tap(); navb.disabled = true;
+    try {
+      const r = S.ride, atMeet = gate.what === 'meet spot';
+      const t = atMeet ? { lat: r.meeting_lat, lng: r.meeting_lng, label: r.meeting_label || 'MEET SPOT', kind: 'meet' } : { lat: gate.ref.lat, lng: gate.ref.lng, label: 'LEADER', kind: 'leader' };
+      if (window.Radial && window.Radial.on && window.Radial.toggle) window.Radial.toggle();
+      // turn-by-turn runs in the ride view, so open it first if the rider is still in the lobby
+      if (!S.tick && V.startRideUI) { const last = S.me && S.me.lat != null ? Object.assign({}, S.me) : null; await V.startRideUI(); if (last && !(S.me && S.me.lat != null)) S.me = last; }
+      if (!(await until(() => S.me && S.me.lat != null && S.map, 15000))) return toast('No GPS fix yet. Try again in a moment.', 3000);
+      await V.setTarget(t); S.camFree = false; try { V.applyCam(true); } catch (_) {}
+      toast(atMeet ? 'ROUTE TO THE MEET SPOT' : 'ROUTE TO THE LEADER', 2200);
+    } catch (e) { console.warn('navigate to group', e); toast('Couldn’t start the route. Try again.', 3000); }
+    finally { navb.disabled = false; gateUI(); }
+  };
+
   /* ---------- heartbeat ---------- */
   function tick() {
     const on = inGroup(); btn.hidden = !on; document.body.classList.toggle('gc-on', on);
-    if (!on) { if (G.open) show(false); ban.hidden = true; G.rideId = null; G.members = null; mapRiders(); return; }
+    if (!on) { if (G.open) show(false); ban.hidden = true; navb.hidden = true; G.rideId = null; G.members = null; mapRiders(); return; }
     const first_ = G.rideId !== S.ride.id;
     if (first_) { G.rideId = S.ride.id; G.seen = new Set(); G.members = null; G.t0 = Date.now(); G.lastRead = +(localStorage.getItem('gcRead:' + S.ride.id) || 0) || Date.now(); }
     // new feed entries: alerts from other riders raise the banner (old ones, loaded with the ride, do not replay)
@@ -199,7 +227,7 @@
     }
     G.members = ids;
     try { V.syncShare && V.syncShare(); } catch (_) {}
-    visUI(); render(); badge(); mapRiders();
+    visUI(); gateUI(); render(); badge(); mapRiders();
   }
   setInterval(tick, 1000);
   tick();
