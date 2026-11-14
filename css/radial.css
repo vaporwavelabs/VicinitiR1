@@ -28,7 +28,11 @@ body.ui2.u2-tall #radial{display:none}
 #radial .rd-stem::after{content:'';position:absolute;left:50%;bottom:-2px;width:9px;height:4px;margin-left:-4.5px;border-radius:50%;background:var(--c);opacity:.85}
 #radial .rd-name{order:-1;font:700 11.5px/1 'Exo 2',sans-serif;font-style:normal;letter-spacing:.14em;padding:4px 7px;margin-bottom:4px;border-radius:999px;background:#111;color:#fff;
   white-space:nowrap;max-width:130px;overflow:hidden;text-overflow:ellipsis;display:none}
-#radial .rd-pin.sel .rd-name,#radial .rd-pin.ref .rd-name,#radial .rd-pin.sos .rd-name{display:block}
+#radial .rd-pin.sel .rd-name,#radial .rd-pin.ref .rd-name,#radial .rd-pin.sos .rd-name,#radial .rd-pin.me .rd-name{display:block}
+/* your own pin: your profile icon, a little larger, with the YOU tag always showing */
+#radial .rd-pin.me .rd-head{width:36px;height:36px;box-shadow:0 0 0 2px #fff,0 0 0 4.500px var(--c),0 5px 12px rgba(0,0,0,.3)}
+#radial .rd-pin.me .rd-head svg{width:22px;height:22px}
+#radial .rd-pin.me .rd-name{background:var(--c);color:#04130a}
 #radial .rd-pin.sel .rd-head{box-shadow:0 0 0 2px #fff,0 0 0 4.5px #111,0 5px 12px rgba(0,0,0,.3)}
 
 /* riders already at the meet lie flat on the disc as a dot */

@@ -121,9 +121,11 @@
   }
   function headOf(x) {
     if (x.sos) return 'SOS';
-    if (x.me) return 'YOU';
+    // you are shown by your own profile icon, like every other rider; a plain person icon stands in until one is picked
     let av = null; try { av = V.avOf(x.m); } catch (_) {}
+    if (x.me && (av == null || av < 0) && S.profile && S.profile.avatar != null) av = S.profile.avatar;
     if (av != null && av >= 0) return `<span class='av' style='${V.avStyle(av)}'></span>`;
+    if (x.me) return `<svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='8.500' r='4.200' fill='currentColor'/><path d='M3.500 21.500c.600-4.800 4.200-7.300 8.500-7.300s7.900 2.500 8.500 7.300z' fill='currentColor'/></svg>`;
     const n = (x.m.profile && x.m.profile.display_name) || 'R';
     return esc(n.trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase());
   }
