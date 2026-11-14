@@ -40,6 +40,16 @@
   $$('section.screen', dev).forEach((s) => { if (!AUTH.includes(s.dataset.screen)) B.appendChild(s); });
   const pb = $('#btn-profile'); if (pb) { dev.appendChild(pb); pb.classList.add('u2-prof'); }
 
+  /* SOS confirm: lifted out of the sheet so it is a dialog over the whole screen, not a strip drawn across the open menu */
+  (function () {
+    const sl = $('#sos-slider'); if (!sl) return;
+    dev.appendChild(sl);
+    const hd = document.createElement('div'); hd.className = 'sos-hd'; hd.innerHTML = `<b>SEND SOS?</b><small>Every rider in this ride is alerted with your location.</small>`; sl.prepend(hd);
+    const lab = $('.slider-track span', sl); if (lab) lab.textContent = 'SLIDE TO SEND';
+    // tapping the dimmed area outside the card cancels
+    sl.addEventListener('click', (e) => { if (e.target === sl) { const c = $('#sos-cancel'); if (c) c.click(); } });
+  })();
+
   /* units + header */
   const unit = () => (S.units === 'kmh' ? 'KM/H' : 'MPH');
   const spd = () => { const v = (S.me && S.me.speed) || 0; return Math.round(S.units === 'kmh' ? v * 3.6 : v * 2.23694); };
@@ -64,7 +74,7 @@
     if (U.screen === 'ride') {
       const nm = S.ride && (S.ride.name || S.ride.title);
       t.textContent = S.solo ? 'JUST RIDE' : String(nm || 'GROUP RIDE').toUpperCase();
-      sub.textContent = (S.solo ? '' : ((S.members ? S.members.size : 0) + ' RIDERS · ')) + 'TRIP ' + dist(S.trip || 0);
+      const n = S.members ? S.members.size : 0; sub.textContent = (S.solo ? '' : (n + (n === 1 ? ' RIDER · ' : ' RIDERS · '))) + 'TRIP ' + dist(S.trip || 0);
     } else {
       t.textContent = rcMode(U.screen) ? 'ROLL CALL' : 'VICINITI';
       sub.textContent = !S.me ? 'LOCATING…' : (S.me.acc ? 'GPS ±' + Math.round(S.units === 'kmh' ? S.me.acc : S.me.acc * 3.281) + (S.units === 'kmh' ? ' M' : ' FT') : 'GPS LOCKED');

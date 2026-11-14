@@ -122,3 +122,19 @@ body.ui2 #map .rider-mark::after{content:'';position:absolute;left:50%;top:100%;
 body.ui2 #map .rider-mark::before{content:'';position:absolute;left:50%;top:calc(100% + 34px);width:11px;height:5px;margin:-2.5px 0 0 -5.5px;border-radius:50%;background:var(--rc,#111);box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
 /* the status card made the home sheet taller than half the screen */
 body.ui2 #sh-body [data-screen=home] .lcd.panel{display:none}
+
+/* ===== SOS confirm dialog ===== */
+/* the element itself is the dimmed backdrop; three stacked pieces sit at the bottom: what it does, the slider, cancel */
+body.ui2 #sos-slider{position:fixed;inset:0;z-index:96;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;margin:0;border-radius:0;box-shadow:none;
+  background:rgba(0,0,0,.74);padding:0 14px calc(env(safe-area-inset-bottom,0px) + 18px);font-family:'Exo 2',system-ui,sans-serif}
+body.ui2 #sos-slider[hidden]{display:none}
+body.ui2 #sos-slider .sos-hd{display:flex;flex-direction:column;gap:7px;background:#1c1c1e;border:1.5px solid #ef4444;border-radius:22px;padding:18px 18px 17px;color:#fff;text-align:center}
+body.ui2 #sos-slider .sos-hd b{font:800 24px/1 'Exo 2',sans-serif;letter-spacing:.06em;color:#ff453a}
+body.ui2 #sos-slider .sos-hd small{font:500 15px/1.4 'Exo 2',sans-serif;color:#d1d1d6}
+body.ui2 #sos-slider .slider-track{flex:none;height:64px;border-radius:999px;background:#2c2c2e;box-shadow:inset 0 0 0 1.5px #ef4444;overflow:hidden;justify-content:flex-end;
+  color:#ff8a80;font:800 15px/1 'Exo 2',sans-serif;letter-spacing:.14em}
+/* label sits to the right of the knob's starting place so the knob never covers it */
+body.ui2 #sos-slider .slider-track span{padding-right:26px}
+body.ui2 #sos-slider .slider-knob{left:4px;top:6px;height:52px;width:132px;border-radius:999px;font:900 16px/1 'Exo 2',sans-serif;letter-spacing:.06em;box-shadow:0 3px 10px rgba(0,0,0,.45);cursor:grab}
+body.ui2 #sos-slider #sos-cancel{flex:none;background:#fff;color:#0b0b0b;border:0;border-radius:999px;box-shadow:none;padding:19px 12px;width:100%;font:800 15px/1 'Exo 2',sans-serif;letter-spacing:.16em}
+@media (min-width:720px){body.ui2 #sos-slider{align-items:center}body.ui2 #sos-slider>*{width:min(440px,100%)}}
