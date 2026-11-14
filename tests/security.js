@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 const path = require('path');
 (async () => {
   const fs = require('fs'), ROOT = path.join(__dirname, '..');
-  const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', webmanifest: 'application/manifest+json', bin: 'application/octet-stream' };
+  const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', json: 'application/json', mp3: 'audio/mpeg', webmanifest: 'application/manifest+json', bin: 'application/octet-stream' };
   const VJ = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   const hdrFor = (p) => { const out = {}; for (const h of VJ.headers) { const re = new RegExp('^' + h.source.replace(/\(\.\*\)/g, '.*') + '$'); if (re.test(p)) h.headers.forEach((x) => (out[x.key] = x.value)); } return out; };
   const results = []; const check = (name, ok, detail) => { results.push(!!ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  ' + JSON.stringify(detail) : '')); };
@@ -32,6 +32,12 @@ const path = require('path');
   await pg.click('#rl-ov'); await pg.waitForTimeout(800);
   const live = await pg.evaluate(() => ({ ui2: !!window.UI2, canvas: document.querySelectorAll('#map canvas').length, markers: document.querySelectorAll('#map .maplibregl-marker').length, fonts: document.fonts.check('700 20px Doto'), csp: window.__csp }));
   check('under that policy the app still works: map, markers, chat, search, roll call, flyer maker, map looks', live.ui2 && live.canvas === 1 && live.markers >= 4 && live.csp.length === 0 && csp.length === 0 && errs.length === 0, { live, csp, errs });
+  // the voice pack plays its clips from blob: URLs; the policy must let them through
+  await pg.evaluate(() => { window.__csp.length = 0; Piper.stop(); Piper.log.length = 0; Piper.play('roll_call'); });
+  const vp = await pg.waitForFunction(() => Piper.log.includes('roll_call') && !Piper.el.paused && Piper.el.currentTime > 0, null, { timeout: 8000 }).then(() => true, () => false);
+  const vx = await pg.evaluate(() => ({ src: Piper.el.src.slice(0, 5), csp: window.__csp, err: Piper.el.error && Piper.el.error.code }));
+  check('under that policy a voice clip still plays', vp && vx.src === 'blob:' && vx.csp.length === 0 && !vx.err, vx);
+  await pg.evaluate(() => Piper.stop());
   check('the policy blocks an injected inline script', await pg.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.__inline = 1'; document.head.appendChild(s); return window.__inline === undefined; }));
 
   // ---- 2. hostile text from other riders and from place data cannot run code ----
