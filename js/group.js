@@ -103,7 +103,7 @@
   let banT = 0;
   function raise(o) {
     $('#gc-bi').textContent = o.icon; $('#gc-bw').textContent = o.title; $('#gc-bs').textContent = o.sub || '';
-    ban.style.setProperty('--ac', o.color); ban.hidden = false; ban.dataset.uid = o.uid || ''; $('#gc-bshow').hidden = !(o.uid && V.posOf && V.posOf(o.uid));
+    ban.style.setProperty('--ac', o.color); ban.hidden = false; ban.dataset.uid = o.uid || ''; ban.dataset.kind = o.kind || ''; $('#gc-bshow').hidden = !(o.uid && V.posOf && V.posOf(o.uid));
     clearTimeout(banT); banT = setTimeout(() => (ban.hidden = true), 14000);
     if (o.say) { try { V.say(o.say); } catch (_) {} }
     try { navigator.vibrate && navigator.vibrate(o.color === '#ef4444' ? [300, 100, 300, 100, 300] : [160, 80, 160]); } catch (_) {}
@@ -113,6 +113,8 @@
     raise({ icon: a.icon, title: first(e.user_id).toUpperCase() + ': ' + a.label, sub: d != null ? fmt(d) + ' FROM YOU' : 'LOCATION NOT SHARED YET', color: a.color, uid: e.user_id, say: first(e.user_id) + ' ' + a.say });
   }
   $('#gc-bx').onclick = () => { ban.hidden = true; };
+  // alerts raised by the app itself: a rider fell behind, or a rider's phone went quiet
+  window.addEventListener('viciniti:alert', (ev) => { const o = ev.detail || {}; if (o.clear) { if (ban.dataset.uid === o.clear && ban.dataset.kind === 'behind') ban.hidden = true; return; } if (o.title) raise(o); });
   $('#gc-bshow').onclick = () => {
     tap(); ban.hidden = true; const p = V.posOf && V.posOf(ban.dataset.uid), m = S.map && S.map.map; if (!p || !m) return;
     try { S.camFree = true; if (S.map.showBoth && S.me) S.map.showBoth(p.lat, p.lng, 90); else m.easeTo({ center: [p.lng, p.lat], zoom: 15.5, duration: 700 }); } catch (_) {}
@@ -129,7 +131,8 @@
     const lead = S.ride.host_id, marks = [];
     for (const m of riders()) {
       const p = S.positions.get(m.user_id); if (!p || p.lat == null || m.user_id === meId()) continue;
-      marks.push({ id: m.user_id, lat: p.lat, lng: p.lng, label: first(m.user_id) + (m.user_id === lead ? ' ★' : ''), color: m.user_id === lead ? '#3cff7a' : m.rsvp === 'checked_in' ? '#22c55e' : '#f08a24', av: (m.profile && m.profile.avatar) ?? null });
+      const quiet = !!(V.seen && V.seen.isStale(m.user_id));
+      marks.push({ id: m.user_id, lat: p.lat, lng: p.lng, label: first(m.user_id) + (m.user_id === lead ? ' ★' : '') + (V.seen ? V.seen.pinTag(m.user_id) : ''), color: quiet ? '#8a8f9c' : m.user_id === lead ? '#3cff7a' : m.rsvp === 'checked_in' ? '#22c55e' : '#f08a24', av: (m.profile && m.profile.avatar) ?? null, stale: quiet });
     }
     try {
       M.setMarkers(marks); const r = S.ride;

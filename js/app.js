@@ -67,6 +67,43 @@
   }
   function setTopAvatar() { const i = S.profile?.avatar; $('#top-av').hidden = i == null; $('#top-p').hidden = i != null; if (i != null) $('#top-av').setAttribute('style', avStyle(i)); }
   const nameOf = (id) => (S.members.get(id)?.profile?.display_name) || (id === S.user?.id ? 'You' : 'Rider');
+  /* ---------- how fresh each rider's position is, their phone battery, and who has dropped back ---------- */
+  S.behind = new Map(); S.lost = new Set(); S.seenLive = new Set(); S.farT = 0; S.gpsT = 0; S.linkGrace = 0; S.tickT = 0;
+  const STALE_LIVE = 45e3, STALE_PRE = 120e3, LOST_MS = 120e3;
+  const seenAt = (p) => (p ? p._rx || (p.recorded_at ? Date.parse(p.recorded_at) || 0 : 0) : 0);
+  // age of the last report from a rider's phone; riders without a timestamp (the demo) count as live
+  const ageOf = (id) => { if (id === S.user?.id) return 0; const p = S.positions.get(id); if (!p) return null; const t = seenAt(p); return t ? Math.max(0, Date.now() - t) : 0; };
+  const isStale = (id) => { const a = ageOf(id); return a != null && a > (S.ride?.status === 'live' ? STALE_LIVE : STALE_PRE); };
+  const agoTxt = (ms) => (ms < 90e3 ? '1 min ago' : ms < 3600e3 ? Math.round(ms / 60e3) + ' min ago' : ms < 86400e3 ? Math.round(ms / 3600e3) + ' hr ago' : 'over a day ago');
+  const battOf = (id) => { const b = id === S.user?.id ? S.battery : S.positions.get(id)?.battery; return b == null || isNaN(b) ? null : Math.max(0, Math.min(1, +b)); };
+  const battTxt = (id) => { const b = battOf(id); return b == null ? '' : '🔋' + Math.round(b * 100) + '%'; };
+  // short tag for a map pin: how long ago a silent rider was last seen, otherwise a low battery
+  const pinTag = (id) => { if (isStale(id)) { const a = ageOf(id); return ' · ' + (a < 3600e3 ? Math.max(1, Math.round(a / 60e3)) + 'm' : a < 86400e3 ? Math.round(a / 3600e3) + 'h' : Math.round(a / 86400e3) + 'd') + ' ago'; } const b = battOf(id); return b != null && b <= 0.2 ? ' · ' + battTxt(id) : ''; };
+  // one extra line for rider lists: fell behind, last seen, battery
+  const seenLine = (id) => { const bits = []; if (S.behind.has(id)) bits.push('<b class="sn-warn">FELL BEHIND</b>'); if (id !== S.user?.id && isStale(id)) bits.push('<b class="sn-warn">LAST SEEN ' + agoTxt(ageOf(id)).toUpperCase() + '</b>'); const b = battOf(id); if (b != null) bits.push('<span' + (b <= 0.2 ? ' class="sn-low"' : '') + '>' + battTxt(id) + '</span>'); return bits.length ? '<br><small class="seen">' + bits.join(' · ') + '</small>' : ''; };
+  const firstOf = (id) => String(nameOf(id)).trim().split(/\s+/)[0];
+  // banner with a "show on map" button (drawn by the group module)
+  const alertUI = (o) => { try { window.dispatchEvent(new CustomEvent('viciniti:alert', { detail: o })); } catch (_) {} };
+  // falling behind: stay past the radius for 8 s to count, come back inside 85% of it to clear, so it doesn't flap at the edge
+  function behindStep(st, leadM, R, now) {
+    if (!st.left) { if (leadM > R) { st.farT = st.farT || now; if (now - st.farT >= 8000) { st.left = true; return 'left'; } } else st.farT = 0; return null; }
+    if (leadM < R * 0.85) { st.left = false; st.farT = 0; return 'rejoined'; }
+    return null;
+  }
+  // keep reporting while standing still, so "last seen" means the phone went quiet and not that the rider stopped
+  setInterval(() => {
+    try {
+      if (!S.ride || S.demo || S.solo || !S.user || !S.me || S.me.lat == null || !sb || document.visibilityState !== 'visible' || !shouldShareLobby()) return;
+      const now = Date.now(), last = Math.max(S.lastUpsert || 0, S.lastLobbyUp || 0);
+      if (!last || now - last < (S.tick ? 15000 : 40000) || now - Math.max(S.gpsT || 0, S.me.t || 0) > 120000) return;   // follows a real upload, and only while the GPS itself is still answering
+      S.lastUpsert = S.lastLobbyUp = now;
+      sb.from('positions').upsert({ ride_id: S.ride.id, user_id: S.user.id, lat: S.me.lat, lng: S.me.lng, speed_mph: Geo.mpsToMph(S.me.speed || 0), heading: S.me.heading ?? null, accuracy_m: S.me.acc ?? null, battery: S.battery, recorded_at: new Date().toISOString() }).then(() => {}, () => {});
+    } catch (err) { console.warn(err); }
+  }, 5000);
+  // battery is known from the start (not only once a ride is rolling), so riders waiting at the meet show theirs too
+  try { if (navigator.getBattery) navigator.getBattery().then((b) => { S.battery = b.level; b.addEventListener('levelchange', () => (S.battery = b.level)); }).catch(() => {}); } catch (_) {}
+  window.addEventListener('online', () => (S.linkGrace = Date.now() + 20000));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') S.linkGrace = Date.now() + 20000; });
 
   /* ---------- screens ---------- */
   function go(name) {
@@ -723,7 +760,7 @@
     if (S.channel) sb.removeChannel(S.channel);
     const f = 'ride_id=eq.' + S.ride.id;
     S.channel = sb.channel('ride:' + S.ride.id)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'positions', filter: f }, (p) => { if (p.new?.user_id) { if (isHiddenPos(p.new)) S.positions.delete(p.new.user_id); else S.positions.set(p.new.user_id, p.new); } })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'positions', filter: f }, (p) => { if (p.new?.user_id) { if (isHiddenPos(p.new)) S.positions.delete(p.new.user_id); else S.positions.set(p.new.user_id, Object.assign(p.new, { _rx: Date.now() })); } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ride_members', filter: f }, async () => { await loadMembers(); const scr = $('.screen.active')?.dataset.screen; if (scr === 'lobby') renderLobby(); if (scr === 'groups') renderGroups(); renderRiders(); renderRollcall(); })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rides', filter: 'id=eq.' + S.ride.id }, (p) => { const was = S.ride.status; S.ride = p.new; syncDest(); if ($('.screen.active')?.dataset.screen === 'lobby') renderLobby(); if (p.new.status === 'cancelled') { toast('This ride was cancelled by the host', 5000); say('Ride cancelled'); } if (was !== 'live' && p.new.status === 'live') { fx('start'); startRideUI(); } if (p.new.status === 'ended') showEnd(); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_events', filter: f }, (p) => onEvent(p.new))
@@ -731,15 +768,15 @@
   }
   function onEvent(e) {
     const who = nameOf(e.user_id);
-    if (e.type === 'sos') { S.sos = e; $('#led-sos').classList.add('bad'); say('S O S from ' + who); showEmergency(e); }
+    if (e.type === 'sos') { S.sos = e; $('#led-sos').classList.add('bad'); say(e.payload?.crash ? 'Possible crash. ' + who + ' may be down' : 'S O S from ' + who); showEmergency(e); }
     if (e.type === 'sos_cleared') { S.sos = null; $('#led-sos').classList.remove('bad'); toast('SOS cleared'); if ($('.screen.active')?.dataset.screen === 'emergency') go('ride'); }
     if (e.type === 'roll_call') { S.rollcall = e; S.responses.clear(); if (e.user_id !== S.user?.id) { say('Roll call'); go('rollcall'); } renderRollcall(); }
     if (e.type === 'ride_ready') { S.launch.leaderReady = true; if (e.user_id !== S.user?.id) { say('Leader is ready'); toast('Leader is ready. Tap READY', 4000); if ($('.screen.active')?.dataset.screen !== 'ride') startRideUI(); } launchTick(); }
     if (e.type === 'rider_ready') { S.launch.ready.add(e.user_id); launchTick(); }
     if (e.type === 'countdown' && e.payload?.at) runCountdown(e.payload.at);
     if (e.type === 'roll_call_response') { S.responses.add(e.user_id); renderRollcall(); }
-    if (e.type === 'left_behind' && e.user_id !== S.user?.id) { say(who + ' left behind'); showAlert(who.toUpperCase() + ' LEFT BEHIND', 'warn'); }
-    if (e.type === 'rejoined' && e.user_id !== S.user?.id) toast(who + ' is back with the group');
+    if (e.type === 'left_behind' && e.user_id !== S.user?.id) { const mtr = +e.payload?.meters || 0; S.behind.set(e.user_id, { t: Date.now(), m: mtr }); alertUI({ kind: 'behind', icon: '↩', title: firstOf(e.user_id).toUpperCase() + ' FELL BEHIND', sub: mtr ? fmtDist(mtr) + ' BEHIND THE LEADER' : 'OUTSIDE THE GROUP RADIUS', color: '#ffb020', uid: e.user_id, say: firstOf(e.user_id) + ' fell behind' }); renderRiders(); }
+    if (e.type === 'rejoined' && e.user_id !== S.user?.id) { S.behind.delete(e.user_id); toast(who + ' is back with the group'); alertUI({ clear: e.user_id }); renderRiders(); }
     if (e.type === 'stop') { say('Group stop'); showAlert('GROUP STOP', 'warn'); }
     if (e.type === 'resume') { hideAlert(); toast('Rolling again'); }
     if (['on_way', 'late', 'cancel', 'message', 'reminder', 'check_in', 'ride_updated'].includes(e.type)) {
@@ -763,7 +800,9 @@
     if (S.pushOn) return;
     try { if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') navigator.serviceWorker?.getRegistration().then((r) => r ? r.showNotification(title, { body, icon: 'icon-192.png', tag: 'vici-' + Date.now() }) : new Notification(title, { body })); } catch (_) {}
   }
-  const event = (type, payload = {}) => sb.from('ride_events').insert({ ride_id: S.ride.id, user_id: S.user.id, type, payload, lat: S.me?.lat ?? null, lng: S.me?.lng ?? null });
+  // sends at once and returns a promise. (The database call only goes out when something waits on it, so callers that
+  // did not wait, such as falling behind, leader ready and the start countdown, were never actually reaching the group.)
+  const event = (type, payload = {}) => { try { return sb.from('ride_events').insert({ ride_id: S.ride.id, user_id: S.user.id, type, payload, lat: S.me?.lat ?? null, lng: S.me?.lng ?? null }).then((r) => r, (error) => ({ error })); } catch (error) { return Promise.resolve({ error }); } };
 
   /* ---------- lobby ---------- */
   const fmtT = (d) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -821,9 +860,9 @@
   function startLobbyGps() {
     if (S.lobbyWatch != null || !shouldShareLobby()) return;
     S.lobbyWatch = navigator.geolocation.watchPosition(async (p) => {
-      const c = p.coords; S.me = { lat: c.latitude, lng: c.longitude, speed: c.speed || 0, heading: c.heading, t: Date.now() };
+      const c = p.coords; S.gpsT = Date.now(); S.me = { lat: c.latitude, lng: c.longitude, speed: c.speed || 0, heading: c.heading, acc: c.accuracy, t: Date.now() };
       if (Date.now() - S.lastLobbyUp < 15000 || !S.ride) return; S.lastLobbyUp = Date.now();
-      await sb.from('positions').upsert({ ride_id: S.ride.id, user_id: S.user.id, lat: c.latitude, lng: c.longitude, accuracy_m: c.accuracy, recorded_at: new Date().toISOString() });
+      await sb.from('positions').upsert({ ride_id: S.ride.id, user_id: S.user.id, lat: c.latitude, lng: c.longitude, accuracy_m: c.accuracy, battery: S.battery, recorded_at: new Date().toISOString() });
       autoCheckIn();
     }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
   }
@@ -908,7 +947,7 @@
     const dm = pos ? distToMeet(pos.lat, pos.lng) : null;
     const where = rs === 'checked_in' ? 'AT MEET' : dm != null ? fmtDist(dm) + ' away' : '';
     const role = m.role === 'subhost' ? 'SUB-OFFICER' : m.role.toUpperCase();
-    d.innerHTML = `<span class="av av-sm" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}" title="${g ? esc(g.name) : ''}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}<br><small class="role" style="color:${ROLE_COLORS[m.role]}">${role}${g ? ' · ' + esc(g.name) : ''}</small></span><span class="st" style="text-align:right"><b style="color:${RSVP_COL[rs]}">${RSVP_TXT[rs]}</b><br><small class="dim">${where}</small></span>`;
+    d.innerHTML = `<span class="av av-sm" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}" title="${g ? esc(g.name) : ''}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}<br><small class="role" style="color:${ROLE_COLORS[m.role]}">${role}${g ? ' · ' + esc(g.name) : ''}</small></span><span class="st" style="text-align:right"><b style="color:${RSVP_COL[rs]}">${RSVP_TXT[rs]}</b><br><small class="dim">${where}</small>${seenLine(m.user_id)}</span>`;
     return d;
   }
   /* ---------- share event: text / social / print / calendar ---------- */
@@ -1023,7 +1062,7 @@
     if (!S.demo && !S.watch) S.watch = navigator.geolocation.watchPosition(onGps, () => $('#led-gps').classList.remove('on'), { enableHighAccuracy: true, maximumAge: 500, timeout: 15000 });
   }
   function onGps(p) {
-    const c = p.coords; const prev = S.lastPos; const now = Date.now();
+    const c = p.coords; const prev = S.lastPos; const now = Date.now(); S.gpsT = now;
     // a much worse fix right after a good one is noise (buildings, tunnels); a jump no vehicle could make is a glitch
     if (prev && c.accuracy > 80 && prev.acc && c.accuracy > prev.acc * 2 && now - prev.t < 12000) return;
     if (prev && now - prev.t < 20000 && now > prev.t && Geo.distanceMeters(prev.lat, prev.lng, c.latitude, c.longitude) / ((now - prev.t) / 1000) > 95) return;
@@ -1036,7 +1075,7 @@
     S.top = Math.max(S.top, speed); if (speed > 0.5) { S.speedSum += speed; S.speedN++; } if (c.altitude != null && (c.altitudeAccuracy == null || c.altitudeAccuracy < 20)) elevStep(c.altitude);
     $('#led-gps').classList.add('on'); S.map && S.map.setPosition(c.latitude, c.longitude, heading);
     navUpdate(); hudTape();
-    if (!S.demo && !S.solo && shouldShareLobby() && now - S.lastUpsert > 2000) { S.lastUpsert = now; sb.from('positions').upsert({ ride_id: S.ride.id, user_id: S.user.id, lat: c.latitude, lng: c.longitude, speed_mph: Geo.mpsToMph(speed), heading, accuracy_m: c.accuracy, recorded_at: new Date().toISOString() }).then(({ error }) => $('#led-sync').classList.toggle('blue', !error)); }
+    if (!S.demo && !S.solo && shouldShareLobby() && now - S.lastUpsert > 2000) { S.lastUpsert = now; sb.from('positions').upsert({ ride_id: S.ride.id, user_id: S.user.id, lat: c.latitude, lng: c.longitude, speed_mph: Geo.mpsToMph(speed), heading, accuracy_m: c.accuracy, battery: S.battery, recorded_at: new Date().toISOString() }).then(({ error }) => $('#led-sync').classList.toggle('blue', !error)); }
   }
   function leaderId() {
     const me = S.members.get(S.user?.id); if (me?.subgroup_id) { for (const m of S.members.values()) if (m.subgroup_id === me.subgroup_id && m.role === 'subhost') return m.user_id; }
@@ -1053,11 +1092,11 @@
     let meetM = null; if (S.me && S.ride.meeting_lat) meetM = Geo.distanceMeters(S.me.lat, S.me.lng, S.ride.meeting_lat, S.ride.meeting_lng);
     // left-behind logic
     const radiusM = (S.ride.radius_ft || 200) / 3.28084;
-    if (leadM != null && !S.demo && S.ride.status === 'live') {
-      const was = S.left; S.left = leadM > radiusM;
-      if (S.left && !was) { event('left_behind', { meters: Math.round(leadM) }); showAlert('FALLING BEHIND · LEAD ' + fmtDist(leadM), 'warn'); say('Falling behind'); setStatus(leadM > radiusM * 4 ? 'lost' : 'at_risk'); }
-      if (!S.left && was) { event('rejoined'); hideAlert(); setStatus('synced'); }
-      if (S.left && leadM > radiusM * 4 && S.members.get(S.user.id)?.status !== 'lost') setStatus('lost');
+    if (leadM != null && !S.demo && S.ride.status === 'live' && !isStale(lead)) {   // a leader whose phone has gone quiet is not a fair yardstick
+      const ev = behindStep(S, leadM, radiusM, Date.now());
+      if (ev === 'left') { event('left_behind', { meters: Math.round(leadM) }); say('Falling behind'); setStatus(leadM > radiusM * 4 ? 'lost' : 'at_risk'); }
+      if (ev === 'rejoined') { event('rejoined'); hideAlert(); setStatus('synced'); }
+      if (S.left) { showAlert('FALLING BEHIND · LEAD ' + fmtDist(leadM), 'warn'); if (leadM > radiusM * 4 && S.members.get(S.user.id)?.status !== 'lost') setStatus('lost'); }
     }
     $('#led-lead').className = 'led ' + (amLead ? 'on' : leadM == null ? '' : leadM > radiusM ? 'warn' : 'on');
     $('#led-batt').className = 'led ' + (S.battery == null ? '' : S.battery < 0.2 ? 'bad' : S.battery < 0.4 ? 'warn' : 'on');
@@ -1066,8 +1105,9 @@
     // riders & markers
     let synced = 0, total = 0; const marks = [];
     for (const m of S.members.values()) { if (m.status === 'left' || m.role === 'spectator') continue; total++; if (!['lost', 'missing', 'distress', 'critical'].includes(m.status)) synced++;
-      const p = S.positions.get(m.user_id); if (p && m.user_id !== S.user?.id) marks.push({ id: m.user_id, lat: p.lat, lng: p.lng, label: (m.profile?.display_name || 'Rider').split(' ')[0] + (m.user_id === lead ? ' ★' : ''), color: m.user_id === lead ? '#3cff7a' : riderColor(m, p, lead), av: m.profile?.avatar ?? null }); }
+      const p = S.positions.get(m.user_id); if (p && m.user_id !== S.user?.id) { const quiet = isStale(m.user_id); marks.push({ id: m.user_id, lat: p.lat, lng: p.lng, label: (m.profile?.display_name || 'Rider').split(' ')[0] + (m.user_id === lead ? ' ★' : '') + pinTag(m.user_id), color: quiet ? '#8a8f9c' : m.user_id === lead ? '#3cff7a' : riderColor(m, p, lead), av: m.profile?.avatar ?? null, stale: quiet }); } }
     S.map && S.map.setMarkers(marks);
+    try { lostCheck(); } catch (e) { console.warn(e); }
     $('#vf-meet').textContent = 'MEET ' + fmtDist(meetM);
     const lp2 = distParts(leadM); const st = { speed: fmtSpeed(S.me?.speed || 0), unit: unit(), leadStr: amLead ? 'LEAD' : fmtDist(leadM), leadNum: lp2[0], leadUnit: lp2[1], amLead, meetStr: fmtDist(meetM), meetFrac: meetM == null ? 0 : Math.max(0, 1 - meetM / 3200), riders: total, synced, headingStr: compass(S.me?.heading), clock: clock(), clockAmPm: ampm(), battery: S.battery,
       gps: !!S.me && Date.now() - S.me.t < 10000, sync: $('#led-sync').classList.contains('blue') || S.demo, trip: (S.units === 'kmh' ? S.trip / 1000 : Geo.metersToMiles(S.trip)).toFixed(1),
@@ -1075,6 +1115,24 @@
     S.skinObj && S.skinObj.update(S.skinEl, st);
     try { launchTick(); } catch (e) { console.warn(e); }
     if (S.sim) simStep(); else if (S.demo) demoStep();
+  }
+  // a rider whose phone goes quiet during the ride: tell the people running it once, and again when they are back
+  function lostCheck() {
+    const now = Date.now(); if (S.tickT && now - S.tickT > 5000) S.linkGrace = now + 20000; S.tickT = now;   // this phone was asleep: give everyone time to report in again
+    if (!S.ride || S.solo || S.ride.status !== 'live') return;
+    const linkOk = navigator.onLine && (!S.channel || S.channel.state === 'joined') && now > S.linkGrace;
+    const runs = S.ride.host_id === S.user?.id || S.members.get(S.user?.id)?.role === 'subhost';
+    for (const m of S.members.values()) {
+      const id = m.user_id; if (id === S.user?.id || m.status === 'left' || m.role === 'spectator') continue;
+      const a = ageOf(id);
+      if (a != null && a < STALE_LIVE) S.seenLive.add(id);
+      if (S.lost.has(id)) { if (a == null || a < STALE_LIVE) { S.lost.delete(id); if (a != null && runs) toast(nameOf(id) + ' is back online', 3500); } continue; }
+      if (a != null && a > LOST_MS && linkOk && S.seenLive.has(id)) {   // only riders who were reporting earlier in this ride
+        S.lost.add(id); if (!runs) continue;
+        const p = S.positions.get(id), d = p && S.me ? Geo.distanceMeters(S.me.lat, S.me.lng, p.lat, p.lng) : null;
+        alertUI({ kind: 'lost', icon: '📡', title: 'LOST CONTACT: ' + firstOf(id).toUpperCase(), sub: 'LAST SEEN ' + agoTxt(a).toUpperCase() + (d != null ? ' · ' + fmtDist(d) + ' FROM YOU' : ''), color: '#ffb020', uid: id, say: 'Lost contact with ' + firstOf(id) });
+      }
+    }
   }
   async function setStatus(status) { const m = S.members.get(S.user.id); if (m) m.status = status; await sb.from('ride_members').update({ status }).eq('ride_id', S.ride.id).eq('user_id', S.user.id); }
   function showAlert(t, cls) { const a = $('#alert'); a.textContent = t; a.className = 'alert ' + (cls || ''); a.hidden = false; }
@@ -1364,7 +1422,7 @@
   $('#nav-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); navSearch(); } });
   $('#nav-meet').onclick = () => { menu(false); setTarget({ lat: S.ride.meeting_lat, lng: S.ride.meeting_lng, label: S.ride.meeting_label || 'MEET SPOT', kind: 'meet' }); };
   $('#nav-lead').onclick = () => { const lp = S.positions.get(leaderId()); if (!lp) { toast('Leader position not available yet'); return; } menu(false); setTarget({ lat: lp.lat, lng: lp.lng, label: 'LEADER', kind: 'leader' }); say('Tracking leader.'); };
-  $('#nav-clear').onclick = () => { const host = S.ride && S.ride.host_id === S.user?.id && S.ride.route_geojson?.properties?.dest; setTarget(null); if (host && !S.demo) { S.ride.route_geojson = null; sb.from('rides').update({ route_geojson: null }).eq('id', S.ride.id); } say('Target cleared.'); };
+  $('#nav-clear').onclick = () => { const host = S.ride && S.ride.host_id === S.user?.id && S.ride.route_geojson?.properties?.dest; setTarget(null); if (host && !S.demo) { S.ride.route_geojson = null; sb.from('rides').update({ route_geojson: null }).eq('id', S.ride.id).then(() => {}, () => {}); } say('Target cleared.'); };
   // menu sheet
   const menu = (open) => { $('#menu-sheet').hidden = !open; $('#menu-bg').hidden = !open; };
   function renderNavRoute() {
@@ -1419,7 +1477,7 @@
       t++; const pos = posOf(m.user_id), dm = pos ? distToMeet(pos.lat, pos.lng) : null;
       const inside = (m.rsvp === 'checked_in') || (dm != null && dm <= radiusM) || S.responses.has(m.user_id); if (inside) n++;
       const g = S.groups.get(m.subgroup_id), d = document.createElement('div'); d.className = 'member';
-      d.innerHTML = `<span class="av av-sm" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}<br><small class="dim">${RSVP_TXT[m.rsvp || 'going']}${m.rsvp_note ? ' · ' + esc(m.rsvp_note) : ''}</small></span><span class="st" style="text-align:right"><b class="badge ${inside ? 'in' : 'out'}">${inside ? 'IN' : 'OUT'}</b><br><small class="dim">${dm != null ? fmtDist(dm) : 'no location'}</small></span>`;
+      d.innerHTML = `<span class="av av-sm" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}<br><small class="dim">${RSVP_TXT[m.rsvp || 'going']}${m.rsvp_note ? ' · ' + esc(m.rsvp_note) : ''}</small></span><span class="st" style="text-align:right"><b class="badge ${inside ? 'in' : 'out'}">${inside ? 'IN' : 'OUT'}</b><br><small class="dim">${dm != null ? fmtDist(dm) : 'no location'}</small>${seenLine(m.user_id)}</span>`;
       el.appendChild(d);
     });
     $('#rc-count').textContent = n + '/' + t;
@@ -1428,7 +1486,7 @@
   }
   $('#btn-rc-back').onclick = () => { if (S.ride?.status === 'live') go('ride'); else renderLobby(); };
   $('#btn-rc-call').onclick = async () => { if (S.demo) return; await event('roll_call'); S.rollcall = { user_id: S.user.id }; S.responses.clear(); renderRollcall(); toast('Roll call sent'); };
-  setInterval(() => { if ($('.screen.active')?.dataset.screen === 'rollcall') renderRollcall(); }, 5000);
+  setInterval(() => { const scr = $('.screen.active')?.dataset.screen; if (scr === 'rollcall') renderRollcall(); if (scr === 'riders') renderRiders(); }, 5000);
   function renderRiders() { const el = $('#rd-list'); if (!el) return; el.innerHTML = ''; let t = 0; for (const m of S.members.values()) { if (m.status === 'left') continue; t++; el.appendChild(memberRow(m, false)); } $('#rd-count').textContent = t + ' riders'; }
 
   /* SOS slider */
@@ -1437,14 +1495,16 @@
   (() => { const k = $('#sos-knob'); let x0 = null; k.addEventListener('pointerdown', (e) => { x0 = e.clientX; k.setPointerCapture(e.pointerId); });
     k.addEventListener('pointermove', (e) => { if (x0 == null) return; const w = k.parentElement.clientWidth - k.offsetWidth - 8; const dx = Math.max(0, Math.min(w, e.clientX - x0)); k.style.left = 4 + dx + 'px'; if (dx >= w - 4) { x0 = null; sendSOS(); } });
     k.addEventListener('pointerup', () => { x0 = null; k.style.left = '4px'; }); })();
-  async function sendSOS() {
+  async function sendSOS(pl) {
+    const payload = pl && pl.crash ? { crash: true, g: pl.g || null } : {};
     $('#sos-slider').hidden = true; $('#sos-knob').style.left = '4px'; $('#led-sos').classList.add('bad');
-    const e = { ride_id: S.ride?.id, user_id: S.user?.id, type: 'sos', lat: S.me?.lat, lng: S.me?.lng, payload: {} }; S.sos = e;
-    if (!S.demo) { await event('sos'); await setStatus('distress'); }
+    const e = { ride_id: S.ride?.id, user_id: S.user?.id, type: 'sos', lat: S.me?.lat, lng: S.me?.lng, payload }; S.sos = e;
+    if (!S.demo) { await event('sos', payload); await setStatus('distress'); }
     navigator.vibrate && navigator.vibrate([200, 100, 200]); showEmergency(e);
   }
   function showEmergency(e) {
     const m = S.members.get(e.user_id); const p = m?.profile || (e.user_id === S.user?.id ? S.profile : null);
+    const ttl = $('[data-screen=emergency] .lcd-title'); if (ttl) ttl.textContent = e.payload?.crash ? 'CRASH ALERT' : 'SOS';
     go('emergency'); $('#em-who').textContent = (nameOf(e.user_id) + (e.user_id === S.user?.id ? ' (you)' : '')).toUpperCase();
     $('#em-dist').textContent = S.me && e.lat ? fmtDist(Geo.distanceMeters(S.me.lat, S.me.lng, e.lat, e.lng)) : '—';
     $('#em-contact').textContent = p?.emergency_contact_name ? p.emergency_contact_name + ' ' + (p.emergency_contact_phone || '') : '—'; $('#em-med').textContent = p?.medical_notes || '—';
@@ -1502,6 +1562,7 @@
   function leaveRide() {
     // leaving a ride takes your last position with it, so nobody keeps a pin of where you were
     try { if (S.ride && !S.demo && S.user && sb) blankMyPos(); } catch (_) {}
+    S.behind.clear(); S.lost.clear(); S.seenLive.clear(); S.left = false; S.farT = 0;
     stopLobbyGps(); S.startedAt = null; try { clearPois(); S.ro?.disconnect(); } catch (_) {} $('#chat').hidden = true; $('#chat-btn').hidden = true; $('#tbt').hidden = true; S.rcOpen = null; S.camFree = false; S.ovFocus = null; S.camFocus = null; clearInterval(S.launch?.cdTimer); S.launch = freshLaunch(); $('#launch').hidden = true; $('#cd').hidden = true; $('#sim-bar').hidden = true; if (S.sim) { S.sim = null; S.demo = false; } S.form = null; S.elev = null; S.feed = []; S.groups.clear(); S.rollcall = null; S.responses.clear();
     if (S.watch) { navigator.geolocation.clearWatch(S.watch); S.watch = null; } clearInterval(S.tick); S.tick = null; if (S.channel) { sb && sb.removeChannel(S.channel); S.channel = null; }
     document.body.classList.remove('full-map', 'riding', 'mini-hud'); $('#mh').hidden = true; $('#fs-exit').hidden = true; menu(false); S.target = null; S.nav = null; S.navInfo = null; if (S.map) { S.map.remove(); S.map = null; } S.wake && S.wake.release().catch(() => {}); S.ride = null; S.members.clear(); S.positions.clear(); S.startedAt = 0; S.left = false; S.sos = null; hideAlert();
@@ -2092,7 +2153,7 @@
   if (qs.get('ride')) S.openRide = qs.get('ride');
   const pm = location.pathname.match(/^\/i\/([A-Za-z0-9]{3,8})/); if (pm) { localStorage.setItem('pendingJoin', pm[1].toUpperCase()); history.replaceState(null, '', '/'); }
   if (qs.get('join') || qs.get('ride')) history.replaceState(null, '', location.pathname + location.hash);
-  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI) }; } catch (e) { console.warn('expose', e); }
+  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
   boot();
 })();
 ;

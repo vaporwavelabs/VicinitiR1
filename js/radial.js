@@ -164,8 +164,9 @@
       const g = S.groups && S.groups.get(x.m.subgroup_id);
       const moving = hs.closing == null || hs.closing > 0.6 || (x.p.speed || 0) > 1;
       const color = x.sos ? C.sos : x.me ? C.me : x.here ? C.here : g && g.color ? g.color : moving ? C.come : C.idle;
-      const cls = (x.sos ? 'sos' : x.here && !x.me ? 'dot' : 'come') + (x.me ? ' me' : '') + (R.sel === x.id ? ' sel' : '');
-      setPin(x.id, px, py, cls, color, x.here && !x.me && !x.sos ? '' : headOf(x), x.me ? 'YOU' : String((x.m.profile && x.m.profile.display_name) || 'Rider').toUpperCase());
+      const quiet = !x.me && !!(V.seen && V.seen.isStale(x.id)), tag = !x.me && V.seen ? V.seen.pinTag(x.id).toUpperCase() : '';
+      const cls = (x.sos ? 'sos' : x.here && !x.me ? 'dot' : 'come') + (x.me ? ' me' : '') + (R.sel === x.id ? ' sel' : '') + (quiet ? ' stale' : tag ? ' lowb' : '');
+      setPin(x.id, px, py, cls, color, x.here && !x.me && !x.sos ? '' : headOf(x), x.me ? 'YOU' : String((x.m.profile && x.m.profile.display_name) || 'Rider').toUpperCase() + tag);
     }
     for (const id of [...R.pins.keys()]) if (!seen.has(id)) drop(id);
     if (R.sel && !seen.has(R.sel)) R.sel = null;
@@ -184,6 +185,7 @@
       const hs = R.hist.get(sx.id);
       big.textContent = sx.me ? 'YOU' : String((sx.m.profile && sx.m.profile.display_name) || 'Rider').toUpperCase(); big.className = 'rd-nm';
       pill.textContent = sx.sos ? `SOS · ${fmt(sx.d)} OUT` : sx.here ? (rf.meet ? 'AT THE MEET' : 'IN RADIUS') : fmt(sx.d) + (hs && hs.eta ? ' · ETA ' + etaTxt(hs.eta) : ' · STOPPED');
+      if (!sx.me && !sx.sos && V.seen) { if (V.seen.isStale(sx.id)) pill.textContent = fmt(sx.d) + ' · LAST SEEN ' + V.seen.agoTxt(V.seen.ageOf(sx.id)).toUpperCase(); else if (V.seen.battOf(sx.id) != null) pill.textContent += ' · ' + V.seen.battTxt(sx.id); }
       pill.style.setProperty('--c', sx.sos ? C.sos : sx.here ? C.here : '');
     } else if (me && me.has) {
       big.className = '';
