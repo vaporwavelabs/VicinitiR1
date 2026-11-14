@@ -23,6 +23,9 @@ deploys it from `main` on every push.
 | `js/flyer.js`, `css/flyer.css` | Flyer maker: the rider's own photo with the ride details drawn over it (three layouts), share and save |
 | `js/group.js`, `css/group.css` | Group chat for every rider, quick alerts with a banner for the others, and joined riders drawn on the map before the ride rolls |
 | `js/radial.js`, `css/radial.css` | Roll call's 3D radial view: riders plotted by bearing and distance around the meet spot |
+| `js/layers.js`, `css/layers.css` | LAYERS button on the rail: rider trails, group-spread ring, fuel range ring, hazard pins, Caltrans closures + CHP incidents, wildfire perimeters, no-signal zones, with spoken warnings |
+| `api/hazards.js` | Serverless function behind the road layers: Caltrans lane closures, CHP incidents and NIFC fire perimeters for a map area, as one GeoJSON |
+| `js/sb-fallback.js` | Loads the sign-in library from a second CDN if the first one is unreachable |
 | `api/invite.js` | Serverless function behind invite links (`/i/CODE`): link preview card and a tappable flyer page |
 | `speedometer/` | Standalone speedometer app linked from the home sheet (still in its packed form) |
 | `flyer.jpg` | Invite flyer artwork used by the invite page |
