@@ -1,5 +1,9 @@
-const SHELL='viciniti-shell-v43', ASSETS='viciniti-assets-v1', AUDIO='viciniti-audio-v1';
+const SHELL='viciniti-shell-v44', ASSETS='viciniti-assets-v1', AUDIO='viciniti-audio-v1';
 const FILES=['./','./index.html','./css/app.css','./css/ui2.css','./css/radial.css','./css/search.css','./css/flyer.css','./css/group.css','./js/offline-map.js','./js/nav.js','./js/voice.js','./js/gauges.js','./js/app.js','./js/voice-tts.js','./js/westcoast.js','./js/ui2.js','./js/radial.js','./js/search.js','./js/flyer.js','./js/group.js','./js/layers.js','./css/layers.css','./js/sb-fallback.js','./css/safety.css','./js/safety.js','./js/piper.js','./audio/manifest.json'];for(let i=0;i<6;i++)FILES.push('./wb'+i+'.bin');FILES.push('./manifest.webmanifest','./icon-192.png','./icon-512.png','./avatars.webp');
+function part(res,range){const m=range&&res.status===200&&/^bytes=(\d*)-(\d*)$/.exec(range.trim());if(!m)return res;
+ return res.arrayBuffer().then(b=>{const n=b.byteLength;let a=m[1]===''?Math.max(0,n-(+m[2]||0)):+m[1],z=m[1]===''||m[2]===''?n-1:Math.min(+m[2],n-1);
+  if(a>=n||a>z)return new Response('',{status:416,headers:{'Content-Range':'bytes */'+n}});
+  return new Response(b.slice(a,z+1),{status:206,headers:{'Content-Type':res.headers.get('content-type')||'audio/mpeg','Content-Range':'bytes '+a+'-'+z+'/'+n,'Content-Length':String(z-a+1),'Accept-Ranges':'bytes'}});});}
 self.addEventListener('install',e=>e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES).catch(()=>{})).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('viciniti-')&&![SHELL,ASSETS,AUDIO].includes(k)).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
@@ -7,8 +11,10 @@ self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;c
  if(u.hostname.endsWith('overpass-api.de'))return;
  if(u.origin===location.origin&&u.pathname.startsWith('/api/'))return;
  if(u.origin===location.origin&&u.pathname.includes('/speedometer/'))return;
- // voice pack clips (js/piper.js): cache-first, kept across app updates, never a stand-in page when missing
- if(u.origin===location.origin&&u.pathname.startsWith('/audio/')&&u.pathname.endsWith('.mp3'))return e.respondWith(caches.open(AUDIO).then(c=>c.match(u.pathname).then(h=>h||fetch(u.pathname).then(res=>{if(res.status===200)c.put(u.pathname,res.clone());return res;}).catch(()=>new Response('',{status:504,statusText:'offline'})))));
+ // voice pack clips (js/piper.js): cache-first by path (query ignored), kept across app updates, never a stand-in page when missing.
+ // AUDIO must match Piper.CACHE; bump both when the clips are re-recorded (activate then drops the old one).
+ // A media element asks with Range: answer from the full clip with a 206, since iOS will not play a 200 given to a Range request.
+ if(u.origin===location.origin&&u.pathname.startsWith('/audio/')&&u.pathname.endsWith('.mp3'))return e.respondWith(caches.open(AUDIO).then(c=>c.match(u.pathname).then(h=>h||fetch(u.pathname).then(res=>{if(res.status===200)e.waitUntil(c.put(u.pathname,res.clone()).catch(()=>{}));return res;})).then(res=>part(res,r.headers.get('range')))).catch(()=>new Response('',{status:504,statusText:'offline'})));
  const lib=['unpkg.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','protomaps.github.io','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname);
  if(u.hostname==='tiles.openfreemap.org'&&u.pathname.startsWith('/fonts/'))return e.respondWith(caches.match(r).then(h=>h||fetch(r).then(res=>{if(res.ok){const c=res.clone();caches.open(ASSETS).then(x=>x.put(r,c));}return res;})));
  if(lib){e.respondWith(caches.match(r).then(hit=>hit||fetch(r).then(res=>{if(res.ok||res.type==='opaque'){const c=res.clone();caches.open(ASSETS).then(x=>x.put(r,c));}return res;})));return;}

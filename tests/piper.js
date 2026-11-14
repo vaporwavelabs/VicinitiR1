@@ -38,7 +38,7 @@ const { chromium } = require('playwright');
   pg.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   await pg.goto(BASE); await pg.waitForFunction(() => window.Piper && window.__V, null, { timeout: 20000 });
   // the speech engine is replaced by a recorder; the clips really play
-  await pg.evaluate(() => { window.__said = []; Voice.speak = (m) => __said.push(m); localStorage.removeItem('voiceLang'); });
+  await pg.evaluate(() => { window.__said = []; Voice.speak = (m) => { if (Voice.voiceOn()) __said.push(m); }; localStorage.removeItem('voiceLang'); });
   const E = (f, a) => pg.evaluate(f, a), sleep = (ms) => pg.waitForTimeout(ms);
 
   ok('default language is Filipino', await E(() => Piper.lang) === 'filipino');
@@ -69,7 +69,20 @@ const { chromium } = require('playwright');
 
   // mute
   await E(() => Piper.setMuted(true));
-  ok('mute: nothing plays, speech engine off too, kept', await E(() => Piper.cue('sos', 'x') === false && Voice.voiceOn() === false && localStorage.getItem('voiceMute') === '1'));
+  ok('mute: turn prompt is silent, speech engine off too, kept', await E(() => Piper.cue('turn_left_100ft', 'Turn left.') === false && !Piper.queue().length && Voice.voiceOn() === false && localStorage.getItem('voiceMute') === '1'));
+  await E(() => { Piper.log.length = 0; __said.length = 0; Piper.cue('sos', 'S O S from Dee', { then: 'Dee' }); }); await sleep(250);
+  ok('mute: SOS still plays', await E(() => Piper.queue()[0] === 'sos' && Piper.log.includes('sos') && !Piper.el.paused && Piper.el.volume === 1), await E(() => [Piper.queue(), Piper.log]));
+  await E(() => Piper.setMuted(true)); await sleep(100);
+  ok('mute again while the SOS plays: it keeps playing', await E(() => Piper.queue()[0] === 'sos' && !Piper.el.paused));
+  await sleep(1500); ok('mute: name after the SOS is spoken too', await E(() => __said.includes('Dee')), await E(() => __said));
+  // muted and the VOICE switch off: the app's own cue() still lets emergencies through, clip or phone voice
+  await E(() => { const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change')); Piper.log.length = 0; __said.length = 0; __V.cue('turn_right_300ft', 'In 300 feet, turn right.'); __V.cue('medical', 'Medical emergency'); }); await sleep(400);
+  ok('mute + voice off: medical clip plays, turn does not', await E(() => Piper.log.includes('medical') && !Piper.log.includes('turn_right_300ft') && !Piper.queue().includes('turn_right_300ft')), await E(() => [Piper.log, Piper.queue()]));
+  await sleep(800);
+  await E(() => { Piper.setLang('english'); __said.length = 0; __V.cue('rider_down', 'Possible crash. Kai may be down', { then: 'Kai' }); __V.cue('hazard', 'Road hazard'); }); await sleep(1500);
+  ok('mute + voice off + no clip: rider down spoken by the phone voice, hazard is not', await E(() => __said.includes('Possible crash. Kai may be down') && !__said.includes('Road hazard')), await E(() => __said));
+  await E(() => { const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); Piper.setLang('spanish'); });
+  await sleep(1500); await E(() => Piper.setMuted(true));
   await E(() => document.querySelector('#mn-mute').click()); ok('menu MUTE key unmutes', await E(() => !Piper.muted && document.querySelector('#st-vmute').checked === false));
   await E(() => document.querySelector('#st-vlang [data-l="filipino"]').click()); ok('settings language button', await E(() => Piper.lang === 'filipino'));
 
@@ -96,9 +109,18 @@ const { chromium } = require('playwright');
     k.dispatchEvent(new PointerEvent('pointerdown', Object.assign({ clientX: 10 }, o))); k.dispatchEvent(new PointerEvent('pointermove', Object.assign({ clientX: 10 + w }, o))); k.dispatchEvent(new PointerEvent('pointerup', Object.assign({ clientX: 10 + w }, o))); });
   const started = await pg.waitForFunction(() => __cued.includes('ride_started') && __cued.includes('group_radius_300ft'), null, { timeout: 30000 }).then(() => true, () => false);
   ok('ride start -> ride_started then group_radius_300ft', started, await E(() => __cued));
+  ok('ride start announced once', await E(() => __cued.filter((k) => k === 'ride_started').length === 1), await E(() => __cued));
   await pg.waitForFunction(() => Piper.log && Piper.log.includes('group_radius_300ft'), null, { timeout: 20000 }).catch(() => {});
   ok('both clips actually played', await E(() => Piper.log.includes('ride_started') && Piper.log.includes('group_radius_300ft')), await E(() => Piper.log));
 
+  // no voice pack at all (js/piper.js missing): the app still runs and an SOS is still spoken with VOICE off
+  { const c2 = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c2.route('**/js/piper.js', (r) => r.fulfill({ status: 404, body: '' }));
+    const p2 = await c2.newPage(), e2 = []; p2.on('pageerror', (e) => e2.push(e.message.slice(0, 200)));
+    await p2.goto(BASE); await p2.waitForFunction(() => window.__V && window.Voice, null, { timeout: 20000 });
+    const r2 = await p2.evaluate(() => { window.__said = []; Voice.speak = (m) => { if (Voice.voiceOn()) __said.push(m); }; const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change'));
+      __V.cue('sos', 'S O S from Kai'); __V.cue('turn_left_100ft', 'Turn left.'); __V.cue(null, 'Hello'); return { said: __said, piper: !!window.Piper }; });
+    ok('without js/piper.js: no errors, SOS spoken with VOICE off, the rest silent', !r2.piper && r2.said.join('|') === 'S O S from Kai' && !e2.length, { r2, e2 });
+    await c2.close(); }
   // offline: the service worker serves saved clips with no network
   const ctl = await pg.evaluate(async () => { await navigator.serviceWorker.ready; return !!navigator.serviceWorker.controller; });
   if (!ctl) { await pg.reload(); await pg.waitForFunction(() => window.Piper && navigator.serviceWorker.controller, null, { timeout: 20000 }); }
@@ -108,6 +130,12 @@ const { chromium } = require('playwright');
   await new Promise((r) => { srv.close(r); socks.forEach((c) => c.destroy()); });
   const off = await E(async () => { const r = await fetch('audio/filipino/viciniti_ride_paused.mp3'); const r2 = await fetch('audio/english/viciniti_sos.mp3'); Piper.clips.clear(); Piper.missing.clear(); Piper.setLang('filipino'); return [r.status, r.headers.get('content-type'), r2.status, await Piper.has('rider_left')]; });
   ok('offline: saved clip served, unsaved one is not a stand-in page', off[0] === 200 && /audio/.test(off[1]) && off[2] === 504 && off[3] === true, off);
+  const rg = await E(async () => { const u = 'audio/filipino/viciniti_ride_paused.mp3', full = (await (await fetch(u)).arrayBuffer()).byteLength;
+    const a = await fetch(u, { headers: { Range: 'bytes=0-1' } }), z = await fetch(u, { headers: { Range: 'bytes=' + (full + 5) + '-' } });
+    const au = new Audio(u); const played = await au.play().then(() => new Promise((r) => { au.onended = () => r(true); setTimeout(() => r(false), 4000); }), () => false);
+    return { s: a.status, cr: a.headers.get('content-range'), n: (await a.arrayBuffer()).byteLength, full, bad: z.status, played }; });
+  ok('offline: a Range request gets a 206 slice of the saved clip (iOS), and an <audio> tag plays it', rg.s === 206 && rg.n === 2 && rg.cr === 'bytes 0-1/' + rg.full && rg.bad === 416 && rg.played, rg);
+  ok('sw.js audio cache name matches Piper.CACHE', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes("AUDIO='" + (await E(() => Piper.CACHE)) + "'"));
   ok('no page errors', errs.length === 0, errs);
   await b.close(); fs.rmSync(FIX, { recursive: true, force: true });
   if (results.includes(false)) process.exit(1);

@@ -22,5 +22,7 @@ node tests/piper.js --check     # every key in manifest.json has a file in all t
 ```
 
 Nothing else needs to change. If a clip is missing, the app speaks that line with the phone voice instead.
-Riders who saved the clips for offline use get new versions after they tap SAVE VOICES OFFLINE again in Settings
-(or, after you replace the clips, bump `CACHE` in `js/piper.js` and `AUDIO` in `sw.js` to `viciniti-audio-v2`).
+Clips are cache-first on the phone, so a replaced clip is not picked up by itself (tapping SAVE VOICES OFFLINE again
+keeps the saved copy). After you replace any clips, bump `CACHE` in `js/piper.js` and `AUDIO` in `sw.js` together
+(e.g. to `viciniti-audio-v2`): the service worker then drops the old cache and phones download the new clips.
+`npm run test:voice` checks that the two names match.
