@@ -50,3 +50,29 @@ body.ui2 #gc-ban[hidden]{display:none}
 
 @media (min-width:720px){body.ui2 #gc-pan{left:450px;right:auto;width:min(460px,calc(100vw - 470px))}body.ui2 #gc-ban{left:450px;right:auto;width:min(460px,calc(100vw - 470px))}}
 @media (prefers-reduced-motion:reduce){body.ui2 #gc-pan,body.ui2 #gc-ban{animation:none}}
+
+/* my location: visible / hidden switch */
+#gc-pan .gc-vis{display:flex;align-items:center;gap:12px;background:#1a1a1c;border-radius:16px;padding:11px 12px 11px 14px}
+#gc-pan .gc-vis>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+#gc-pan .gc-vis b{font:800 12.5px 'Exo 2',sans-serif;letter-spacing:.14em}
+#gc-pan .gc-vis small{font:500 13.5px/1.35 'Exo 2',sans-serif;color:#aeaeb2}
+#gc-pan #gc-vis-b{flex:none;position:relative;width:56px;height:34px;border-radius:999px;border:0;background:#3a3a3c;cursor:pointer;transition:background .18s;padding:0}
+#gc-pan #gc-vis-b i{position:absolute;left:3px;top:3px;width:28px;height:28px;border-radius:50%;background:#fff;transition:transform .18s}
+#gc-pan #gc-vis-b.on{background:#30d158}
+#gc-pan #gc-vis-b.on i{transform:translateX(22px)}
+#gc-pan #gc-vis-b.lock{opacity:.55;cursor:default}
+
+/* back to my location: always there, bottom left above the sheet */
+body.ui2 #gc-me{position:fixed;left:12px;bottom:calc(var(--sh-h) + 14px);z-index:24;width:50px;height:50px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:#fff;color:#111;
+  box-shadow:0 4px 16px rgba(0,0,0,.18);cursor:pointer;transition:bottom .34s cubic-bezier(.2,.8,.2,1)}
+body.ui2 #gc-me svg{width:24px;height:24px}
+body.ui2.ui2-auth #gc-me,body.ui2.u2-tall #gc-me,body.ui2.sr-sumon #gc-me{display:none}
+/* hidden from the ride: struck through as a reminder */
+body.ui2 #gc-me.hid::after{content:'';position:absolute;left:9px;right:9px;top:50%;height:2.5px;margin-top:-1.25px;background:#ef4444;transform:rotate(-45deg);border-radius:2px}
+/* it steps above the roll call chips and the stop-navigating row when those are showing */
+body.ui2.rd-rc #gc-me{bottom:calc(var(--sh-h) + 70px)}
+body.ui2.sr-navon #gc-me{bottom:calc(var(--sh-h) + 122px)}
+/* the old RECENTER pill only remains for roll call, where it recentres on the meet spot */
+body.ui2:not(.rd-on) #recenter{display:none!important}
+body.ui2 #u2-credit{left:72px}
+@media (min-width:720px){body.ui2 #gc-me{left:464px;bottom:24px}}

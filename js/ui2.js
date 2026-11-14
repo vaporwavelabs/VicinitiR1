@@ -137,7 +137,7 @@
   function startGps() { if (U.watch != null || !navigator.geolocation) return; U.watch = navigator.geolocation.watchPosition(fix, () => {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 }); }
   function stopGps() { if (U.watch != null) { navigator.geolocation.clearWatch(U.watch); U.watch = null; } }
   function fix(p) {
-    if (riding() || S.watch || S.demo || S.lobbyWatch != null) return;
+    if (riding() || S.watch || S.demo) return;   // in a lobby the app's own watcher only uploads; this one keeps the map marker moving
     const c = p.coords, L = U.last; let hd = c.heading, v = c.speed;
     if ((v == null || isNaN(v)) && L) { const dt = (Date.now() - L.t) / 1000; v = dt > 0 ? hav(L, c) / dt : 0; }
     v = Math.max(0, v || 0);

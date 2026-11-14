@@ -32,12 +32,15 @@
   btn.innerHTML = `<svg ${SV}><path d='M4 5.500h16v10.500H10l-5 4v-4H4z'/></svg><i id='gc-n' hidden>0</i>`;
   const pan = document.createElement('div'); pan.id = 'gc-pan'; pan.hidden = true;
   pan.innerHTML = `<div class='gc-h'><b id='gc-title'>RIDE CHAT</b><button type='button' id='gc-x' aria-label='Close chat'>✕</button></div>
+<div class='gc-vis'><div><b>MY LOCATION</b><small id='gc-vis-t'></small></div><button type='button' id='gc-vis-b' role='switch' aria-checked='true' aria-label='Share my location with this ride'><i></i></button></div>
 <div class='gc-alerts' role='group' aria-label='Send an alert to the group'>${Object.entries(ALERTS).map(([k, a]) => `<button type='button' data-al='${k}'><span>${a.icon}</span>${a.label}</button>`).join('')}</div>
 <div class='gc-list' id='gc-list' role='log' aria-live='polite'></div>
 <div class='gc-in'><input id='gc-text' maxlength='240' autocomplete='off' enterkeyhint='send' placeholder='Message the group' aria-label='Message the group'><button type='button' id='gc-send'>SEND</button></div>`;
   const ban = document.createElement('div'); ban.id = 'gc-ban'; ban.hidden = true; ban.setAttribute('role', 'alert');
   ban.innerHTML = `<span class='gc-bi' id='gc-bi'></span><div class='gc-bt'><b id='gc-bw'></b><small id='gc-bs'></small></div><button type='button' id='gc-bshow'>SHOW</button><button type='button' id='gc-bx' aria-label='Dismiss'>✕</button>`;
-  dev.append(btn, pan, ban);
+  const loc = document.createElement('button'); loc.type = 'button'; loc.id = 'gc-me'; loc.setAttribute('aria-label', 'Back to my location');
+  loc.innerHTML = `<svg ${SV}><circle cx='12' cy='12' r='3.200' fill='currentColor' stroke='none'/><circle cx='12' cy='12' r='7.500'/><path d='M12 2v3M12 19v3M2 12h3M19 12h3'/></svg>`;
+  dev.append(btn, pan, ban, loc);
   const LIST = $('#gc-list'), TXT = $('#gc-text');
 
   /* ---------- who and what ---------- */
@@ -76,8 +79,8 @@
     $('#gc-title').textContent = 'RIDE CHAT · ' + riders().length + ' RIDER' + (riders().length === 1 ? '' : 'S');
     if (!force && sig === G.sig) return; G.sig = sig;
     LIST.innerHTML = items.length ? items.map((e) => {
-      const mine = e.user_id === meId(), al = e.payload && ALERTS[e.payload.alert], sys = e.type !== 'message', time = new Date(tOf(e)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-      if (sys) return `<div class='gc-sys'>${esc(e.type === 'reminder' || e.type === 'ride_updated' ? line(e) : first(e.user_id) + ' ' + line(e))} · ${time}</div>`;
+      const mine = e.user_id === meId(), al = e.payload && ALERTS[e.payload.alert], sys = e.type !== 'message' || !!(e.payload && e.payload.joined), time = new Date(tOf(e)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      if (sys) return `<div class='gc-sys'>${esc(e.type === 'reminder' || e.type === 'ride_updated' ? line(e) : (mine ? 'You' : first(e.user_id)) + ' ' + (e.payload && e.payload.joined ? 'joined the ride' : line(e)))} · ${time}</div>`;
       return `<div class='gc-m${mine ? ' me' : ''}${al ? ' al' : ''}'${al ? ` style='--ac:${al.color}'` : ''}><small>${mine ? 'You' : esc(first(e.user_id))} · ${time}</small><p>${esc(line(e))}</p></div>`;
     }).join('') : `<div class='gc-empty'>No messages yet. Say hello, or tap an alert above to flag the whole group.</div>`;
     LIST.scrollTop = LIST.scrollHeight;
@@ -96,16 +99,17 @@
 
   /* ---------- incoming alerts ---------- */
   let banT = 0;
+  function raise(o) {
+    $('#gc-bi').textContent = o.icon; $('#gc-bw').textContent = o.title; $('#gc-bs').textContent = o.sub || '';
+    ban.style.setProperty('--ac', o.color); ban.hidden = false; ban.dataset.uid = o.uid || ''; $('#gc-bshow').hidden = !(o.uid && V.posOf && V.posOf(o.uid));
+    clearTimeout(banT); banT = setTimeout(() => (ban.hidden = true), 14000);
+    if (o.say) { try { V.say(o.say); } catch (_) {} }
+    try { navigator.vibrate && navigator.vibrate(o.color === '#ef4444' ? [300, 100, 300, 100, 300] : [160, 80, 160]); } catch (_) {}
+  }
   function banner(e, a) {
     const p = V.posOf && V.posOf(e.user_id), d = p && S.me && p.lat != null ? dist(S.me, p) : null;
-    $('#gc-bi').textContent = a.icon; $('#gc-bw').textContent = first(e.user_id).toUpperCase() + ': ' + a.label;
-    $('#gc-bs').textContent = d != null ? fmt(d) + ' FROM YOU' : 'LOCATION NOT SHARED YET';
-    ban.style.setProperty('--ac', a.color); ban.hidden = false; ban.dataset.uid = e.user_id; $('#gc-bshow').hidden = !p;
-    clearTimeout(banT); banT = setTimeout(() => (ban.hidden = true), 14000);
-    try { V.say(first(e.user_id) + ' ' + a.say); } catch (_) {}
-    try { navigator.vibrate && navigator.vibrate(k(a)); } catch (_) {}
+    raise({ icon: a.icon, title: first(e.user_id).toUpperCase() + ': ' + a.label, sub: d != null ? fmt(d) + ' FROM YOU' : 'LOCATION NOT SHARED YET', color: a.color, uid: e.user_id, say: first(e.user_id) + ' ' + a.say });
   }
-  const k = (a) => (a.color === '#ef4444' ? [300, 100, 300, 100, 300] : [160, 80, 160]);
   $('#gc-bx').onclick = () => { ban.hidden = true; };
   $('#gc-bshow').onclick = () => {
     tap(); ban.hidden = true; const p = V.posOf && V.posOf(ban.dataset.uid), m = S.map && S.map.map; if (!p || !m) return;
@@ -128,10 +132,49 @@
       M.setMarkers(marks); const r = S.ride;
       if (r.meeting_lat != null) M.setMeetingSpot(r.meeting_lat, r.meeting_lng, r.meeting_label || 'MEET');
       // first look at a ride: bring the meet spot into view once
-      if (G.fitFor !== r.id && r.meeting_lat != null && M.map) { G.fitFor = r.id; S.camFree = true; M.map.easeTo({ center: [r.meeting_lng, r.meeting_lat], zoom: 14.5, pitch: 0, bearing: 0, duration: 800, u2raw: true }); }
+      if (G.fitFor !== r.id && M.map && typeof maplibregl !== 'undefined' && (r.meeting_lat != null || marks.length)) {
+        G.fitFor = r.id; const b = new maplibregl.LngLatBounds(); let n = 0; const add = (lng, lat) => { b.extend([lng, lat]); n++; };
+        if (r.meeting_lat != null) add(r.meeting_lng, r.meeting_lat); marks.forEach((k) => add(k.lng, k.lat)); if (S.me && S.me.lat != null) add(S.me.lng, S.me.lat);
+        S.camFree = true;
+        if (n > 1) M.map.fitBounds(b, { padding: { top: 110, bottom: 190, left: 60, right: 80 }, maxZoom: 15, pitch: 0, bearing: 0, duration: 800 });
+        else M.map.easeTo({ center: b.getCenter(), zoom: 14.5, pitch: 0, bearing: 0, duration: 800, u2raw: true });
+      }
     } catch (_) {}
     G.drawn = true;
   }
+
+  /* ---------- my visibility ---------- */
+  const hideKey = () => 'hideLoc:' + S.ride.id;
+  const tm = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  function visState() {
+    const me = S.members.get(meId()), from = V.visFrom ? V.visFrom(S.ride) : 0;
+    if (me && me.rsvp === 'cancelled') return { on: false, lock: true, text: 'Off. You cancelled, so your location isn’t shared.' };
+    if (V.mustShare && V.mustShare()) return { on: true, lock: true, text: S.ride.status === 'live' ? 'Required while the ride is rolling.' : from ? 'Required since check-in (' + tm(from) + ').' : 'Required for this ride.' };
+    const hidden = localStorage.getItem(hideKey()) === '1';
+    return { on: !hidden, lock: false, text: hidden ? 'Hidden from the ride' + (from ? ' until check-in at ' + tm(from) + '.' : '.') : 'Riders in this ride can see where you are' + (from ? '. Required from ' + tm(from) + '.' : '.') };
+  }
+  function visUI() {
+    const v = visState(), b = $('#gc-vis-b'); $('#gc-vis-t').textContent = v.text; b.setAttribute('aria-checked', String(v.on)); b.classList.toggle('on', v.on); b.disabled = v.lock; b.classList.toggle('lock', v.lock);
+    loc.classList.toggle('hid', !v.on);
+    // the moment sharing becomes required for someone who had it off, tell them once
+    if (G.wasHidden && v.on && v.lock) toast('CHECK-IN TIME: YOUR LOCATION IS NOW SHARED WITH THE RIDE', 4500);
+    G.wasHidden = !v.on && !v.lock;
+  }
+  $('#gc-vis-b').onclick = async () => {
+    const v = visState(); if (v.lock) return; tap();
+    const on = !v.on;
+    if (S.demo || !V.setVisible) { try { localStorage.setItem(hideKey(), on ? '0' : '1'); } catch (_) {} } else if (!(await V.setVisible(on))) return visUI();
+    toast(on ? 'YOUR LOCATION IS VISIBLE TO THE RIDE' : 'YOUR LOCATION IS HIDDEN FROM THE RIDE', 2200); visUI();
+  };
+
+  /* ---------- back to my location ---------- */
+  loc.onclick = () => {
+    tap(); if (!S.me || S.me.lat == null) return toast('WAITING FOR GPS', 1500);
+    if (window.Radial && window.Radial.on && window.Radial.toggle) window.Radial.toggle();   // leave the roll call disc for the plain map
+    S.camFocus = null; S.ovFocus = null; S.camFree = false;
+    const m = S.map && S.map.map; if (!m) return;
+    try { if (S.tick && V.applyCam) V.applyCam(true); else m.easeTo({ center: [S.me.lng, S.me.lat], zoom: Math.max(m.getZoom(), 15.5), duration: 700 }); } catch (_) {}
+  };
 
   /* ---------- heartbeat ---------- */
   function tick() {
@@ -147,9 +190,16 @@
     }
     // someone new in the ride
     const ids = new Set(riders().map((m) => m.user_id));
-    if (G.members) { for (const id of ids) if (!G.members.has(id) && id !== meId()) toast(first(id).toUpperCase() + ' JOINED THE RIDE', 3000); }
+    if (G.members) {
+      for (const id of ids) {
+        if (G.members.has(id) || id === meId()) continue;
+        if (S.ride.host_id === meId()) raise({ icon: '👋', title: first(id).toUpperCase() + ' JOINED THE RIDE', sub: ids.size + ' RIDER' + (ids.size === 1 ? '' : 'S') + ' NOW', color: '#22c55e', uid: id, say: feed().some((e) => e.user_id === id && e.payload && e.payload.joined && Date.now() - tOf(e) < 8000) ? '' : first(id) + ' joined the ride' });   // the app already reads the join note aloud when it arrives
+        else toast(first(id).toUpperCase() + ' JOINED THE RIDE', 3000);
+      }
+    }
     G.members = ids;
-    render(); badge(); mapRiders();
+    try { V.syncShare && V.syncShare(); } catch (_) {}
+    visUI(); render(); badge(); mapRiders();
   }
   setInterval(tick, 1000);
   tick();

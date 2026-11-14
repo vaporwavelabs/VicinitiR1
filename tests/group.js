@@ -19,6 +19,9 @@ const path = require('path');
   const shot = (n) => pg.screenshot({ path: path.join(__dirname, 'shots') + '/' + n + '.png' });
   // what the app does when another rider's message arrives over the live connection
   const incoming = (uid, payload) => pg.evaluate(([u, p]) => { __V.S.feed.unshift({ id: 'r' + Math.random(), type: 'message', user_id: u, payload: p, created_at: new Date().toISOString() }); }, [uid, payload]);
+  // position uploads are captured instead of being sent to the real backend
+  const ups = [];
+  await ctx.route('**/rest/v1/positions**', (r) => { try { ups.push(JSON.parse(r.request().postData() || '{}')); } catch (_) {} r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); });
   await pg.goto('http://localhost:8080/'); await pg.waitForTimeout(3500);
 
   // ---- before the ride rolls: a rider who joined shows on the host's map ----
@@ -31,9 +34,40 @@ const path = require('path');
   check('host in a scheduled ride: chat button and meet spot are on the map', pre0.btn && pre0.meet === 1 && pre0.riders === 0, pre0);
   await pg.evaluate(() => { const S = __V.S; S.members.set('dee', { user_id: 'dee', role: 'rider', status: 'synced', rsvp: 'on_way', profile: { display_name: 'Dee Rivera' } }); S.positions.set('dee', { user_id: 'dee', lat: 32.7180, lng: -117.1620 }); });
   await pg.waitForTimeout(2200);
-  const pre1 = await pg.evaluate(() => ({ riders: document.querySelectorAll('#map .rider-mark:not(.meet-mark)').length, label: (document.querySelector('#map .rider-mark:not(.meet-mark)') || {}).innerText, toast: document.getElementById('toast').innerText }));
-  check('a rider who joins is announced and appears on the map straight away', pre1.riders === 1 && /Dee/.test(pre1.label) && /DEE JOINED THE RIDE/.test(pre1.toast), pre1);
+  const pre1 = await pg.evaluate(() => ({ riders: document.querySelectorAll('#map .rider-mark:not(.meet-mark)').length, label: (document.querySelector('#map .rider-mark:not(.meet-mark)') || {}).innerText, banner: !document.getElementById('gc-ban').hidden, who: document.getElementById('gc-bw').textContent, sub: document.getElementById('gc-bs').textContent, bg: getComputedStyle(document.getElementById('gc-ban')).backgroundColor }));
+  check('the ride creator gets a banner when a rider joins, and the rider appears on the map straight away', pre1.riders === 1 && /Dee/.test(pre1.label) && pre1.banner && pre1.who === 'DEE JOINED THE RIDE' && pre1.sub === '2 RIDERS NOW' && pre1.bg === 'rgb(34, 197, 94)', pre1);
+  const far = await pg.evaluate(() => { const S = __V.S; S.members.set('kai', { user_id: 'kai', role: 'rider', status: 'synced', profile: { display_name: 'Kai' } }); S.positions.set('kai', { user_id: 'kai', lat: 33.1200, lng: -117.3100 }); return true; });
+  await pg.waitForTimeout(2200);
+  check('a rider is shown wherever they are, not only near the meet spot (here about 30 miles away)', (await pg.evaluate(() => document.querySelectorAll('#map .rider-mark:not(.meet-mark)').length)) === 2);
+  await pg.evaluate(() => document.getElementById('gc-bx').click());
   await shot('group-lobby-map');
+  await pg.evaluate(() => { const S = __V.S; S.ride = null; S.members.clear(); S.positions.clear(); }); await pg.waitForTimeout(2200);
+  // ---- my own visibility, as a rider in someone else's ride with check-in two hours away ----
+  await pg.evaluate(() => { const S = __V.S; S.ride = { id: 'vis1', name: 'Vis Test', code: 'VIS111', host_id: 'lead', status: 'scheduled', meeting_lat: 32.72, meeting_lng: -117.16, checkin_at: new Date(Date.now() + 7200e3).toISOString(), scheduled_at: new Date(Date.now() + 9000e3).toISOString() };
+    S.members.clear(); S.members.set('me', { user_id: 'me', role: 'rider', status: 'synced', profile: { display_name: 'You' } }); S.members.set('lead', { user_id: 'lead', role: 'host', status: 'synced', profile: { display_name: 'Marcus' } }); S.positions.clear(); localStorage.removeItem('hideLoc:vis1'); });
+  ups.length = 0; await ctx.setGeolocation({ latitude: 32.7160, longitude: -117.1612 }); await pg.waitForTimeout(3500);
+  await pg.click('#gc-btn'); await pg.waitForTimeout(500);
+  const v0 = await pg.evaluate(() => ({ on: document.getElementById('gc-vis-b').getAttribute('aria-checked'), lock: document.getElementById('gc-vis-b').disabled, text: document.getElementById('gc-vis-t').textContent, must: __V.mustShare() }));
+  const shared = ups.filter((u) => u.user_id === 'me' && u.ride_id === 'vis1' && Math.abs(u.lat - 32.716) < 0.01);
+  check('after joining, a rider is visible by default and their real position is being shared', v0.on === 'true' && !v0.lock && !v0.must && /can see where you are/.test(v0.text) && shared.length >= 1, { v0, uploads: ups.length });
+  ups.length = 0; await pg.click('#gc-vis-b'); await pg.waitForTimeout(2500);
+  const v1 = await pg.evaluate(() => ({ on: document.getElementById('gc-vis-b').getAttribute('aria-checked'), text: document.getElementById('gc-vis-t').textContent, hidden: __V.hiddenByMe(), watch: __V.S.lobbyWatch, struck: document.getElementById('gc-me').classList.contains('hid') }));
+  check('the rider can switch visibility off: sharing stops and the stored position is wiped', v1.on === 'false' && v1.hidden && v1.watch == null && /Hidden from the ride until check-in/.test(v1.text) && v1.struck && ups.length >= 1 && ups.every((u) => u.accuracy_m === -1 && u.lat === 0 && u.lng === 0), { v1, ups: ups.slice(0, 2) });
+  await pg.screenshot({ path: path.join(__dirname, 'shots') + '/group-visibility.png' });
+  ups.length = 0; await pg.evaluate(() => { __V.S.ride.checkin_at = new Date(Date.now() - 60e3).toISOString(); }); await ctx.setGeolocation({ latitude: 32.7161, longitude: -117.1613 }); await pg.waitForTimeout(3500);
+  const v2 = await pg.evaluate(() => ({ on: document.getElementById('gc-vis-b').getAttribute('aria-checked'), lock: document.getElementById('gc-vis-b').disabled, text: document.getElementById('gc-vis-t').textContent, must: __V.mustShare(), hidden: __V.hiddenByMe(), toast: document.getElementById('toast').innerText }));
+  check('at check-in time visibility becomes mandatory: switch locks on, the rider is told, real position is shared again', v2.on === 'true' && v2.lock && v2.must && !v2.hidden && /Required since check-in/.test(v2.text) && /CHECK-IN TIME/.test(v2.toast) && ups.some((u) => Math.abs(u.lat - 32.716) < 0.01), { v2, ups: ups.length });
+  ups.length = 0; await pg.evaluate(() => { __V.S.members.get('me').rsvp = 'cancelled'; }); await pg.waitForTimeout(2500);
+  const v3 = await pg.evaluate(() => ({ on: document.getElementById('gc-vis-b').getAttribute('aria-checked'), lock: document.getElementById('gc-vis-b').disabled, text: document.getElementById('gc-vis-t').textContent, must: __V.mustShare(), watch: __V.S.lobbyWatch }));
+  check('unless they cancel: a cancelled rider is not shared and their position is wiped', v3.on === 'false' && v3.lock && !v3.must && v3.watch == null && /cancelled/.test(v3.text) && ups.length >= 1 && ups.every((u) => u.accuracy_m === -1), { v3, ups: ups.length });
+  await pg.click('#gc-x'); await pg.waitForTimeout(300);
+
+  // ---- back to my location ----
+  await pg.mouse.move(150, 300); await pg.mouse.down(); await pg.mouse.move(260, 420, { steps: 8 }); await pg.mouse.up(); await pg.waitForTimeout(900);
+  const off = await pg.evaluate(() => { const m = __V.S.map.map, c = m.getCenter(), me = __V.S.me; return Math.hypot((c.lat - me.lat) * 111000, (c.lng - me.lng) * 93000); });
+  await pg.click('#gc-me'); await pg.waitForTimeout(1500);
+  const back = await pg.evaluate(() => { const m = __V.S.map.map, c = m.getCenter(), me = __V.S.me; return { d: Math.round(Math.hypot((c.lat - me.lat) * 111000, (c.lng - me.lng) * 93000)), box: (() => { const r = document.getElementById('gc-me').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.bottom)]; })(), sheetTop: Math.round(document.getElementById('sheet').getBoundingClientRect().top), pill: getComputedStyle(document.getElementById('recenter')).display }; });
+  check('the locate button (bottom left) brings the map back to my location after it was dragged away', off > 150 && back.d < 40 && back.box[0] === 12 && back.box[1] <= back.sheetTop && back.pill === 'none', { off: Math.round(off), back });
   await pg.evaluate(() => { const S = __V.S; S.ride = null; S.members.clear(); S.positions.clear(); }); await pg.waitForTimeout(2200);
   check('leaving the ride clears riders, meet spot and the chat button', await pg.evaluate(() => document.querySelectorAll('#map .rider-mark').length === 0 && document.getElementById('gc-btn').hidden));
 

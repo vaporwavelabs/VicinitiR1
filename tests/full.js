@@ -107,11 +107,12 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   await pg.click('#rl-rc'); await pg.waitForTimeout(500);
   check('roll call outside a group ride only shows a notice', (await st(pg)).scr === 'home' && /ROLL CALL/i.test(await pg.evaluate(() => document.getElementById('toast').innerText)));
 
-  // ---------- E. recenter ----------
-  await pg.mouse.move(150, 300); await pg.mouse.down(); await pg.mouse.move(220, 380, { steps: 8 }); await pg.mouse.up(); await pg.waitForTimeout(1500);
-  const recShown = (await box(pg, '#recenter')).shown;
-  if (recShown) { await pg.click('#recenter'); await pg.waitForTimeout(1500); }
-  check('dragging the map shows RECENTER, tapping it hides it again', recShown && !(await box(pg, '#recenter')).shown, { recShown });
+  // ---------- E. back to my location ----------
+  await pg.mouse.move(150, 300); await pg.mouse.down(); await pg.mouse.move(220, 380, { steps: 8 }); await pg.mouse.up(); await pg.waitForTimeout(1200);
+  const away = await pg.evaluate(() => { const c = __V.S.map.map.getCenter(), me = __V.S.me; return Math.hypot((c.lat - me.lat) * 111000, (c.lng - me.lng) * 93000); });
+  const lb = await box(pg, '#gc-me'); await pg.click('#gc-me'); await pg.waitForTimeout(1500);
+  const home2 = await pg.evaluate(() => { const c = __V.S.map.map.getCenter(), me = __V.S.me; return Math.hypot((c.lat - me.lat) * 111000, (c.lng - me.lng) * 93000); });
+  check('locate button returns the map to my location after dragging it away', lb.shown && lb.x < 40 && away > 80 && home2 < 40, { away: Math.round(away), back: Math.round(home2) });
 
   // ---------- F. Just Ride ----------
   await pg.evaluate(() => document.getElementById('btn-just-ride').click()); await pg.waitForTimeout(5000);

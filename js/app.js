@@ -557,7 +557,11 @@
     if (error) { $('#jn-err').textContent = error.message; return toast(error.message); }
     const id = typeof data === 'string' ? data : data?.id || data?.ride_id || data?.[0]?.id;
     if (!id) return ($('#jn-err').textContent = 'Ride not found');
-    fx('join'); await enterRide(id, true);
+    fx('join'); await enterRide(id, true); announceJoin(id);
+  }
+  // first time into a ride: post a note so the host (and their notifications) hear about it
+  function announceJoin(id) {
+    try { if (!S.ride || S.ride.id !== id || S.ride.host_id === S.user?.id || localStorage.getItem('joined:' + id)) return; localStorage.setItem('joined:' + id, '1'); event('message', { text: 'joined the ride 👋', joined: true }).then(() => {}, () => {}); } catch (err) { console.warn(err); }
   }
   $('#btn-join').onclick = async () => {
     const c = $('#jn-code').value.trim().toUpperCase(); if (!c) return;
@@ -565,7 +569,7 @@
     if (error) return ($('#jn-err').textContent = error.message);
     const id = typeof data === 'string' ? data : data?.id || data?.ride_id || data?.[0]?.id;
     if (!id) return ($('#jn-err').textContent = 'Ride not found');
-    fx('join'); await enterRide(id, true);
+    fx('join'); await enterRide(id, true); announceJoin(id);
   };
 
   /* nearby rides: near me / zip-place / tap map */
@@ -691,7 +695,7 @@
     const { data } = await sb.from('ride_members').select('*, profile:profiles(*)').eq('ride_id', S.ride.id);
     S.members.clear(); (data || []).forEach((m) => S.members.set(m.user_id, m));
     const { data: pos } = await sb.from('positions').select('*').eq('ride_id', S.ride.id);
-    S.positions.clear(); (pos || []).forEach((p) => S.positions.set(p.user_id, p));
+    S.positions.clear(); (pos || []).forEach((p) => { if (!isHiddenPos(p)) S.positions.set(p.user_id, p); });
     const { data: gr } = await sb.from('subgroups').select('*').eq('ride_id', S.ride.id).order('created_at');
     S.groups.clear(); (gr || []).forEach((g) => S.groups.set(g.id, g));
   }
@@ -703,7 +707,7 @@
     if (S.channel) sb.removeChannel(S.channel);
     const f = 'ride_id=eq.' + S.ride.id;
     S.channel = sb.channel('ride:' + S.ride.id)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'positions', filter: f }, (p) => { if (p.new?.user_id) S.positions.set(p.new.user_id, p.new); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'positions', filter: f }, (p) => { if (p.new?.user_id) { if (isHiddenPos(p.new)) S.positions.delete(p.new.user_id); else S.positions.set(p.new.user_id, p.new); } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ride_members', filter: f }, async () => { await loadMembers(); const scr = $('.screen.active')?.dataset.screen; if (scr === 'lobby') renderLobby(); if (scr === 'groups') renderGroups(); renderRiders(); renderRollcall(); })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rides', filter: 'id=eq.' + S.ride.id }, (p) => { const was = S.ride.status; S.ride = p.new; syncDest(); if ($('.screen.active')?.dataset.screen === 'lobby') renderLobby(); if (p.new.status === 'cancelled') { toast('This ride was cancelled by the host', 5000); say('Ride cancelled'); } if (was !== 'live' && p.new.status === 'live') { fx('start'); startRideUI(); } if (p.new.status === 'ended') showEnd(); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_events', filter: f }, (p) => onEvent(p.new))
@@ -768,10 +772,35 @@
     startLobbyGps(); checkReminder();
   }
   /* share my location in the lobby only close to ride time, or once I'm on the way */
+  /* Who can see me. A rider is visible to the ride from the moment they join, wherever they are, and may switch that off.
+     From check-in time (or roll-out time when there is no check-in; straight away when the ride has no set time, and
+     always while it is live) sharing is required, unless the rider has cancelled. A cancelled rider is never shared. */
+  const visFrom = (r) => { const t = r && (r.checkin_at || r.scheduled_at); return t ? new Date(t).getTime() : 0; };
+  const myRsvp = () => S.members.get(S.user?.id)?.rsvp;
+  const mustShare = () => !!S.ride && !!S.members.get(S.user?.id) && myRsvp() !== 'cancelled' && (S.ride.status === 'live' || Date.now() >= visFrom(S.ride));
+  const hiddenByMe = () => !!S.ride && localStorage.getItem('hideLoc:' + S.ride.id) === '1' && !mustShare();
   function shouldShareLobby() {
     const r = S.ride, me = S.members.get(S.user?.id); if (!r || S.demo || !me) return false;
-    if (['on_way', 'late', 'checked_in'].includes(me.rsvp)) return true;
-    const t = r.checkin_at || r.scheduled_at; return !t || new Date(t) - Date.now() < 90 * 60e3;
+    if (me.rsvp === 'cancelled') return false;
+    return !hiddenByMe();
+  }
+  // A hidden rider's row is overwritten with a marker (no real coordinates) so the last known spot disappears for everyone.
+  const HIDDEN_ACC = -1, isHiddenPos = (p) => !p || p.accuracy_m === HIDDEN_ACC || p.lat == null;
+  async function blankMyPos() { if (!S.ride || S.demo || !S.user) return; S.positions.delete(S.user.id); try { await sb.from('positions').upsert({ ride_id: S.ride.id, user_id: S.user.id, lat: 0, lng: 0, speed_mph: null, heading: null, accuracy_m: HIDDEN_ACC, recorded_at: new Date().toISOString() }); } catch (err) { console.warn(err); } }
+  async function setVisible(on) {
+    if (!S.ride) return false;
+    if (!on && mustShare()) return false;
+    localStorage.setItem('hideLoc:' + S.ride.id, on ? '0' : '1');
+    if (on) { S.lastLobbyUp = 0; S.posBlank = null; syncShare(); } else { stopLobbyGps(); S.posBlank = S.ride.id; await blankMyPos(); }
+    return true;
+  }
+  // keeps sharing in step with the rules above; called every second or so while in a ride
+  function syncShare() {
+    if (!S.ride || S.demo || !S.user) return;
+    const share = shouldShareLobby();
+    if (!S.tick) { if (share) startLobbyGps(); else stopLobbyGps(); }      // once the ride view is running it uploads by itself
+    if (!share && S.posBlank !== S.ride.id) { S.posBlank = S.ride.id; blankMyPos(); }   // hidden or cancelled: wipe what others can see
+    if (share && S.posBlank) { S.posBlank = null; S.lastLobbyUp = 0; S.lastUpsert = 0; }   // back on: send the real position at once
   }
   function startLobbyGps() {
     if (S.lobbyWatch != null || !shouldShareLobby()) return;
@@ -987,7 +1016,7 @@
     S.top = Math.max(S.top, speed); if (speed > 0.5) { S.speedSum += speed; S.speedN++; } if (c.altitude != null && (c.altitudeAccuracy == null || c.altitudeAccuracy < 20)) elevStep(c.altitude);
     $('#led-gps').classList.add('on'); S.map && S.map.setPosition(c.latitude, c.longitude, heading);
     navUpdate(); hudTape();
-    if (!S.demo && !S.solo && now - S.lastUpsert > 2000) { S.lastUpsert = now; sb.from('positions').upsert({ ride_id: S.ride.id, user_id: S.user.id, lat: c.latitude, lng: c.longitude, speed_mph: Geo.mpsToMph(speed), heading, accuracy_m: c.accuracy, recorded_at: new Date().toISOString() }).then(({ error }) => $('#led-sync').classList.toggle('blue', !error)); }
+    if (!S.demo && !S.solo && shouldShareLobby() && now - S.lastUpsert > 2000) { S.lastUpsert = now; sb.from('positions').upsert({ ride_id: S.ride.id, user_id: S.user.id, lat: c.latitude, lng: c.longitude, speed_mph: Geo.mpsToMph(speed), heading, accuracy_m: c.accuracy, recorded_at: new Date().toISOString() }).then(({ error }) => $('#led-sync').classList.toggle('blue', !error)); }
   }
   function leaderId() {
     const me = S.members.get(S.user?.id); if (me?.subgroup_id) { for (const m of S.members.values()) if (m.subgroup_id === me.subgroup_id && m.role === 'subhost') return m.user_id; }
@@ -2029,7 +2058,7 @@
   if (qs.get('ride')) S.openRide = qs.get('ride');
   const pm = location.pathname.match(/^\/i\/([A-Za-z0-9]{3,8})/); if (pm) { localStorage.setItem('pendingJoin', pm[1].toUpperCase()); history.replaceState(null, '', '/'); }
   if (qs.get('join') || qs.get('ride')) history.replaceState(null, '', location.pathname + location.hash);
-  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say) }; } catch (e) { console.warn('expose', e); }
+  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom) }; } catch (e) { console.warn('expose', e); }
   boot();
 })();
 ;

@@ -36,6 +36,7 @@ const path = require('path');
   await pg.click('#fly [data-st=steel]'); await pg.waitForTimeout(500); const s3 = await sig(); await save('flyer-steel');
   check('STEEL TITLE draws the metal title on top', s3.mid < 40 && (await pg.evaluate(() => Flyer.o.style)) === 'steel', s3);
   await pg.fill('#fl-title', 'A much longer ride title here'); await pg.waitForTimeout(400);
+  await pg.waitForFunction(() => Flyer.last && Flyer.last.titleSize < 150, null, { timeout: 5000 }).catch(() => {});
   const fitW = await pg.evaluate(() => Flyer.last);
   check('a long title shrinks to fit instead of running off the edges', fitW.titleWidth <= 1152 * 0.9 && fitW.titleSize >= 40 && fitW.titleSize < 150, fitW);
   await save('flyer-long');
