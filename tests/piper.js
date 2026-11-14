@@ -88,6 +88,14 @@ const { chromium } = require('playwright');
   await until(() => !Piper.busy(), 10000); await E(() => Piper.setMuted(true));
   await E(() => document.querySelector('#mn-mute').click()); ok('menu MUTE key unmutes', await E(() => !Piper.muted && document.querySelector('#st-vmute').checked === false));
   await E(() => document.querySelector('#st-vlang [data-l="filipino"]').click()); ok('settings language button', await E(() => Piper.lang === 'filipino'));
+  // tapping through the languages: each tap plays that language's sample at once, even the same clip a moment ago
+  await until(() => !Piper.busy(), 10000);
+  await E(() => { window.__srcs = []; Piper.log.length = 0; const o = Piper.el.play.bind(Piper.el); Piper.el.play = () => { __srcs.push(Piper.lang); return o(); }; document.querySelector('#st-vlang [data-l="spanish"]').click(); });
+  await until(() => __srcs.includes('spanish'), 5000); await sleep(300);
+  await E(() => document.querySelector('#st-vlang [data-l="filipino"]').click());
+  const tl = await until(() => __srcs.includes('filipino'), 5000);
+  ok('language samples: switching language plays the new sample straight away, the old one is cut', tl && await E(() => Piper.queue().length <= 1 && Piper.log.filter((k) => k === 'roll_call').length === 2), await E(() => [__srcs, Piper.log, Piper.queue()]));
+  await E(() => { delete Piper.el.play; }); await until(() => !Piper.busy(), 10000);
 
   // battery: once per crossing, charging re-arms it
   await until(() => !Piper.busy(), 10000);

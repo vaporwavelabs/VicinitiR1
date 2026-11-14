@@ -123,11 +123,14 @@
     const prio = o.prio ?? (k ? prioOf(k) : o.urgent ? 2 : 1), ttl = o.ttl ?? (k && NAV.test(k) ? 8000 : prio >= 3 ? 0 : 60000);
     if (prio < EMERGENCY && (P.muted || !voiceOn())) return false;   // MUTE and the VOICE switch never silence an emergency
     // one clip once, even when two parts of the app report the same thing (the three ride-complete takes count as one)
-    const sig = k ? k.replace(/^ride_complete_\d$/, 'ride_complete') + '|' + (o.then || '') : '|' + m;
-    if ((cur && cur.sig === sig) || Q.some((x) => x.sig === sig) || Date.now() - (recent.get(sig) || 0) < 4000) return false;
+    // (in the same language: the sample a rider hears after switching language is a new line, not a repeat)
+    const sig = k ? P.lang + ':' + k.replace(/^ride_complete_\d$/, 'ride_complete') + '|' + (o.then || '') : '|' + m;
+    // a language sample is a tap on a button: always played, never treated as a repeat
+    if (!o.preview && ((cur && cur.sig === sig) || Q.some((x) => x.sig === sig) || Date.now() - (recent.get(sig) || 0) < 4000)) return false;
     const now = Date.now(); if (recent.size > 50) for (const [s, t] of recent) if (now - t > 4000) recent.delete(s);
     recent.set(sig, now);
     if (k && /^drifting_/.test(k)) { W.driftFt = parseInt(k.split('_')[1], 10); W.driftT = Date.now(); }
+    if (o.preview) { Q = Q.filter((x) => !x.o.preview); if (cur && cur.o.preview) cut(); }   // tapping through languages: only the newest sample plays
     const it = { k, m, o, prio, ttl, at: Date.now(), sig };
     if (cur && prio > cur.prio) { const c = cut(); if (c && c.prio >= 2) Q.push(c); }   // a cut-off alert plays again afterwards; a cut-off nav prompt is gone
     Q.push(it); Q.sort((a, b) => b.prio - a.prio || a.at - b.at); if (Q.length > 6) Q.length = 6;
@@ -155,10 +158,11 @@
     const k = $('#mn-mute'); if (k) { k.classList.toggle('on', P.muted); k.textContent = P.muted ? 'MUTED' : 'MUTE'; }
     const l = $('#mn-vlang'); if (l) l.textContent = LANGS[P.lang];
   }
-  $$('#st-vlang button').forEach((b) => (b.onclick = () => { P.setLang(b.dataset.l); unlock(); P.cue('roll_call', 'Voice pack ' + LANGS[P.lang].toLowerCase(), { prio: 2 }); }));
+  const sample = () => P.cue('roll_call', 'Voice pack ' + LANGS[P.lang].toLowerCase(), { prio: 2, preview: true });
+  $$('#st-vlang button').forEach((b) => (b.onclick = () => { P.setLang(b.dataset.l); unlock(); sample(); }));
   const mk = $('#st-vmute'); if (mk) mk.addEventListener('change', () => P.setMuted(mk.checked));
   const mm = $('#mn-mute'); if (mm) mm.onclick = () => { P.setMuted(!P.muted); try { V.toast(P.muted ? 'VOICE MUTED' : 'VOICE ON', 1400); } catch (_) {} };
-  const ml = $('#mn-vlang'); if (ml) ml.onclick = () => { P.setLang(ORDER[(ORDER.indexOf(P.lang) + 1) % ORDER.length]); unlock(); P.cue('roll_call', 'Voice pack ' + LANGS[P.lang].toLowerCase(), { prio: 2 }); };
+  const ml = $('#mn-vlang'); if (ml) ml.onclick = () => { P.setLang(ORDER[(ORDER.indexOf(P.lang) + 1) % ORDER.length]); unlock(); sample(); };
   const sv = $('#st-voice'); if (sv) sv.addEventListener('change', () => { if (!sv.checked) P.quiet(); });
   sync();
 

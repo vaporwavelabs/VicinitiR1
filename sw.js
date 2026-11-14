@@ -1,4 +1,4 @@
-const SHELL='viciniti-shell-v45', ASSETS='viciniti-assets-v1', AUDIO='viciniti-audio-v1';
+const SHELL='viciniti-shell-v46', ASSETS='viciniti-assets-v1', AUDIO='viciniti-audio-v1';
 const FILES=['./','./index.html','./css/app.css','./css/ui2.css','./css/radial.css','./css/search.css','./css/flyer.css','./css/group.css','./js/offline-map.js','./js/nav.js','./js/voice.js','./js/gauges.js','./js/app.js','./js/voice-tts.js','./js/westcoast.js','./js/ui2.js','./js/radial.js','./js/search.js','./js/flyer.js','./js/group.js','./js/layers.js','./css/layers.css','./js/sb-fallback.js','./css/safety.css','./js/safety.js','./js/piper.js','./audio/manifest.json'];for(let i=0;i<6;i++)FILES.push('./wb'+i+'.bin');FILES.push('./manifest.webmanifest','./icon-192.png','./icon-512.png','./avatars.webp');
 function part(res,range){const m=range&&res.status===200&&/^bytes=(\d*)-(\d*)$/.exec(range.trim());if(!m)return res;
  return res.arrayBuffer().then(b=>{const n=b.byteLength;let a=m[1]===''?Math.max(0,n-(+m[2]||0)):+m[1],z=m[1]===''||m[2]===''?n-1:Math.min(+m[2],n-1);
