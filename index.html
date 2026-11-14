@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@500;700&family=Exo+2:wght@300;400;700&family=Share+Tech+Mono&family=Doto:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@500;700&family=Exo+2:wght@300;400;700&family=Share+Tech+Mono&family=Doto:wght@500;700;900&family=Montserrat:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/ui2.css">
 <link rel="stylesheet" href="css/radial.css">
@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="css/layers.css">
 <link rel="stylesheet" href="css/safety.css">
 <link rel="stylesheet" href="css/waves.css">
+<link rel="stylesheet" href="css/auth.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <!-- if the first CDN is unreachable, load the same file (same hash) from a second CDN before the app starts -->
 <script src="js/sb-fallback.js"></script>
@@ -38,50 +39,48 @@
   </header>
 
   <!-- WELCOME / LOGIN -->
-  <section data-screen="welcome" class="screen welcome2">
-    <div class="wl-bg" id="wl-bg"></div>
+
+  <section data-screen="login" class="screen au-art">
     <span id="w-status" class="w-status"></span>
-    <div class="wl-body">
-      <div class="panel invite" id="w-invite" hidden>
-        <div class="inv-kicker">YOU'RE INVITED TO A RIDE OUT</div>
-        <div class="inv-ride" id="w-inv-name">—</div>
-        <div class="inv-rows" id="w-inv-meta"></div>
-        <div class="inv-code">RIDE CODE <b id="w-inv-code">----</b></div>
-      </div>
-      <div class="wl-tag">Meet up. Follow the leader. Nobody left behind.</div>
-      <div class="wl-keys">
-        <button class="wl-btn wl-primary" id="w-signup" data-go="signup" type="button">SIGN UP</button>
-        <button class="wl-btn wl-email" data-go="login" type="button">✉&nbsp; SIGN IN WITH EMAIL</button>
-        <button class="wl-demo" id="btn-demo" type="button">Try a demo ride</button>
-      </div>
+    <h1 class="au-mark">VICINITI</h1>
+    <div class="panel invite" id="w-invite" hidden>
+      <div class="inv-kicker">YOU'RE INVITED TO A RIDE OUT</div>
+      <div class="inv-ride" id="w-inv-name">—</div>
+      <div class="inv-rows" id="w-inv-meta"></div>
+      <div class="inv-code">RIDE CODE <b id="w-inv-code">----</b></div>
     </div>
-  </section>
-
-  <section data-screen="login" class="screen">
-    <div class="au-head"><b>VICINITI</b><h2>SIGN IN</h2><p>Use the email for your rider account.</p></div>
-    <div class="panel form">
-      <label>EMAIL<input id="li-email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
-      <label>PASSWORD<input id="li-pass" type="password" autocomplete="current-password" enterkeyhint="go"></label>
-      <label class="au-rem"><input type="checkbox" id="li-rem" checked><span>Remember me on this phone</span></label>
+    <div class="au-form">
+      <label class="au-f"><span class="vh">Email</span><input id="li-email" type="email" placeholder="Email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+      <label class="au-f"><span class="vh">Password</span><input id="li-pass" type="password" placeholder="Password" autocomplete="current-password" enterkeyhint="go"></label>
+      <div class="au-row"><label class="au-rem"><input type="checkbox" id="li-rem" checked><span>Remember me</span></label><button class="au-link" id="li-forgot" type="button">Forgot password?</button></div>
       <div class="err" id="li-err" role="status" aria-live="polite"></div>
+      <button class="au-btn" id="btn-login" type="button">Log In</button>
+      <button class="au-link au-big" id="w-signup" data-go="signup" type="button">Sign Up</button>
     </div>
-    <div class="keys">
-      <button class="key wide primary" id="btn-login">SIGN IN</button>
-      <button class="key wide ghost" id="btn-magic">EMAIL ME A LINK</button>
-      <button class="key wide ghost" id="btn-forgot">FORGOT PASSWORD?</button>
-      <button class="key wide ghost" data-go="welcome">BACK</button>
+    <div class="au-foot"><button class="au-link" id="btn-magic" type="button">Email me a sign-in link</button><button class="au-link" id="btn-demo" type="button">Try a demo ride</button></div>
+  </section>
+
+  <section data-screen="forgot" class="screen au-art">
+    <h1 class="au-mark au-sm">VICINITI</h1>
+    <div class="au-form">
+      <h2 class="au-t">Reset your password</h2>
+      <p class="au-p">Enter the email for your account. We’ll send you a link to set a new password.</p>
+      <label class="au-f"><span class="vh">Email</span><input id="fp-email" type="email" placeholder="Email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send"></label>
+      <div class="err" id="fp-err" role="status" aria-live="polite"></div>
+      <button class="au-btn" id="btn-forgot" type="button">Send reset link</button>
+      <button class="au-link au-big" data-go="login" type="button">Back to Log In</button>
     </div>
   </section>
 
-  <section data-screen="newpass" class="screen">
-    <div class="au-head"><b>VICINITI</b><h2>NEW PASSWORD</h2><p>Pick a new password for your account.</p></div>
-    <div class="panel form">
-      <label>NEW PASSWORD<input id="np-pass" type="password" autocomplete="new-password"></label>
-      <label>CONFIRM PASSWORD<input id="np-pass2" type="password" autocomplete="new-password"></label>
-      <div class="err" id="np-err"></div>
-    </div>
-    <div class="keys">
-      <button class="key wide primary" id="btn-newpass">SAVE PASSWORD</button>
+  <section data-screen="newpass" class="screen au-art">
+    <h1 class="au-mark au-sm">VICINITI</h1>
+    <div class="au-form">
+      <h2 class="au-t">Set a new password</h2>
+      <p class="au-p">Pick a new password for your account (at least 6 characters).</p>
+      <label class="au-f"><span class="vh">New password</span><input id="np-pass" type="password" placeholder="New password" autocomplete="new-password" enterkeyhint="next"></label>
+      <label class="au-f"><span class="vh">Confirm password</span><input id="np-pass2" type="password" placeholder="Confirm password" autocomplete="new-password" enterkeyhint="go"></label>
+      <div class="err" id="np-err" role="status" aria-live="polite"></div>
+      <button class="au-btn" id="btn-newpass" type="button">Save password</button>
     </div>
   </section>
 
@@ -131,17 +130,17 @@
     <button class="key wide ghost ob-skip" id="ob-skip">SKIP SETUP — JUST RIDE</button>
   </section>
 
-  <section data-screen="signup" class="screen">
-    <div class="au-head"><b>VICINITI</b><h2>CREATE ACCOUNT</h2><p>One account for hosting and joining rides.</p></div>
-    <div class="panel form">
-      <label>RIDER NAME<input id="su-name" autocomplete="nickname" enterkeyhint="next"></label>
-      <label>EMAIL<input id="su-email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
-      <label>PASSWORD <small>AT LEAST 6 CHARACTERS</small><input id="su-pass" type="password" autocomplete="new-password" enterkeyhint="go"></label>
+  <section data-screen="signup" class="screen au-art">
+    <h1 class="au-mark au-sm">VICINITI</h1>
+    <div class="au-form">
+      <h2 class="au-t">Create your account</h2>
+      <p class="au-p">One account for hosting and joining rides.</p>
+      <label class="au-f"><span class="vh">Rider name</span><input id="su-name" placeholder="Rider name" autocomplete="nickname" enterkeyhint="next"></label>
+      <label class="au-f"><span class="vh">Email</span><input id="su-email" type="email" placeholder="Email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+      <label class="au-f"><span class="vh">Password, at least 6 characters</span><input id="su-pass" type="password" placeholder="Password (6+ characters)" autocomplete="new-password" enterkeyhint="go"></label>
       <div class="err" id="su-err" role="status" aria-live="polite"></div>
-    </div>
-    <div class="keys">
-      <button class="key wide primary" id="btn-signup">CREATE ACCOUNT</button>
-      <button class="key wide ghost" data-go="welcome">BACK</button>
+      <button class="au-btn" id="btn-signup" type="button">Create Account</button>
+      <button class="au-link au-big" data-go="login" type="button">Already have an account? Log In</button>
     </div>
   </section>
 

@@ -4,7 +4,7 @@
   const V = window.__V; if (!V || !V.S || window.UI2) return;
   const S = V.S;
   const $ = (q, r) => (r || document).querySelector(q), $$ = (q, r) => Array.from((r || document).querySelectorAll(q));
-  const AUTH = ['welcome', 'login', 'signup', 'newpass', 'onboard'];
+  const AUTH = ['welcome', 'login', 'forgot', 'signup', 'newpass', 'onboard'];
   const TTL = { create: 'CREATE RIDE', join: 'JOIN RIDE', lobby: 'LOBBY', groups: 'SUB-GROUPS', maps: 'OFFLINE MAPS', rides: 'MY RIDES', riders: 'RIDERS', rollcall: 'ROLL CALL', emergency: 'EMERGENCY', end: 'RIDE SUMMARY', profile: 'PROFILE', settings: 'SETTINGS' };
   const U = window.UI2 = { state: 'peek', screen: null, ownMap: false, headUp: localStorage.getItem('headUp') === '1', rcOn: false, prevCam: null, watch: null };
   const dev = $('#device'); if (!dev) return;

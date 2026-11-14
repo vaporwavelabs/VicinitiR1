@@ -115,6 +115,7 @@
 
   /* ---------- screens ---------- */
   function go(name) {
+    if (name === 'welcome') name = 'login';   // the log-in screen is the landing screen now
     const cur = $('.screen.active'); if (cur) S.prevScreen = cur.dataset.screen;
     $$('.screen').forEach((s) => s.classList.toggle('active', s.dataset.screen === name));
     if (name === 'create' && !S.crwHold) { try { crwReset(); } catch (_) {} }
@@ -143,6 +144,14 @@
     buildSkinButtons();
     if (!sb) { $('#w-status').textContent = 'OFFLINE'; return go('welcome'); }
     go('welcome'); // always show something right away
+    try {
+      const q = new URLSearchParams((location.hash || '').replace(/^#/, '') + '&' + (location.search || '').replace(/^\?/, '')), ec = q.get('error_code') || q.get('error');
+      if (ec) {
+        const why = (q.get('error_description') || ec).replace(/\+/g, ' '), expired = /expired|otp|invalid/i.test(ec + ' ' + why);
+        setTimeout(() => setMsg('#li-err', expired ? 'That email link has expired or was already used. Tap “Forgot password?” or “Email me a sign-in link” to get a new one.' : 'That email link didn’t work (' + why + '). Try again.'), 300);
+        setTimeout(() => history.replaceState(null, '', location.pathname), 2000);   // after the sign-in library has read the address
+      }
+    } catch (_) {}
     // Supabase rule: never await Supabase calls inside onAuthStateChange (it deadlocks) — defer them.
     sb.auth.onAuthStateChange((evt, session) => {
       S.user = session?.user || null;
@@ -178,7 +187,7 @@
     $('#w-inv-meta').innerHTML = row('DATE', r.scheduled_at ? new Date(r.scheduled_at).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : (r.status === 'live' ? 'Riding now' : 'Today'))
       + row('CHECK-IN', r.checkin_at && fmtT(r.checkin_at)) + row('ROLL OUT', r.scheduled_at && fmtT(r.scheduled_at))
       + row('MEET', r.meeting_label) + row('HOST', r.host_name) + row('RIDERS', String(r.riders));
-    $('#w-signup').textContent = 'CREATE ACCOUNT & JOIN';
+    $('#w-signup').textContent = 'Sign Up to join this ride';
   }
   const redirectUrl = () => location.origin + location.pathname + (localStorage.getItem('pendingJoin') ? '?join=' + localStorage.getItem('pendingJoin') : '');
 
@@ -277,8 +286,8 @@
   const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
   const authMsg = (error) => {
     const m = String(error?.message || error || ''), c = error?.code;
-    if (c === 'invalid_credentials' || /invalid login/i.test(m)) return 'Wrong email or password. Tap FORGOT PASSWORD? to reset it, or EMAIL ME A LINK to sign in without one.';
-    if (c === 'email_not_confirmed' || /not confirmed/i.test(m)) return 'This email isn’t confirmed yet. Tap EMAIL ME A LINK and open the link we send you.';
+    if (c === 'invalid_credentials' || /invalid login/i.test(m)) return 'Wrong email or password. Tap “Forgot password?” to reset it, or “Email me a sign-in link” to sign in without one.';
+    if (c === 'email_not_confirmed' || /not confirmed/i.test(m)) return 'This email isn’t confirmed yet. Tap “Email me a sign-in link” and open the link we send you.';
     if (c === 'over_email_send_rate_limit' || /rate limit|only request this after/i.test(m)) return 'Too many emails requested. Wait a few minutes, then try again.';
     if (c === 'weak_password' || /password should/i.test(m)) return 'Pick a longer password (at least 6 characters).';
     if (/failed to fetch|network|load failed/i.test(m)) return 'No connection. Check your signal and try again.';
@@ -300,7 +309,7 @@
   authBtn('#btn-login', '#li-err', async () => {
     const email = $('#li-email').value.trim(), password = $('#li-pass').value; applyRemember(email);
     if (!isEmail(email)) return setMsg('#li-err', 'Enter the email for your account.');
-    if (!password) return setMsg('#li-err', 'Enter your password, or tap EMAIL ME A LINK to sign in without one.');
+    if (!password) return setMsg('#li-err', 'Enter your password, or tap “Email me a sign-in link” to sign in without one.');
     const { error } = await sb.auth.signInWithPassword({ email, password });
     // a dropped connection comes back as an error object, not a throw: throw it so the retry above gets its one try
     if (error && /failed to fetch|network|load failed/i.test(String(error.message || ''))) throw error;
@@ -312,20 +321,24 @@
     if (error) return setMsg('#li-err', authMsg(error));
     setMsg('#li-err', 'Sign-in link sent to ' + email + '. Open it on this phone. Check spam if it isn’t there in a minute.', true);
   });
-  authBtn('#btn-forgot', '#li-err', async () => {
-    const email = $('#li-email').value.trim(); if (!isEmail(email)) return setMsg('#li-err', 'Type your email above first.');
+  // forgot password: its own screen, with the email already typed on the log-in screen carried over
+  $('#li-forgot').onclick = () => { $('#fp-email').value = $('#li-email').value.trim(); setMsg('#fp-err', ''); go('forgot'); if (!$('#fp-email').value) setTimeout(() => $('#fp-email').focus(), 80); };
+  authBtn('#btn-forgot', '#fp-err', async () => {
+    const email = $('#fp-email').value.trim(); if (!isEmail(email)) return setMsg('#fp-err', 'Enter the email for your account.');
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-    if (error) return setMsg('#li-err', authMsg(error));
-    setMsg('#li-err', 'Password reset link sent to ' + email + '. Open it on this phone to pick a new password.', true);
+    if (error && /failed to fetch|network|load failed/i.test(String(error.message || ''))) throw error;
+    if (error) return setMsg('#fp-err', authMsg(error));
+    $('#li-email').value = email;
+    setMsg('#fp-err', 'Check your email. We sent a reset link to ' + email + '. Open it on this phone to set a new password. Check spam if it isn’t there in a minute.', true);
   });
   // Enter / Go on the keyboard submits the form
-  [['#li-email', '#btn-login'], ['#li-pass', '#btn-login'], ['#su-pass', '#btn-signup'], ['#np-pass2', '#btn-newpass']].forEach(([i, b]) => $(i)?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); $(b).click(); } }));
+  [['#li-email', '#btn-login'], ['#li-pass', '#btn-login'], ['#su-pass', '#btn-signup'], ['#np-pass2', '#btn-newpass'], ['#fp-email', '#btn-forgot']].forEach(([i, b]) => $(i)?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); $(b).click(); } }));
   $('#btn-newpass').onclick = async () => {
     const p = $('#np-pass').value, p2 = $('#np-pass2').value;
     if (p.length < 6) return ($('#np-err').textContent = 'Use at least 6 characters');
     if (p !== p2) return ($('#np-err').textContent = 'Passwords do not match');
     const { error } = await sb.auth.updateUser({ password: p });
-    if (error) return ($('#np-err').textContent = error.message);
+    if (error) return ($('#np-err').textContent = authMsg(error));
     S.recovering = false; history.replaceState(null, '', location.pathname); toast('Password updated'); await loadProfile(); go('home');
   };
   authBtn('#btn-signup', '#su-err', async () => {
@@ -337,18 +350,10 @@
     // For an email that already has an account the server answers "ok" with an empty identity list and sends nothing.
     if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
       go('login'); $('#li-email').value = email; $('#li-pass').value = '';
-      return setMsg('#li-err', 'You already have an account with this email. Sign in here. Forgot the password? Tap FORGOT PASSWORD? or EMAIL ME A LINK.');
+      return setMsg('#li-err', 'You already have an account with this email. Log in here. Forgot the password? Tap “Forgot password?”.');
     }
     if (!data?.session) setMsg('#su-err', 'Almost there. We sent a confirmation link to ' + email + '. Open it on this phone to finish. Check spam if it isn’t there in a minute.', true);
   });
-  // welcome art: stitched from small pieces, shown full-bleed behind the sign-in buttons
-  (async () => {
-    try {
-      const parts = await Promise.all([0, 1, 2, 3, 4, 5].map((i) => fetch('wb' + i + '.bin').then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); })));
-      const url = URL.createObjectURL(new Blob(parts, { type: 'image/webp' }));
-      $('#wl-bg').style.backgroundImage = `url("${url}")`; $('#wl-bg').classList.add('on');
-    } catch (_) {}
-  })();
   // Sign-in is email only for now (password, emailed link, or password reset). Google/Facebook were removed until
   // those providers are set up in Supabase; see git history for the oauth() helper.
   $('#btn-signout').onclick = async () => { await sb.auth.signOut(); S.demo = false; go('welcome'); };

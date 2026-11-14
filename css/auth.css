@@ -1,0 +1,63 @@
+/* ===== sign-in screens (log in, sign up, reset password, new password) =====
+   After the owner's mock-up: black topographic art (login-bg.webp), a white VICINITI wordmark, glassy fields,
+   a lime Log In button and a plain Sign Up link. */
+body.ui2 #device>section.screen.active.au-art{background:#000 url(../login-bg.webp) center top/cover no-repeat;color:#fff;gap:0;justify-content:flex-start;
+  padding:calc(var(--safe-t) + 21vh) 28px calc(env(safe-area-inset-bottom,0px) + 20px);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,system-ui,sans-serif}
+body.ui2 #device>section.screen.active.au-art:not([data-screen=login]){padding-top:calc(var(--safe-t) + 9vh)}
+.au-art .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* wordmark */
+.au-art .au-mark{margin:0 0 9vh;text-align:center;font:500 clamp(40px,12.6vw,54px)/1 'Montserrat','Exo 2',sans-serif;letter-spacing:.07em;color:#fff;text-shadow:0 2px 22px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.6)}
+.au-art .au-mark.au-sm{font-size:26px;letter-spacing:.12em;margin-bottom:6vh;opacity:.92}
+
+/* form */
+.au-art .au-form{display:flex;flex-direction:column;gap:14px;width:100%;max-width:400px;margin:0 auto}
+.au-art .au-f{display:block;margin:0;padding:0}
+.au-art .au-f input{display:block;width:100%;box-sizing:border-box;height:58px;margin:0;padding:0 18px;border-radius:12px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(30,30,32,.62);color:#fff;font-weight:400;font-size:17px;line-height:1.2;font-family:inherit;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);outline:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);transition:border-color .15s,box-shadow .15s}
+.au-art .au-f input::placeholder{color:rgba(235,235,245,.62)}
+.au-art .au-f input:focus{border-color:var(--v-green);box-shadow:0 0 0 3px rgba(182,214,74,.22)}
+.au-art .au-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 0}
+
+/* remember me: a white outlined square, lime with a dark tick when on */
+body.ui2 .au-art .au-rem{display:flex!important;flex-direction:row!important;align-items:center;gap:11px!important;font-weight:500!important;font-size:16px!important;line-height:1.2!important;font-family:inherit!important;letter-spacing:0!important;color:#fff!important;cursor:pointer;padding:6px 0!important;margin:0}
+body.ui2 .au-art .au-rem input{-webkit-appearance:none!important;appearance:none!important;width:24px!important;height:24px;flex:none;margin:0;padding:0!important;border:2px solid #fff;border-radius:6px!important;background:transparent center/16px no-repeat;cursor:pointer}
+body.ui2 .au-art .au-rem input:checked{background-color:var(--v-green);border-color:var(--v-green);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='%230f1a00' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+body.ui2 .au-art .au-rem input:focus-visible{outline:2px solid var(--v-green);outline-offset:2px}
+
+/* buttons and links */
+.au-art .au-btn{height:58px;margin-top:4px;border:0;border-radius:12px;background:var(--v-green);color:var(--v-green-ink);font-weight:600;font-size:19px;line-height:1;font-family:inherit;letter-spacing:.01em;cursor:pointer;
+  box-shadow:0 10px 28px rgba(182,214,74,.18);transition:transform .1s,opacity .15s}
+.au-art .au-btn:active{transform:scale(.985)}
+.au-art .au-btn:disabled{opacity:.6}
+.au-art .au-link{border:0;background:none;color:rgba(255,255,255,.82);font-weight:500;font-size:15px;line-height:1.2;font-family:inherit;padding:8px 2px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.au-art .au-link:active{opacity:.6}
+.au-art .au-link.au-big{align-self:center;color:#fff;font-size:18px;padding:14px 18px;margin-top:4px}
+.au-art .au-foot{margin-top:auto;padding-top:22px;display:flex;justify-content:center;flex-wrap:wrap;gap:4px 22px}
+.au-art .au-foot .au-link{font-size:14px;color:rgba(255,255,255,.58);text-decoration:underline;text-underline-offset:3px}
+
+/* titles on the reset, sign-up and new-password screens */
+.au-art .au-t{margin:0;font:600 26px/1.15 'Montserrat','Exo 2',sans-serif;color:#fff}
+.au-art .au-p{margin:-4px 0 4px;font-weight:400;font-size:16px;line-height:1.45;font-family:inherit;color:rgba(235,235,245,.72)}
+
+/* messages */
+body.ui2 .au-art .err{margin:0;min-height:0;font-weight:500;font-size:15px;line-height:1.45;font-family:inherit;color:#ff8a80;letter-spacing:0}
+body.ui2 .au-art .err:empty{display:none}
+body.ui2 .au-art .err.ok{color:var(--v-green)}
+.au-art .w-status{position:absolute;top:calc(var(--safe-t) + 12px);right:16px;bottom:auto;z-index:2;font:700 12.5px 'Exo 2',sans-serif;letter-spacing:.14em;color:rgba(255,255,255,.6)}
+
+/* a ride invite (opened from an invite link) sits between the wordmark and the form */
+.au-art .invite{width:100%;max-width:400px;margin:0 auto 16px;box-sizing:border-box;background:rgba(10,10,12,.72);border:1px solid rgba(182,214,74,.55);border-radius:16px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff}
+body.ui2 #device>section.screen.active.au-art:has(#w-invite:not([hidden])){padding-top:calc(var(--safe-t) + 7vh)}
+.au-art:has(#w-invite:not([hidden])) .au-mark{margin-bottom:3vh;font-size:36px}
+
+@media (max-height:700px){
+  body.ui2 #device>section.screen.active.au-art{padding-top:calc(var(--safe-t) + 12vh)}
+  .au-art .au-mark{margin-bottom:5vh}
+}
+@media (min-width:720px){body.ui2 #device>section.screen.active.au-art{background-size:auto 100%;background-color:#000}}
+/* reset, sign-up and new-password screens carry more text: the art is dimmed a little behind it */
+body.ui2 #device>section.screen.active.au-art:not([data-screen=login]){background-image:linear-gradient(rgba(0,0,0,.42),rgba(0,0,0,.42)),url(../login-bg.webp)}
+.au-art .au-t,.au-art .au-p,.au-art .au-link,.au-art .au-rem span{text-shadow:0 1px 10px #000,0 0 2px #000}

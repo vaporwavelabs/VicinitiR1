@@ -26,11 +26,11 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   let { ctx, pg, errs, bad } = await open(browser, VP);
   const boot = await pg.evaluate(() => ({ ui2: !!window.UI2, supabase: !!window.supabase, map: typeof window.OfflineMap, scr: window.UI2 && UI2.screen, auth: document.body.classList.contains('ui2-auth'), doto: document.fonts.check('700 20px Doto') }));
   check('app boots with redesign and Supabase loaded', boot.ui2 && boot.supabase && boot.map === 'object', boot);
-  check('signed-out start shows full-screen welcome, sheet hidden', boot.scr === 'welcome' && boot.auth && !(await box(pg, '#sheet')).shown && !(await box(pg, '#rail')).shown);
-  const welcome = await box(pg, '[data-screen=welcome]');
-  check('welcome fills the screen', welcome.shown && welcome.h >= VP.height - 4, welcome);
+  check('signed-out start shows the full-screen log-in, sheet hidden', boot.scr === 'login' && boot.auth && !(await box(pg, '#sheet')).shown && !(await box(pg, '#rail')).shown);
+  const welcome = await box(pg, '[data-screen=login]');
+  check('log-in fills the screen', welcome.shown && welcome.h >= VP.height - 4, welcome);
   await pg.screenshot({ path: SHOTS + '/full-welcome.png' });
-  for (const s of ['login', 'signup']) {
+  for (const s of ['forgot', 'signup']) {
     await pg.evaluate((n) => __V.go(n), s); await pg.waitForTimeout(500);
     const b = await box(pg, `[data-screen=${s}]`);
     check(`${s} screen is full-screen`, b.shown && b.h >= VP.height - 4 && (await st(pg)).auth, b);
@@ -71,7 +71,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   await pg.evaluate(() => { if (UI2.state !== 'peek') document.getElementById('u2-go').click(); }); await pg.waitForTimeout(500);
   await pg.click('.u2-prof'); await pg.waitForTimeout(700);
   // Signed out, the app sends the profile button to the welcome screen; the signed-in case is checked in the demo ride.
-  check('profile button, signed out, goes to sign-in', (await st(pg)).scr === 'welcome' && (await st(pg)).auth);
+  check('profile button, signed out, goes to sign-in', (await st(pg)).scr === 'login' && (await st(pg)).auth);
   await pg.evaluate(() => __V.go('home')); await pg.waitForTimeout(1500);
 
   // ---------- C. sheet drag ----------
