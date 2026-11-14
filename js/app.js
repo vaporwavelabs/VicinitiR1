@@ -244,7 +244,9 @@
   const authBtn = (sel, errSel, fn) => { const b = $(sel); b.onclick = async () => {
     if (b.disabled) return; if (!sb) return setMsg(errSel, 'No connection. Check your signal and try again.');
     const label = b.textContent; b.disabled = true; b.textContent = 'ONE MOMENT…'; setMsg(errSel, '');
-    try { await fn(); } catch (err) { console.warn(err); setMsg(errSel, authMsg(err)); } finally { b.disabled = false; b.textContent = label; }
+    // a phone on patchy signal often drops the first request; one quiet retry saves the rider a 'No connection' for a blip
+    const netErr = (e) => /failed to fetch|network|load failed/i.test(String((e && e.message) || e || ''));
+    try { try { await fn(); } catch (err) { if (!netErr(err)) throw err; await new Promise((r) => setTimeout(r, 1500)); await fn(); } } catch (err) { console.warn(err); setMsg(errSel, authMsg(err)); } finally { b.disabled = false; b.textContent = label; }
   }; };
   const remBox = $('#li-rem');
   if (remBox) { remBox.checked = rememberOn(); try { const le = localStorage.getItem('lastEmail'); if (le && remBox.checked) $('#li-email').value = le; } catch (_) {} }
@@ -255,6 +257,8 @@
     if (!isEmail(email)) return setMsg('#li-err', 'Enter the email for your account.');
     if (!password) return setMsg('#li-err', 'Enter your password, or tap EMAIL ME A LINK to sign in without one.');
     const { error } = await sb.auth.signInWithPassword({ email, password });
+    // a dropped connection comes back as an error object, not a throw: throw it so the retry above gets its one try
+    if (error && /failed to fetch|network|load failed/i.test(String(error.message || ''))) throw error;
     if (error) setMsg('#li-err', authMsg(error));
   });
   authBtn('#btn-magic', '#li-err', async () => {
@@ -744,7 +748,8 @@
     if (e.type === 'resume') { hideAlert(); toast('Rolling again'); }
     if (['on_way', 'late', 'cancel', 'message', 'reminder', 'check_in', 'ride_updated'].includes(e.type)) {
       S.feed.unshift(e); renderFeed();
-      if (e.user_id !== S.user?.id) {
+      // map-layer data (fuel range, no-signal spots) rides along as a message without text: keep it, but say nothing
+      if (e.user_id !== S.user?.id && (e.type !== 'message' || e.payload?.text)) {
         const t = feedText(e); toast(t, 4000); notify(S.ride?.name || 'Viciniti', t);
         if (e.type === 'reminder') say('Reminder. ' + (e.payload?.text || 'Roll out soon'));
         else if (S.ride?.host_id === S.user?.id && e.type !== 'ride_updated') say(t);
@@ -756,8 +761,8 @@
     return { on_way: who + ' is on the way', late: who + ' is running late' + (p.minutes ? ' (' + p.minutes + ' min)' : ''), cancel: who + " can't make it", message: who + ': ' + (p.text || ''), reminder: '⏰ ' + (p.text || 'Roll out soon'), check_in: who + ' checked in', ride_updated: (p.text || 'Ride updated') }[e.type] || e.type;
   }
   function renderFeed() {
-    const el = $('#lb-feed'); if (!el) return; $('#lb-feed-wrap').hidden = !S.feed.length;
-    el.innerHTML = S.feed.slice(0, 12).map((e) => `<div class="feed-row"><span>${esc(feedText(e))}</span><small>${new Date(e.created_at || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small></div>`).join('');
+    const el = $('#lb-feed'); if (!el) return; $('#lb-feed-wrap').hidden = !S.feed.some((e) => e.type !== 'message' || e.payload?.text);
+    el.innerHTML = S.feed.filter((e) => e.type !== 'message' || e.payload?.text).slice(0, 12).map((e) => `<div class="feed-row"><span>${esc(feedText(e))}</span><small>${new Date(e.created_at || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small></div>`).join('');
   }
   function notify(title, body) {
     if (S.pushOn) return;
@@ -1974,7 +1979,7 @@
         const status = live ? (d != null ? fmtDist(d) : 'no signal') : here ? 'HERE' : d != null ? fmtDist(d) + ' out' : 'no signal';
         let h = `<div class="rc-row${open ? ' open' : ''}"><div class="rc-top" data-rc="${esc(id)}"><i style="background:${live ? (id === leaderId() ? '#3cff7a' : '#2aa7ff') : here ? '#2fc46a' : '#8a8f9c'}"></i><b>${esc(nm)}${id === S.user?.id ? ' (you)' : ''}${id === S.ride?.host_id ? ' ★' : ''}</b><span class="${here ? 'ok' : ''}">${status}</span><em>${open ? '▴' : '▾'}</em></div>`;
         if (open) {
-          const msgs = (S.feed || []).filter((e) => e.type === 'message' && (e.user_id === id || (e.payload?.text || '').includes('@' + firstName(m)))).slice(0, 4);
+          const msgs = (S.feed || []).filter((e) => e.type === 'message' && e.payload?.text && (e.user_id === id || (e.payload?.text || '').includes('@' + firstName(m)))).slice(0, 4);
           h += `<div class="rc-more"><div class="rc-stats"><div><small>DISTANCE</small><b>${d != null ? fmtDist(d) : '—'}</b></div><div><small>SPEED</small><b>${p ? fmtSpeed(p.speed || 0) + ' ' + unit() : '—'}</b></div><div><small>STATUS</small><b>${live ? (d != null && d <= rad() ? 'IN RADIUS' : 'OUTSIDE') : here ? 'CHECKED IN' : 'ON THE WAY'}</b></div></div>
             <div class="rc-msgs">${msgs.length ? msgs.map((e) => `<p><b>${e.user_id === S.user?.id ? 'You' : esc(firstName(S.members.get(e.user_id)))}:</b> ${esc(e.payload?.text || '')}</p>`).join('') : '<p class="dim">No messages yet</p>'}</div>
             ${id === S.user?.id ? '' : `<div class="rc-quick">${['Where are you?', 'We’re waiting at the meet', 'Ride safe 👍'].map((t) => `<button type="button" data-msg="${esc(id)}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}<button type="button" data-msg="${esc(id)}" data-t="">✎</button></div>`}</div>`;
@@ -2006,7 +2011,7 @@
     if (S.demo) { (S.feed || (S.feed = [])).unshift({ id: 'l' + Date.now(), type: 'message', user_id: S.user.id, payload: { text }, created_at: new Date().toISOString() }); chatUpdate(true); toast('Sent'); return; }
     event('message', { text }).then(() => toast('Sent'));
   }
-  const chatMsgs = () => (S.feed || []).filter((e) => e.type === 'message').slice().reverse();
+  const chatMsgs = () => (S.feed || []).filter((e) => e.type === 'message' && e.payload?.text).slice().reverse();
   function chatUpdate(force) {
     const on = !!S.ride && !S.solo && amHost(); $('#chat-btn').hidden = !on; if (!on) { $('#chat').hidden = true; return; }
     const msgs = chatMsgs(), open = !$('#chat').hidden;

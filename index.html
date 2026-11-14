@@ -21,7 +21,10 @@
 <link rel="stylesheet" href="css/search.css">
 <link rel="stylesheet" href="css/flyer.css">
 <link rel="stylesheet" href="css/group.css">
+<link rel="stylesheet" href="css/layers.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
+<!-- if the first CDN is unreachable, load the same file (same hash) from a second CDN before the app starts -->
+<script src="js/sb-fallback.js"></script>
 </head>
 <body>
 <div id="device">
@@ -600,5 +603,6 @@
 <script src="js/search.js"></script>
 <script src="js/flyer.js"></script>
 <script src="js/group.js"></script>
+<script src="js/layers.js"></script>
 </body>
 </html>

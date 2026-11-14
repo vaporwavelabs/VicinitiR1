@@ -1,10 +1,11 @@
-const SHELL='viciniti-shell-v40', ASSETS='viciniti-assets-v1';
-const FILES=['./','./index.html','./css/app.css','./css/ui2.css','./css/radial.css','./css/search.css','./css/flyer.css','./css/group.css','./js/offline-map.js','./js/nav.js','./js/voice.js','./js/gauges.js','./js/app.js','./js/voice-tts.js','./js/westcoast.js','./js/ui2.js','./js/radial.js','./js/search.js','./js/flyer.js','./js/group.js'];for(let i=0;i<6;i++)FILES.push('./wb'+i+'.bin');FILES.push('./manifest.webmanifest','./icon-192.png','./icon-512.png','./avatars.webp');
+const SHELL='viciniti-shell-v41', ASSETS='viciniti-assets-v1';
+const FILES=['./','./index.html','./css/app.css','./css/ui2.css','./css/radial.css','./css/search.css','./css/flyer.css','./css/group.css','./js/offline-map.js','./js/nav.js','./js/voice.js','./js/gauges.js','./js/app.js','./js/voice-tts.js','./js/westcoast.js','./js/ui2.js','./js/radial.js','./js/search.js','./js/flyer.js','./js/group.js','./js/layers.js','./css/layers.css','./js/sb-fallback.js'];for(let i=0;i<6;i++)FILES.push('./wb'+i+'.bin');FILES.push('./manifest.webmanifest','./icon-192.png','./icon-512.png','./avatars.webp');
 self.addEventListener('install',e=>e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES).catch(()=>{})).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('viciniti-')&&![SHELL,ASSETS].includes(k)).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
  if(u.hostname.endsWith('supabase.co'))return;
  if(u.hostname.endsWith('overpass-api.de'))return;
+ if(u.origin===location.origin&&u.pathname.startsWith('/api/'))return;
  if(u.origin===location.origin&&u.pathname.includes('/speedometer/'))return;
  const lib=['unpkg.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','protomaps.github.io','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname);
  if(u.hostname==='tiles.openfreemap.org'&&u.pathname.startsWith('/fonts/'))return e.respondWith(caches.match(r).then(h=>h||fetch(r).then(res=>{if(res.ok){const c=res.clone();caches.open(ASSETS).then(x=>x.put(r,c));}return res;})));
