@@ -41,14 +41,14 @@ const path = require('path');
   await pg.evaluate(() => __V.go('home')); await pg.waitForTimeout(6500);
   const top = { sr: await box('#sr-btn'), prof: await box('.u2-prof'), info: await pg.evaluate(() => { const e = document.querySelector('.maplibregl-ctrl-attrib'); return !!e && getComputedStyle(e).display !== 'none'; }), credit: await pg.evaluate(() => document.getElementById('u2-credit').textContent) };
   check('magnifying glass top-left, profile top-right, info icon gone, map credit kept as small text', top.sr[0] === 12 && top.sr[1] === 12 && top.prof[0] === 390 - 12 - 48 && top.prof[1] === 12 && !top.info && /OpenStreetMap/.test(top.credit), top);
-  check('app starts on the COLOR-SAFE map look', (await pg.evaluate(() => __V.S.hudTheme)) === 'cb');
+  check('app starts on the LEMON map look', (await pg.evaluate(() => __V.S.hudTheme)) === 'lemon');
   await shot('search-home');
   const seq = [];
-  for (let i = 0; i < 10; i++) { await pg.click('#rl-ov'); await pg.waitForTimeout(350); seq.push(await pg.evaluate(() => __V.S.hudTheme)); }
+  for (let i = 0; i < 11; i++) { await pg.click('#rl-ov'); await pg.waitForTimeout(350); seq.push(await pg.evaluate(() => __V.S.hudTheme)); }
   const menuOpen = await pg.evaluate(() => { const o = document.getElementById('ovsheet'); return !!o && !o.hidden && o.getBoundingClientRect().height > 0; });
-  check('map colors button steps through every look and comes back round, without opening the menu', new Set(seq).size === 10 && seq[9] === 'cb' && seq[0] === 'clay' && !menuOpen, { seq, menuOpen });
+  check('map colors button steps through every look and comes back round, without opening the menu', new Set(seq).size === 11 && seq[10] === 'lemon' && seq[0] === 'cb' && !menuOpen, { seq, menuOpen });
   await pg.waitForTimeout(800);
-  check('the map itself changed back to color-safe', (await pg.evaluate(() => __V.S.map.hud())) === 'cb');
+  check('the map itself changed back to lemon', (await pg.evaluate(() => __V.S.map.hud())) === 'lemon');
 
   await pg.click('#sr-btn'); await pg.waitForTimeout(500);
   const pan = { box: await box('#sr-pan'), focus: await pg.evaluate(() => document.activeElement && document.activeElement.id), chips: await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-pan .sr-chips button')).map((b) => b.textContent.trim())) };
@@ -110,7 +110,7 @@ const path = require('path');
   check('WHITE 3D look: gray ground, white 3D buildings, solid lime route', clay.join() === '#c8c8c6,#b5e02c,7,,#fbfbfa', clay);
   await shot('look-clay');
   await pg.click('#sr-stop'); await pg.waitForTimeout(1500);
-  check('STOP NAVIGATING ends directions and the banner and buttons go back', await pg.evaluate(() => !__V.S.target && document.getElementById('sr-nav').hidden && document.getElementById('sr-trip').hidden && document.querySelector('#sr-btn').getBoundingClientRect().top < 20));
+  check('STOP NAVIGATING ends directions and the banner and buttons go back', await pg.evaluate(() => !__V.S.target && document.getElementById('sr-nav').hidden && document.getElementById('sr-trip').hidden && Math.round(document.querySelector('#u2-sos').getBoundingClientRect().top) === 12 && Math.round(document.querySelector('#sr-btn').getBoundingClientRect().top) === 70));
   check('no page errors', errs.length === 0, errs);
   await b.close();
   if (results.includes(false)) process.exit(1);

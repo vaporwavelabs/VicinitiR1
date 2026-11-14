@@ -1008,6 +1008,10 @@
   }
   function onGps(p) {
     const c = p.coords; const prev = S.lastPos; const now = Date.now();
+    // a much worse fix right after a good one is noise (buildings, tunnels); a jump no vehicle could make is a glitch
+    if (prev && c.accuracy > 80 && prev.acc && c.accuracy > prev.acc * 2 && now - prev.t < 12000) return;
+    if (prev && now - prev.t < 20000 && now > prev.t && Geo.distanceMeters(prev.lat, prev.lng, c.latitude, c.longitude) / ((now - prev.t) / 1000) > 95) return;
+    if (now - (S.lpT || 0) > 5000) { S.lpT = now; try { localStorage.setItem('lastPos', JSON.stringify([+c.latitude.toFixed(5), +c.longitude.toFixed(5), now])); } catch (_) {} }
     let speed = c.speed; if ((speed == null || isNaN(speed)) && prev) { const d = Geo.distanceMeters(prev.lat, prev.lng, c.latitude, c.longitude); speed = d / Math.max(0.5, (now - prev.t) / 1000); }
     speed = Math.max(0, speed || 0);
     if (prev) { const d = Geo.distanceMeters(prev.lat, prev.lng, c.latitude, c.longitude); if (d < 300) S.trip += d; }
@@ -1215,8 +1219,8 @@
   document.addEventListener('pointerdown', () => Voice.unlock(), { once: true });
   syncVoiceKeys();
 
-  const HUD_T = ['clay', 'holo', 'infra', 'night', 'std', 'amber', 'nvg', 'day', 'cb'], HUD_N = { clay: 'WHITE 3D', holo: 'HOLO', infra: 'INFRARED', night: 'NIGHT OPS', std: 'STANDARD', amber: 'AMBER NIGHT', nvg: 'NIGHT VISION', day: 'DAYLIGHT HI-VIS', cb: 'COLOR-SAFE' };
-  const HUD_HELP = { clay: 'White 3D model city on gray, with a lime route.', holo: 'Red hologram look.', infra: 'Thermal-style reds.', night: 'Warm low-glare night map.', std: 'Balanced blue map for most rides.', amber: 'Amber only: keeps your night vision after dark and on unlit back roads.', nvg: 'Green night-vision look: easy on the eyes in full darkness.', day: 'Light, high-contrast map for bright sun and glare on the screen.', cb: 'Blue/orange/yellow only: readable with red-green colorblindness.' };
+  const HUD_T = ['lemon', 'clay', 'holo', 'infra', 'night', 'std', 'amber', 'nvg', 'day', 'cb'], HUD_N = { lemon: 'LEMON', clay: 'WHITE 3D', holo: 'HOLO', infra: 'INFRARED', night: 'NIGHT OPS', std: 'STANDARD', amber: 'AMBER NIGHT', nvg: 'NIGHT VISION', day: 'DAYLIGHT HI-VIS', cb: 'COLOR-SAFE' };
+  const HUD_HELP = { lemon: 'Lemon-yellow map with white roads and a black route.', clay: 'White 3D model city on gray, with a lime route.', holo: 'Red hologram look.', infra: 'Thermal-style reds.', night: 'Warm low-glare night map.', std: 'Balanced blue map for most rides.', amber: 'Amber only: keeps your night vision after dark and on unlit back roads.', nvg: 'Green night-vision look: easy on the eyes in full darkness.', day: 'Light, high-contrast map for bright sun and glare on the screen.', cb: 'Blue/orange/yellow only: readable with red-green colorblindness.' };
   S.hudTheme = localStorage.getItem('hudTheme') || 'holo';
   function setHudTheme(t, announce) {
     if (!HUD_N[t]) t = 'holo'; S.hudTheme = t; localStorage.setItem('hudTheme', t);

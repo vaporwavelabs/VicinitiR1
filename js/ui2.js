@@ -17,8 +17,8 @@
   try {
     if (V.HUD_T && !V.HUD_T.includes('mono')) { V.HUD_T.unshift('mono'); V.HUD_N.mono = 'MONO'; if (V.HUD_HELP) V.HUD_HELP.mono = 'Light gray map, white roads, 3D buildings.'; }
     const ht = $('#hud-themes'); if (ht && !ht.querySelector('[data-hudt=mono]')) { const b = document.createElement('button'); b.dataset.hudt = 'mono'; b.textContent = 'MONO'; b.onclick = () => V.setHudTheme('mono', true); ht.prepend(b); }
-    // first run of this version starts on the color-safe look
-    if (!localStorage.getItem('ui3look')) { localStorage.setItem('ui3look', '1'); V.setHudTheme('cb'); } else V.setHudTheme(S.hudTheme);
+    // first run of this version starts on the lemon look
+    if (!localStorage.getItem('ui4look')) { localStorage.setItem('ui4look', '1'); V.setHudTheme('lemon'); } else V.setHudTheme(S.hudTheme);
   } catch (_) {}
 
   /* layout: map layer, right rail, bottom sheet */
@@ -50,6 +50,11 @@
     sl.addEventListener('click', (e) => { if (e.target === sl) { const c = $('#sos-cancel'); if (c) c.click(); } });
   })();
 
+  /* SOS button: top left, above the search button, whenever a ride is running */
+  const sosb = document.createElement('button'); sosb.type = 'button'; sosb.id = 'u2-sos'; sosb.textContent = 'SOS'; sosb.setAttribute('aria-label', 'Send SOS');
+  sosb.onclick = () => { tap(); const b = $('#btn-sos'); if (b) b.click(); };
+  dev.appendChild(sosb);
+
   /* units + header */
   const unit = () => (S.units === 'kmh' ? 'KM/H' : 'MPH');
   const spd = () => { const v = (S.me && S.me.speed) || 0; return Math.round(S.units === 'kmh' ? v * 3.6 : v * 2.23694); };
@@ -58,8 +63,7 @@
   const rcMode = (n) => n === 'rollcall' && !!S.ride && !S.solo;
   function head(n) {
     if (n === 'home' || n === 'ride' || rcMode(n)) {
-      H.innerHTML = `<div class='u2h'><b class='u2spd' id='u2-spd'>--</b><span class='u2u' id='u2-u'>${unit()}</span><div class='u2meta'><b id='u2-t'></b><small id='u2-s'></small></div>` + (n === 'ride' ? `<button type='button' class='u2sos' id='u2-sos'>SOS</button>` : `<button type='button' class='u2pill' id='u2-go'>RIDE</button>`) + `</div>`;
-      const sos = $('#u2-sos'); if (sos) sos.onclick = () => { const b = $('#btn-sos'); if (b) b.click(); };
+      H.innerHTML = `<div class='u2h'><b class='u2spd' id='u2-spd'>--</b><span class='u2u' id='u2-u'>${unit()}</span><div class='u2meta'><b id='u2-t'></b><small id='u2-s'></small></div>` + `<button type='button' class='u2pill' id='u2-go'>${n === 'ride' ? 'MENU' : 'RIDE'}</button></div>`;
       const g = $('#u2-go'); if (g) g.onclick = () => toggle();
     } else {
       H.innerHTML = `<div class='u2h u2g'><b class='u2ttl'>${TTL[n] || String(n).toUpperCase()}</b><button type='button' class='u2x' id='u2-x' aria-label='Close'>✕</button></div>`;
@@ -125,10 +129,13 @@
   }
   async function ensureMap() {
     if (S.map || U.mapBusy || riding() || !window.OfflineMap) return;
+    // nothing to centre on yet: give the first GPS answer a moment rather than opening on the wrong city
+    if (!S.me && !recalled() && U.gpsT && Date.now() - U.gpsT < 3000) return;
     U.mapBusy = true;
     try {
-      const c = S.me ? [S.me.lng, S.me.lat] : [-117.16, 32.72];
-      const m = await window.OfflineMap.create('map', { center: c, zoom: S.me ? 15 : 11, onlineFallbackUrl: localStorage.getItem('pmtiles') || null });
+      // open on the rider: the live fix if there is one, else where this phone last was; the fixed fallback is only for a first run with no GPS yet
+      const rc = recalled(), c = S.me ? [S.me.lng, S.me.lat] : rc ? [rc.lng, rc.lat] : [-117.16, 32.72];
+      const m = await window.OfflineMap.create('map', { center: c, zoom: S.me ? 15.5 : rc ? 14.5 : 11, onlineFallbackUrl: localStorage.getItem('pmtiles') || null });
       if (S.map || riding()) { try { m.remove(); } catch (_) {} }
       else {
         S.map = m; U.ownMap = true;
@@ -144,18 +151,33 @@
     try { const r = S.ride; if (r && r.meeting_lat != null) S.map.setMeetingSpot(r.meeting_lat, r.meeting_lng, r.meeting_label || 'MEET'); if (r && r.route_geojson) S.map.setRoute(r.route_geojson); } catch (_) {}
     try { V.camInit(); V.setHudTheme(S.hudTheme); } catch (_) {}
   }
-  function startGps() { if (U.watch != null || !navigator.geolocation) return; U.watch = navigator.geolocation.watchPosition(fix, () => {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 }); }
+  /* last known position, kept on this phone only, so the map can open where the rider is before GPS answers */
+  const recalled = () => { try { const a = JSON.parse(localStorage.getItem('lastPos') || 'null'); if (a && isFinite(a[0]) && isFinite(a[1])) return { lat: a[0], lng: a[1], t: a[2] || 0 }; } catch (_) {} return null; };
+  const remember = (lat, lng) => { const now = Date.now(); if (now - (U.remT || 0) < 5000) return; U.remT = now; try { localStorage.setItem('lastPos', JSON.stringify([+lat.toFixed(5), +lng.toFixed(5), now])); } catch (_) {} };
+  function startGps() {
+    if (U.watch != null || !navigator.geolocation) return; U.gpsT = Date.now();
+    // a quick rough answer first (cell / Wi-Fi, or a recent cached fix) so the map can jump to the rider at once, then the precise stream
+    try { navigator.geolocation.getCurrentPosition((p) => { if (!U.last) fix(p); }, () => {}, { enableHighAccuracy: false, maximumAge: 120000, timeout: 6000 }); } catch (_) {}
+    U.watch = navigator.geolocation.watchPosition(fix, () => {}, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
+  }
   function stopGps() { if (U.watch != null) { navigator.geolocation.clearWatch(U.watch); U.watch = null; } }
   function fix(p) {
     if (riding() || S.watch || S.demo) return;   // in a lobby the app's own watcher only uploads; this one keeps the map marker moving
-    const c = p.coords, L = U.last; let hd = c.heading, v = c.speed;
-    if ((v == null || isNaN(v)) && L) { const dt = (Date.now() - L.t) / 1000; v = dt > 0 ? hav(L, c) / dt : 0; }
+    const c = p.coords, L = U.last, now = Date.now(), acc = c.accuracy > 0 ? c.accuracy : 9999; let lat = c.latitude, lng = c.longitude, hd = c.heading, v = c.speed;
+    if (L) {
+      const dt = (now - L.t) / 1000, d = hav(L, c);
+      if (acc > 80 && L.acc && acc > L.acc * 2 && dt < 12) return;          // a much worse fix right after a good one is noise (buildings, tunnels)
+      if (dt > 0 && dt < 20 && d / dt > 95) return;                         // a jump no vehicle could make
+      if ((v == null || isNaN(v))) v = dt > 0 ? d / dt : 0;
+      // standing still, the reading wanders inside its own error: hold the marker steady instead of jittering
+      if ((v || 0) < 0.8 && d < Math.max(3, Math.min(acc, 30) * 0.5)) { lat = L.lat; lng = L.lng; v = 0; }
+    }
     v = Math.max(0, v || 0);
     if ((hd == null || isNaN(hd)) && L && v > 1) hd = brg(L, c);
     if (hd == null || isNaN(hd)) hd = (S.me && S.me.heading) || 0;
-    S.me = { lat: c.latitude, lng: c.longitude, speed: v, heading: hd, acc: c.accuracy, t: Date.now() };
-    U.last = { lat: c.latitude, lng: c.longitude, t: Date.now() };
-    try { if (S.map) S.map.setPosition(c.latitude, c.longitude, hd, { trail: false }); } catch (_) {}
+    S.me = { lat, lng, speed: v, heading: hd, acc: c.accuracy, t: now };
+    U.last = { lat, lng, t: now, acc, heading: hd }; remember(lat, lng);
+    try { if (S.map) S.map.setPosition(lat, lng, hd, { trail: false }); } catch (_) {}
     cam(!U.fixed); if (S.map) U.fixed = true; live();
   }
 
@@ -173,7 +195,7 @@
   function endRc() { U.rcOn = false; if (U.prevCam) { S.cam = U.prevCam; U.prevCam = null; } free(); }
   function syncRail() { $('#rl-pov').classList.toggle('on', S.cam === 'chase'); $('#rl-ori').classList.toggle('on', U.headUp); $('#rl-rc').classList.toggle('on', U.rcOn); }
   /* map colors button: each tap steps to the next map look, starting from COLOR-SAFE. Press and hold opens the overlay options. */
-  const LOOKS = ['cb', 'clay', 'mono', 'std', 'day', 'night', 'amber', 'nvg', 'holo', 'infra'];
+  const LOOKS = ['lemon', 'cb', 'clay', 'mono', 'std', 'day', 'night', 'amber', 'nvg', 'holo', 'infra'];
   const looks = () => { const have = V.HUD_T || []; return LOOKS.filter((t) => have.includes(t)).concat(have.filter((t) => !LOOKS.includes(t))); };
   function nextLook() { const L = looks(); if (!L.length) return; const t = L[(L.indexOf(S.hudTheme) + 1) % L.length]; V.setHudTheme(t); try { S.map && S.map.setHud(t); } catch (_) {} toast((V.HUD_N[t] || t) + ' · ' + (L.indexOf(t) + 1) + '/' + L.length, 1300); }
   (function () {
@@ -223,6 +245,7 @@
     liveCls();
     if (!U.screen || AUTH.includes(U.screen)) return;
     wrap(); live();
+    if (riding() && !S.me && U.last && Date.now() - U.last.t < 90000) S.me = { lat: U.last.lat, lng: U.last.lng, speed: 0, heading: U.last.heading || 0, acc: U.last.acc, t: U.last.t };
     try { if (S.map && S.map.hud && S.map.hud() !== S.hudTheme && S.map.map.getLayer('bg')) S.map.setHud(S.hudTheme); } catch (_) {}
     rec.hidden = !(S.map && S.camFree);
     if (!S.map && !U.mapBusy && !riding()) ensureMap();

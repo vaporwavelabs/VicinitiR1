@@ -138,3 +138,15 @@ body.ui2 #sos-slider .slider-track span{padding-right:26px}
 body.ui2 #sos-slider .slider-knob{left:4px;top:6px;height:52px;width:132px;border-radius:999px;font:900 16px/1 'Exo 2',sans-serif;letter-spacing:.06em;box-shadow:0 3px 10px rgba(0,0,0,.45);cursor:grab}
 body.ui2 #sos-slider #sos-cancel{flex:none;background:#fff;color:#0b0b0b;border:0;border-radius:999px;box-shadow:none;padding:19px 12px;width:100%;font:800 15px/1 'Exo 2',sans-serif;letter-spacing:.16em}
 @media (min-width:720px){body.ui2 #sos-slider{align-items:center}body.ui2 #sos-slider>*{width:min(440px,100%)}}
+
+/* ===== SOS: top left, above the search button, while a ride is running ===== */
+body.ui2 #u2-sos{position:fixed;left:12px;top:calc(var(--safe-t) + 12px);z-index:25;width:48px;height:48px;border-radius:50%;border:0;padding:0;display:none;place-items:center;
+  background:#e5342c;color:#fff;font:900 14px/1 'Exo 2',sans-serif;letter-spacing:.06em;box-shadow:0 4px 16px rgba(0,0,0,.28),0 0 0 3px rgba(229,52,44,.25);cursor:pointer}
+body.ui2.u2-live #u2-sos{display:grid}
+body.ui2.ui2-auth #u2-sos,body.ui2.u2-tall #u2-sos,body.ui2.sr-sumon #u2-sos{display:none!important}
+body.ui2.u2-live #sr-btn{top:calc(var(--safe-t) + 70px)}
+/* under the turn banner the two step down together */
+body.ui2.sr-navon #u2-sos{top:calc(var(--safe-t) + var(--nav-h,120px) + 18px)}
+body.ui2.sr-navon.u2-live #sr-btn{top:calc(var(--safe-t) + var(--nav-h,120px) + 76px)!important}
+/* LEMON map look: black rider arrow and pin so they read on yellow */
+body.hud-lemon .me-mark{border-bottom-color:#111!important;filter:drop-shadow(0 0 3px #fff)!important}

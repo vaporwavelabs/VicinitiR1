@@ -47,7 +47,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   const headTxt = await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' '));
   check('home: collapsed sheet shows speed, VICINITI, GPS status, RIDE', /MPH|KM\/H/.test(headTxt) && /VICINITI/.test(headTxt) && /GPS|LOCATING/.test(headTxt) && /RIDE/.test(headTxt), headTxt);
   check('home: speed uses the dot-matrix font', (await pg.evaluate(() => getComputedStyle(document.getElementById('u2-spd')).fontFamily)).includes('Doto') && boot.doto !== undefined);
-  check('map look defaults to COLOR-SAFE', (await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.hud()])).join() === 'cb,cb');
+  check('map look defaults to LEMON', (await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.hud(), __V.S.map.map.getPaintProperty('bg', 'background-color')])).join() === 'lemon,lemon,#f4ee8e');
 
   await pg.click('#u2-go'); await pg.waitForTimeout(700);
   const opened = await st(pg);
@@ -94,9 +94,9 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   await pg.click('#rl-ori'); await pg.waitForTimeout(700); const h2 = await pg.evaluate(() => UI2.headUp);
   check('orientation button toggles heading-up / north-up', h1 === !h0 && h2 === h0, { h0, h1, h2 });
   const lk = [];
-  for (let k = 0; k < 10; k++) { await pg.click('#rl-ov'); await pg.waitForTimeout(300); lk.push(await pg.evaluate(() => __V.S.hudTheme)); }
+  for (let k = 0; k < 11; k++) { await pg.click('#rl-ov'); await pg.waitForTimeout(300); lk.push(await pg.evaluate(() => __V.S.hudTheme)); }
   const ovOpen = await pg.evaluate(() => { const o = document.getElementById('ovsheet'); return !!o && !o.hidden && o.getBoundingClientRect().height > 0; });
-  check('map colors button cycles all 10 looks back to COLOR-SAFE without opening a menu', new Set(lk).size === 10 && lk[0] === 'clay' && lk[9] === 'cb' && !ovOpen, lk);
+  check('map colors button cycles all 11 looks back to LEMON without opening a menu', new Set(lk).size === 11 && lk[0] === 'cb' && lk[10] === 'lemon' && !ovOpen, lk);
   const tp = { sr: await box(pg, '#sr-btn'), prof: await box(pg, '.u2-prof'), info: await pg.evaluate(() => { const e = document.querySelector('.maplibregl-ctrl-attrib'); return !!e && getComputedStyle(e).display !== 'none'; }) };
   check('magnifying glass top-left, profile top-right, no info icon', tp.sr.shown && tp.sr.x < 40 && tp.prof.x > VP.width - 80 && !tp.info, tp);
   await pg.click('#sr-btn'); await pg.waitForTimeout(500);
@@ -117,7 +117,9 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   // ---------- F. Just Ride ----------
   await pg.evaluate(() => document.getElementById('btn-just-ride').click()); await pg.waitForTimeout(5000);
   const jr = { s: await st(pg), head: await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' ')), cluster: await box(pg, '#cluster-wrap'), canv: await pg.evaluate(() => document.querySelectorAll('#map canvas').length) };
-  check('Just Ride starts on the same map with the ride header and SOS', jr.s.scr === 'ride' && jr.s.state === 'peek' && /JUST RIDE/.test(jr.head) && /TRIP/.test(jr.head) && /SOS/.test(jr.head) && jr.canv === 1, jr.head);
+  check('Just Ride starts on the same map with the ride header', jr.s.scr === 'ride' && jr.s.state === 'peek' && /JUST RIDE/.test(jr.head) && /TRIP/.test(jr.head) && /MENU/.test(jr.head) && jr.canv === 1, jr.head);
+  const sosPos = { sos: await box(pg, '#u2-sos'), sr: await box(pg, '#sr-btn') };
+  check('SOS sits top left, directly above the search button', sosPos.sos.shown && sosPos.sr.shown && sosPos.sos.x === sosPos.sr.x && sosPos.sos.y < 30 && sosPos.sr.y >= sosPos.sos.y + sosPos.sos.h + 6, sosPos);
   check('old gauge cluster is gone', !jr.cluster || !jr.cluster.shown);
   await pg.click('#sh-grip'); await pg.waitForTimeout(900);
   const menu = { nav: await box(pg, '#nav-q'), sheet: await box(pg, '#sheet') };
@@ -133,7 +135,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   ({ ctx, pg, errs, bad } = await open(browser, VP));
   await pg.click('#btn-demo'); await pg.waitForTimeout(8000);
   const demo = { s: await st(pg), riders: await pg.evaluate(() => __V.S.members.size), head: await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' ')), markers: await pg.evaluate(() => document.querySelectorAll('#map .maplibregl-marker').length) };
-  check('demo ride: header shows speed, ride name, riders, trip, SOS', demo.s.scr === 'ride' && /\d+ (MPH|KM\/H)/.test(demo.head) && /5 RIDERS/.test(demo.head) && /TRIP/.test(demo.head) && /SOS/.test(demo.head), demo.head);
+  check('demo ride: header shows speed, ride name, riders, trip; SOS button is up', demo.s.scr === 'ride' && /\d+ (MPH|KM\/H)/.test(demo.head) && /5 RIDERS/.test(demo.head) && /TRIP/.test(demo.head) && (await box(pg, '#u2-sos')).shown, demo.head);
   check('demo ride: rider markers on the map', demo.markers >= 5, { markers: demo.markers });
   const sp1 = await pg.evaluate(() => [document.getElementById('u2-spd').textContent, __V.S.trip]); await pg.waitForTimeout(4000);
   const sp2 = await pg.evaluate(() => [document.getElementById('u2-spd').textContent, __V.S.trip]);

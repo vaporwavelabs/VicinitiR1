@@ -27,7 +27,10 @@ const path = require('path');
   check('the share sheet FLYER button opens the flyer maker, filled in from the ride', open.shown && open.title === 'Lupet' && /^Cavite to Manila · SATURDAY 11\/14\/26$/.test(open.line) && open.notes > 50 && open.style === 'top', open);
   const s0 = await sig();
   check('preview works before a photo is chosen: title on top, details at the bottom', s0.top > 400 && s0.bot > 150 && s0.mid < 40, s0);
-  await pg.setInputFiles('#fl-file', path.join(__dirname, 'shots', 'home.png')); await pg.waitForTimeout(1200);
+  // a fixed sample photo (dark blue-to-orange gradient) so the checks don't depend on what a map screenshot happens to look like
+  const sample = path.join(__dirname, 'shots', 'sample-photo.png');
+  fs2.writeFileSync(sample, Buffer.from((await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 900, 1200); g.addColorStop(0, '#10243f'); g.addColorStop(0.55, '#52608a'); g.addColorStop(1, '#b0562c'); x.fillStyle = g; x.fillRect(0, 0, 900, 1200); return c.toDataURL('image/png'); })).split(',')[1], 'base64'));
+  await pg.setInputFiles('#fl-file', sample); await pg.waitForTimeout(1200);
   const s1 = await sig();
   check('a chosen photo becomes the background with the text laid over it', s1.center.join() !== s0.center.join() && s1.top > 400 && s1.bot > 150 && (await pg.evaluate(() => !!Flyer.img && document.getElementById('fl-pick-t').textContent === 'CHANGE PHOTO')), s1);
   await pg.fill('#fl-tag', 'Pogi only ride out'); await pg.waitForTimeout(400); await save('flyer-top'); await pg.screenshot({ path: path.join(__dirname, 'shots', 'flyer-maker.png') });

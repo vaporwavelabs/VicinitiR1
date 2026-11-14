@@ -42,7 +42,7 @@
     h += `<path d='M-3.600 -106.500 L3.600 -106.500 L0 -100.500Z' fill='${C.north}'/>`;
     gS.innerHTML = h;
   })();
-  const LIGHT = ['mono', 'clay', 'day'], ink = () => (LIGHT.includes(S.hudTheme) ? '#111111' : '#ffffff');
+  const LIGHT = ['lemon', 'mono', 'clay', 'day'], ink = () => (LIGHT.includes(S.hudTheme) ? '#111111' : '#ffffff');
 
   /* ---------- what the view is centred on ---------- */
   function ref() {
