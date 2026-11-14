@@ -21,7 +21,8 @@ const path = require('path');
   const incoming = (uid, payload) => pg.evaluate(([u, p]) => { __V.S.feed.unshift({ id: 'r' + Math.random(), type: 'message', user_id: u, payload: p, created_at: new Date().toISOString() }); }, [uid, payload]);
   // position uploads are captured instead of being sent to the real backend
   const ups = [];
-  await ctx.route('**/rest/v1/positions**', (r) => { try { ups.push(JSON.parse(r.request().postData() || '{}')); } catch (_) {} r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); });
+  // uploads only (Overwatch also reads the table when the live link is down, which these tests block)
+  await ctx.route('**/rest/v1/positions**', (r) => { if (r.request().method() === 'GET') return r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }); try { ups.push(JSON.parse(r.request().postData() || '{}')); } catch (_) {} r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); });
   const writes = [];
   await ctx.route(/\/rest\/v1\/(ride_members|ride_events)/, (r) => { writes.push(r.request().method() + ' ' + new URL(r.request().url()).pathname.split('/').pop() + ' ' + (r.request().postData() || '')); r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); });
   await ctx.route('https://router.project-osrm.org/**', (r) => r.fulfill({ status: 503, body: '' }));
@@ -52,7 +53,7 @@ const path = require('path');
   await pg.click('#gc-btn'); await pg.waitForTimeout(500);
   const v0 = await pg.evaluate(() => ({ on: document.getElementById('gc-vis-b').getAttribute('aria-checked'), lock: document.getElementById('gc-vis-b').disabled, text: document.getElementById('gc-vis-t').textContent, must: __V.mustShare() }));
   const shared = ups.filter((u) => u.user_id === 'me' && u.ride_id === 'vis1' && Math.abs(u.lat - 32.716) < 0.01);
-  check('after joining, a rider is visible by default and their real position is being shared', v0.on === 'true' && !v0.lock && !v0.must && /can see where you are/.test(v0.text) && shared.length >= 1, { v0, uploads: ups.length });
+  check('after joining, a rider is visible by default and their real position is being shared', v0.on === 'true' && !v0.lock && !v0.must && /can see where you are/.test(v0.text) && shared.length >= 1, { v0, uploads: ups.length, ups: ups.slice(-3) });
   // ---- check-in only inside the roll call radius (meet spot is ~450 m away, radius 300 ft) ----
   await pg.click('#gc-x'); await pg.waitForTimeout(400);
   const far0 = await pg.evaluate(() => { const g = __V.checkInGate(); return { ok: g.ok, far: g.far, d: Math.round(g.d), R: Math.round(g.R), here: document.getElementById('btn-here').textContent, nav: !document.getElementById('gc-nav').hidden, navText: document.getElementById('gc-nav').textContent, navBg: getComputedStyle(document.getElementById('gc-nav')).backgroundColor }; });

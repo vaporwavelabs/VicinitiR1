@@ -57,6 +57,28 @@ the deployed site (54 checks: sign-in screens, sheet, rail, Just Ride, demo ride
 offline). Pass another URL to test a preview: `node tests/full.js https://…/`. They need network access to
 `unpkg.com` (MapLibre) and `tiles.openfreemap.org` (map tiles). Screenshots land in `tests/shots/`.
 
+## Overwatch (reliability)
+
+`js/overwatch.js` loads before the app and supervises the systems a group ride depends on. Each has a health check, a
+backup and a way back; incidents are logged on the phone and shown in Settings → OVERWATCH, and a status chip on the map
+says what is degraded.
+
+| System | Check | Backup / recovery |
+|---|---|---|
+| GPS | asks for a fix when the stream is quiet | rough network fix; stream restart; dead reckoning for 30 s (tunnels); standing still is not an alarm |
+| Accuracy | Kalman filter weighted by each fix's accuracy | wild fixes barely move the track; accuracy halo when worse than 12 m |
+| Sharing | one upload at a time, 10 s limit, round-trip time | newest position only waits; back-off 1–30 s; sent the moment signal returns; slower links get fewer uploads |
+| Live link | websocket state | fetches positions, events (SOS, start, chat) and ride status every 6 s; events de-duplicated; catch-up on wake |
+| Map | tile failures (8 of the last 10) | ~1,200 viewed tiles kept on the phone; backup street map (Esri) until the tile server answers again |
+
+The app asks for the phone's position as soon as it opens (before sign-in), so the map, meet distance and check-in have
+one from the start. `npm run test:overwatch` runs the failure scenarios (signal drop, latency, server errors, live link
+down, wake-up, GPS lost, tile server down, offline tiles).
+
+Satellite: LAYERS → SATELLITE uses Esri World Imagery (credited on the map, never saved for offline). Before a
+commercial launch, register a free ArcGIS Location Platform account and confirm the terms, or swap `SAT.url` in
+`js/layers.js` for a keyed provider.
+
 ## Voice pack
 
 `viciniti_piper_multilang.py` makes 64 clips per language. Copy its `viciniti_audio/<language>/*.mp3` into

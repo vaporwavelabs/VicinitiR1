@@ -41,6 +41,8 @@
   /* voice pack (js/piper.js): the recorded clip `k` in the rider's language when it is there, the spoken line `m` when it is not.
      Every line goes through one queue, so a turn prompt never talks over an SOS. */
   const cue = (k, m, o) => { const c = crit(k, o); if (!c && !$('#st-voice').checked) return; if (window.Piper) Piper.cue(k, m, o); else if (m) speakNow(m, o, c); };
+  // position uploads: one queue (js/overwatch.js) with time limits, back-off and send-when-back; straight to the database without it
+  const posSend = (row) => (window.Overwatch && Overwatch.sendPosition ? Overwatch.sendPosition(row) : sb.from('positions').upsert(row));
   const pk = (base, meters) => (window.Piper ? Piper.key(base, meters) : null);
   const vline = (k, en) => (window.Piper && Piper.line ? Piper.line(k) || en : en);   // a voice line in the rider's language
   const code = (n) => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < n; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
@@ -105,7 +107,7 @@
       const now = Date.now(), last = Math.max(S.lastUpsert || 0, S.lastLobbyUp || 0);
       if (!last || now - last < (S.tick ? 15000 : 40000) || now - Math.max(S.gpsT || 0, S.me.t || 0) > 120000) return;   // follows a real upload, and only while the GPS itself is still answering
       S.lastUpsert = S.lastLobbyUp = now;
-      sb.from('positions').upsert({ ride_id: S.ride.id, user_id: S.user.id, lat: S.me.lat, lng: S.me.lng, speed_mph: Geo.mpsToMph(S.me.speed || 0), heading: S.me.heading ?? null, accuracy_m: S.me.acc ?? null, battery: S.battery, recorded_at: new Date().toISOString() }).then(() => {}, () => {});
+      posSend({ ride_id: S.ride.id, user_id: S.user.id, lat: S.me.lat, lng: S.me.lng, speed_mph: Geo.mpsToMph(S.me.speed || 0), heading: S.me.heading ?? null, accuracy_m: S.me.acc ?? null, battery: S.battery, recorded_at: new Date().toISOString() }).then(() => {}, () => {});
     } catch (err) { console.warn(err); }
   }, 5000);
   // battery is known from the start (not only once a ride is rolling), so riders waiting at the meet show theirs too
@@ -777,12 +779,14 @@
     if (S.channel) sb.removeChannel(S.channel);
     const f = 'ride_id=eq.' + S.ride.id;
     S.channel = sb.channel('ride:' + S.ride.id)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'positions', filter: f }, (p) => { if (p.new?.user_id) { if (isHiddenPos(p.new)) S.positions.delete(p.new.user_id); else S.positions.set(p.new.user_id, Object.assign(p.new, { _rx: Date.now() })); } })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'positions', filter: f }, (p) => { window.Overwatch && Overwatch.rx(); if (p.new?.user_id) { if (isHiddenPos(p.new)) S.positions.delete(p.new.user_id); else S.positions.set(p.new.user_id, Object.assign(p.new, { _rx: Date.now() })); } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ride_members', filter: f }, async () => { await loadMembers(); const scr = $('.screen.active')?.dataset.screen; if (scr === 'lobby') renderLobby(); if (scr === 'groups') renderGroups(); renderRiders(); renderRollcall(); })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rides', filter: 'id=eq.' + S.ride.id }, (p) => { const was = S.ride.status; S.ride = p.new; syncDest(); if ($('.screen.active')?.dataset.screen === 'lobby') renderLobby(); if (p.new.status === 'cancelled') { toast('This ride was cancelled by the host', 5000); say('Ride cancelled'); } if (was !== 'live' && p.new.status === 'live') { fx('start'); startRideUI(); if (!(window.Waves && Waves.holding())) rideStartedCue(); } if (p.new.status === 'ended') showEnd(); })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_events', filter: f }, (p) => onEvent(p.new))
-      .subscribe((st) => $('#led-sync').classList.toggle('blue', st === 'SUBSCRIBED'));
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rides', filter: 'id=eq.' + S.ride.id }, (p) => { window.Overwatch && Overwatch.rx(); rideRow(p.new); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_events', filter: f }, (p) => { window.Overwatch && Overwatch.rx(); if (window.Overwatch && !Overwatch.seenEvent(p.new)) return; onEvent(p.new); })
+      .subscribe((st) => { $('#led-sync').classList.toggle('blue', st === 'SUBSCRIBED'); window.Overwatch && Overwatch.channel(st); });
   }
+  // a changed ride row, from the live link or fetched by Overwatch while the link is down
+  function rideRow(n) { if (!S.ride || !n || n.id !== S.ride.id) return; const was = S.ride.status; S.ride = n; syncDest(); if ($('.screen.active')?.dataset.screen === 'lobby') renderLobby(); if (n.status === 'cancelled') { toast('This ride was cancelled by the host', 5000); say('Ride cancelled'); } if (was !== 'live' && n.status === 'live') { fx('start'); startRideUI(); if (!(window.Waves && Waves.holding())) rideStartedCue(); } if (n.status === 'ended') showEnd(); }
   function onEvent(e) {
     const who = nameOf(e.user_id);
     if (e.type === 'sos') { S.sos = e; $('#led-sos').classList.add('bad'); const k = e.payload?.crash || e.payload?.kind === 'crash' ? 'rider_down' : e.payload?.kind === 'medical' ? 'medical' : 'sos'; cue(k, e.payload?.crash ? 'Possible crash. ' + who + ' may be down' : 'S O S from ' + who, { then: who }); showEmergency(e); }
@@ -859,7 +863,7 @@
   }
   // A hidden rider's row is overwritten with a marker (no real coordinates) so the last known spot disappears for everyone.
   const HIDDEN_ACC = -1, isHiddenPos = (p) => !p || p.accuracy_m === HIDDEN_ACC || p.lat == null;
-  async function blankMyPos() { if (!S.ride || S.demo || !S.user) return; S.positions.delete(S.user.id); try { await sb.from('positions').upsert({ ride_id: S.ride.id, user_id: S.user.id, lat: 0, lng: 0, speed_mph: null, heading: null, accuracy_m: HIDDEN_ACC, recorded_at: new Date().toISOString() }); } catch (err) { console.warn(err); } }
+  async function blankMyPos() { if (!S.ride || S.demo || !S.user) return; S.positions.delete(S.user.id); try { await posSend({ ride_id: S.ride.id, user_id: S.user.id, lat: 0, lng: 0, speed_mph: null, heading: null, accuracy_m: HIDDEN_ACC, recorded_at: new Date().toISOString() }); } catch (err) { console.warn(err); } }
   async function setVisible(on) {
     if (!S.ride) return false;
     if (!on && mustShare()) return false;
@@ -879,8 +883,9 @@
     if (S.lobbyWatch != null || !shouldShareLobby()) return;
     S.lobbyWatch = navigator.geolocation.watchPosition(async (p) => {
       const c = p.coords; S.gpsT = Date.now(); S.me = { lat: c.latitude, lng: c.longitude, speed: c.speed || 0, heading: c.heading, acc: c.accuracy, t: Date.now() };
+      if (S.ride && S.lobbyRideId !== S.ride.id) { S.lobbyRideId = S.ride.id; S.lastLobbyUp = 0; }   // a new ride shares at once: the 15 s spacing is per ride
       if (Date.now() - S.lastLobbyUp < 15000 || !S.ride || !sb || !S.user) return; S.lastLobbyUp = Date.now();
-      await sb.from('positions').upsert({ ride_id: S.ride.id, user_id: S.user.id, lat: c.latitude, lng: c.longitude, accuracy_m: c.accuracy, battery: S.battery, recorded_at: new Date().toISOString() });
+      await posSend({ ride_id: S.ride.id, user_id: S.user.id, lat: c.latitude, lng: c.longitude, accuracy_m: c.accuracy, battery: S.battery, recorded_at: new Date().toISOString() });
       autoCheckIn();
     }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
   }
@@ -1083,17 +1088,20 @@
     const c = p.coords; const prev = S.lastPos; const now = Date.now(); S.gpsT = now;
     // a much worse fix right after a good one is noise (buildings, tunnels); a jump no vehicle could make is a glitch
     if (prev && c.accuracy > 80 && prev.acc && c.accuracy > prev.acc * 2 && now - prev.t < 12000) return;
-    if (prev && now - prev.t < 20000 && now > prev.t && Geo.distanceMeters(prev.lat, prev.lng, c.latitude, c.longitude) / ((now - prev.t) / 1000) > 95) return;
+    // timed by when each fix was taken, not when it arrived (a fix can arrive late); a fix older than the one in hand is not news
+    const ft = p.timestamp || now, fdt = prev ? (ft - (prev.ft || prev.t)) / 1000 : 1;
+    if (prev && fdt <= 0) return;
+    if (prev && fdt < 20 && Math.max(0, Geo.distanceMeters(prev.lat, prev.lng, c.latitude, c.longitude) - (prev.acc || 0) - (c.accuracy || 0)) / fdt > 95) return;   // a move within the two fixes' own error is not a jump (a rough start fix, then a precise one)
     if (now - (S.lpT || 0) > 5000) { S.lpT = now; try { localStorage.setItem('lastPos', JSON.stringify([+c.latitude.toFixed(5), +c.longitude.toFixed(5), now])); } catch (_) {} }
     let speed = c.speed; if ((speed == null || isNaN(speed)) && prev) { const d = Geo.distanceMeters(prev.lat, prev.lng, c.latitude, c.longitude); speed = d / Math.max(0.5, (now - prev.t) / 1000); }
     speed = Math.max(0, speed || 0);
     if (prev) { const d = Geo.distanceMeters(prev.lat, prev.lng, c.latitude, c.longitude); if (d < 300) S.trip += d; }
     let heading = c.heading; if ((heading == null || isNaN(heading)) && prev && speed > 1) heading = Geo.bearing(prev.lat, prev.lng, c.latitude, c.longitude);
-    S.me = { lat: c.latitude, lng: c.longitude, speed, heading, acc: c.accuracy, alt: c.altitude, t: now }; S.lastPos = S.me; if (S.track.length === 0 || now - S.track[S.track.length - 1][2] > 3000) S.track.push([c.longitude, c.latitude, now]);
+    S.me = { lat: c.latitude, lng: c.longitude, speed, heading, acc: c.accuracy, alt: c.altitude, t: now, ft }; S.lastPos = S.me; if (S.track.length === 0 || now - S.track[S.track.length - 1][2] > 3000) S.track.push([c.longitude, c.latitude, now]);
     S.top = Math.max(S.top, speed); if (speed > 0.5) { S.speedSum += speed; S.speedN++; } if (c.altitude != null && (c.altitudeAccuracy == null || c.altitudeAccuracy < 20)) elevStep(c.altitude);
     $('#led-gps').classList.add('on'); S.map && S.map.setPosition(c.latitude, c.longitude, heading);
     navUpdate(); hudTape();
-    if (sb && !S.demo && !S.solo && shouldShareLobby() && now - S.lastUpsert > 2000) { S.lastUpsert = now; sb.from('positions').upsert({ ride_id: S.ride.id, user_id: S.user.id, lat: c.latitude, lng: c.longitude, speed_mph: Geo.mpsToMph(speed), heading, accuracy_m: c.accuracy, battery: S.battery, recorded_at: new Date().toISOString() }).then(({ error }) => $('#led-sync').classList.toggle('blue', !error)); }
+    if (sb && !S.demo && !S.solo && shouldShareLobby() && now - S.lastUpsert > 2000) { S.lastUpsert = now; posSend({ ride_id: S.ride.id, user_id: S.user.id, lat: c.latitude, lng: c.longitude, speed_mph: Geo.mpsToMph(speed), heading, accuracy_m: c.accuracy, battery: S.battery, recorded_at: new Date().toISOString() }).then(({ error }) => $('#led-sync').classList.toggle('blue', !error)); }
   }
   function leaderId() {
     const me = S.members.get(S.user?.id); if (me?.subgroup_id) { for (const m of S.members.values()) if (m.subgroup_id === me.subgroup_id && m.role === 'subhost') return m.user_id; }
@@ -2176,7 +2184,7 @@
   if (qs.get('ride')) S.openRide = qs.get('ride');
   const pm = location.pathname.match(/^\/i\/([A-Za-z0-9]{3,8})/); if (pm) { localStorage.setItem('pendingJoin', pm[1].toUpperCase()); history.replaceState(null, '', '/'); }
   if (qs.get('join') || qs.get('ride')) history.replaceState(null, '', location.pathname + location.hash);
-  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
+  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
   boot();
 })();
 ;

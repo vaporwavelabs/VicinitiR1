@@ -28,7 +28,7 @@
   const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null || typeof v !== typeof d ? d : v; } catch (_) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
 
-  const DEF = { trails: true, spread: true, roads: true, fire: true, pins: true, fuel: true, signal: true };
+  const DEF = { sat: false, trails: true, spread: true, roads: true, fire: true, pins: true, fuel: true, signal: true };
   const L = window.Layers = { on: Object.assign({}, DEF, lsGet('lyOn', {})), trails: new Map(), haz: null, hazAt: 0, hazBox: null, warned: new Map(), open: false };
   const saveOn = () => lsSet('lyOn', L.on);
   const inGroup = () => !!S.ride && !S.solo;
@@ -265,9 +265,35 @@
     } catch (e) { console.warn('layers', e); return false; }
   }
   const fc = (features) => ({ type: 'FeatureCollection', features });
+  /* ================= SATELLITE =================
+     Photo map (Esri World Imagery) under the roads, labels and the app's own layers: a hybrid view. Flat building
+     shapes and 3D blocks are hidden while it is on, so the photo shows the ground as it is. Tiles are only viewed,
+     never saved for offline use (Esri's terms), and the source is credited on the map. */
+  const SAT = { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', credit: 'Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community' };
+  L.SAT = SAT;
+  const BLD = ['buildings', 'buildings-3d', 'buildings-edge'];
+  function satellite(m) {
+    try {
+      const on = !!L.on.sat, has = !!m.getLayer('ly-sat');
+      if (on && !has) {
+        if (!m.getSource('ly-sat')) m.addSource('ly-sat', { type: 'raster', tiles: [SAT.url], tileSize: 256, maxzoom: 19, attribution: SAT.credit });
+        const ls = m.getStyle().layers, i = ls.findIndex((l) => /^(road-|boundaries)/.test(l.id) || l.type === 'symbol');
+        m.addLayer({ id: 'ly-sat', type: 'raster', source: 'ly-sat', paint: { 'raster-opacity': 1, 'raster-fade-duration': 150 } }, i >= 0 ? ls[i].id : undefined);
+      }
+      if (!on && has) m.removeLayer('ly-sat');
+      // buildings: hidden while the photo is on (their visibility before is remembered and put back after)
+      for (const id of BLD) if (m.getLayer(id)) {
+        if (on) { L.bld = L.bld || {}; if (!(id in L.bld)) L.bld[id] = m.getLayoutProperty(id, 'visibility') || 'visible'; if (m.getLayoutProperty(id, 'visibility') !== 'none') m.setLayoutProperty(id, 'visibility', 'none'); }
+        else if (L.bld && id in L.bld) { m.setLayoutProperty(id, 'visibility', L.bld[id]); delete L.bld[id]; }
+      }
+      document.body.classList.toggle('ly-sat', on);
+      if (window.Overwatch && Overwatch.credit) Overwatch.credit();
+    } catch (_) {}
+  }
   function draw() {
     const m = S.map && S.map.map; if (!m) return;
     if (m.isStyleLoaded && !m.isStyleLoaded() && !m.getSource('ly-pin')) return;
+    satellite(m);
     if (!ensure(m)) return;
     const set = (s, f) => { try { m.getSource(s).setData(fc(f)); } catch (_) {} };
     set('ly-trail', L.on.trails ? trailData() : []);
@@ -287,6 +313,7 @@
   btn.innerHTML = `<svg ${SV}><rect x='3' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='3' width='7' height='7' rx='1.5'/><rect x='3' y='14' width='7' height='7' rx='1.5'/><path d='M17.5 14.5v6M14.5 17.5h6'/></svg>`;
   if (!host) rail.prepend(btn);
   const ROWS = [
+    ['sat', 'SATELLITE', 'Photo map under the roads · Esri World Imagery'],
     ['trails', 'RIDER TRAILS', 'The last 15 minutes behind every rider'],
     ['spread', 'GROUP SPREAD', 'Ring round the group · red past 1 mile'],
     ['fuel', 'FUEL RANGE', 'How far the lowest tank can still go'],

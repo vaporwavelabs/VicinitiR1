@@ -108,11 +108,12 @@ const path = require('path');
     r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }); });
   await ctx.route('**/realtime/**', (r) => r.abort());
   await pg.goto('http://localhost:8080/'); await pg.waitForTimeout(3500);
+  await ctx.setGeolocation({ latitude: 32.7200, longitude: -117.1600 }); await pg.waitForTimeout(600);   // the rider is at the meet spot when the ride starts
   await pg.evaluate(() => { const S = __V.S; S.demo = false; S.solo = false; S.user = { id: 'me' }; S.feed = []; S.battery = 0.42;
     S.ride = { id: 'live1', name: 'Canyon Run', code: 'ABC123', host_id: 'lead', status: 'live', radius_ft: 300, meeting_lat: 32.72, meeting_lng: -117.16, meeting_label: 'Coffee stop' };
     S.members.clear(); S.members.set('me', { user_id: 'me', role: 'rider', status: 'synced', profile: { display_name: 'You' } }); S.members.set('lead', { user_id: 'lead', role: 'host', status: 'synced', profile: { display_name: 'Marcus Lee' } });
     S.positions.clear(); S.positions.set('lead', { user_id: 'lead', lat: 32.7203, lng: -117.1600, _rx: Date.now() + 3600e3 }); __V.startRideUI(); });
-  await pg.waitForTimeout(2500); await ctx.setGeolocation({ latitude: 32.7200, longitude: -117.1600 }); await pg.waitForTimeout(3500);
+  await pg.waitForTimeout(6000);
   const up0 = ups.filter(Boolean).slice(-1)[0] || {};
   check('position uploads now carry the phone battery level', ups.length >= 1 && Math.abs(up0.lat - 32.72) < 0.001 && (up0.battery === 0.42 || typeof up0.battery === 'number'), { n: ups.length, up0 });
   const n0 = ups.length; await pg.waitForTimeout(19000);

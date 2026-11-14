@@ -168,7 +168,7 @@
     if (L) {
       const dt = (now - L.t) / 1000, d = hav(L, c);
       if (acc > 80 && L.acc && acc > L.acc * 2 && dt < 12) return;          // a much worse fix right after a good one is noise (buildings, tunnels)
-      if (dt > 0 && dt < 20 && d / dt > 95) return;                         // a jump no vehicle could make
+      if (dt > 0 && dt < 20 && Math.max(0, d - (L.acc < 9999 ? L.acc : 0) - (acc < 9999 ? acc : 0)) / dt > 95) return;   // a move within the two fixes' own error is not a jump                         // a jump no vehicle could make
       if ((v == null || isNaN(v))) v = dt > 0 ? d / dt : 0;
       // standing still, the reading wanders inside its own error: hold the marker steady instead of jittering
       if ((v || 0) < 0.8 && d < Math.max(3, Math.min(acc, 30) * 0.5)) { lat = L.lat; lng = L.lng; v = 0; }
