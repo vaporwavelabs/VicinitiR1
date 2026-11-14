@@ -19,8 +19,7 @@ const path = require('path');
   await pg.evaluate(() => __V.go('home')); await pg.waitForTimeout(7000);
   const c1 = await centre(pg);
   check('with no GPS answer the map opens at the last known position (Manila here), zoomed in', Math.abs(c1[0] - 14.6) < 0.02 && Math.abs(c1[1] - 120.984) < 0.02 && c1[2] >= 14, c1);
-  check('the app starts on the LEMON map look', (await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.map.getPaintProperty('bg', 'background-color'), __V.S.map.map.getPaintProperty('route-line', 'line-color')])).join() === 'lemon,#f4ee8e,#111111');
-  await pg.screenshot({ path: path.join(__dirname, 'shots', 'lemon-map.png') });
+  check('the app starts on the WHITE 3D map look and the lemon look is gone', (await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.map.getPaintProperty('bg', 'background-color'), __V.HUD_T.includes('lemon'), !!document.querySelector('[data-hudt=lemon]')])).join() === 'clay,#c8c8c6,false,false');
   check('no page errors (no GPS)', errs.length === 0, errs); await ctx.close();
 
   // ---- 2. GPS available: the map starts on the rider even if the remembered place is elsewhere ----

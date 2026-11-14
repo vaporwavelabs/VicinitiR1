@@ -148,5 +148,3 @@ body.ui2.u2-live #sr-btn{top:calc(var(--safe-t) + 70px)}
 /* under the turn banner the two step down together */
 body.ui2.sr-navon #u2-sos{top:calc(var(--safe-t) + var(--nav-h,120px) + 18px)}
 body.ui2.sr-navon.u2-live #sr-btn{top:calc(var(--safe-t) + var(--nav-h,120px) + 76px)!important}
-/* LEMON map look: black rider arrow and pin so they read on yellow */
-body.hud-lemon .me-mark{border-bottom-color:#111!important;filter:drop-shadow(0 0 3px #fff)!important}

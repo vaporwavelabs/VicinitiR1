@@ -173,7 +173,7 @@
   /* ---------- back to my location ---------- */
   loc.onclick = () => {
     tap(); if (!S.me || S.me.lat == null) return toast('WAITING FOR GPS', 1500);
-    if (window.Radial && window.Radial.on && window.Radial.toggle) window.Radial.toggle();   // leave the roll call disc for the plain map
+    if (window.Radial && window.Radial.on && window.Radial.showMap) window.Radial.showMap();   // leave the roll call disc for the plain map
     S.camFocus = null; S.ovFocus = null; S.camFree = false;
     const m = S.map && S.map.map; if (!m) return;
     try { if (S.tick && V.applyCam) V.applyCam(true); else m.easeTo({ center: [S.me.lng, S.me.lat], zoom: Math.max(m.getZoom(), 15.5), duration: 700 }); } catch (_) {}
@@ -194,7 +194,7 @@
     try {
       const r = S.ride, atMeet = gate.what === 'meet spot';
       const t = atMeet ? { lat: r.meeting_lat, lng: r.meeting_lng, label: r.meeting_label || 'MEET SPOT', kind: 'meet' } : { lat: gate.ref.lat, lng: gate.ref.lng, label: 'LEADER', kind: 'leader' };
-      if (window.Radial && window.Radial.on && window.Radial.toggle) window.Radial.toggle();
+      if (window.Radial && window.Radial.on && window.Radial.showMap) window.Radial.showMap();
       // turn-by-turn runs in the ride view, so open it first if the rider is still in the lobby
       if (!S.tick && V.startRideUI) { const last = S.me && S.me.lat != null ? Object.assign({}, S.me) : null; await V.startRideUI(); if (last && !(S.me && S.me.lat != null)) S.me = last; }
       if (!(await until(() => S.me && S.me.lat != null && S.map, 15000))) return toast('No GPS fix yet. Try again in a moment.', 3000);

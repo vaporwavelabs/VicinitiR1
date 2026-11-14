@@ -47,7 +47,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   const headTxt = await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' '));
   check('home: collapsed sheet shows speed, VICINITI, GPS status, RIDE', /MPH|KM\/H/.test(headTxt) && /VICINITI/.test(headTxt) && /GPS|LOCATING/.test(headTxt) && /RIDE/.test(headTxt), headTxt);
   check('home: speed uses the dot-matrix font', (await pg.evaluate(() => getComputedStyle(document.getElementById('u2-spd')).fontFamily)).includes('Doto') && boot.doto !== undefined);
-  check('map look defaults to LEMON', (await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.hud(), __V.S.map.map.getPaintProperty('bg', 'background-color')])).join() === 'lemon,lemon,#f4ee8e');
+  check('map look defaults to WHITE 3D', (await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.hud(), __V.S.map.map.getPaintProperty('bg', 'background-color')])).join() === 'clay,clay,#c8c8c6');
 
   await pg.click('#u2-go'); await pg.waitForTimeout(700);
   const opened = await st(pg);
@@ -83,20 +83,25 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   check('dragging the grip down collapses it', (await st(pg)).state === 'peek', await st(pg));
 
   // ---------- D. right rail ----------
-  const cam0 = await pg.evaluate(() => __V.S.cam);
-  await pg.click('#rl-pov'); await pg.waitForTimeout(1800);
-  const cam1 = await pg.evaluate(() => [__V.S.cam, Math.round(__V.S.map.map.getPitch())]);
-  await pg.click('#rl-pov'); await pg.waitForTimeout(1800);
-  const cam2 = await pg.evaluate(() => [__V.S.cam, Math.round(__V.S.map.map.getPitch())]);
-  check('POV button switches bird\'s-eye / 3D follow', cam1[0] !== cam0 && cam2[0] === cam0 && cam1[1] !== cam2[1], { cam0, cam1, cam2 });
+  // view button: bird's-eye → 3D follow → orbit → …
+  const views = [];
+  for (let k = 0; k < 3; k++) { await pg.click('#rl-pov'); await pg.waitForTimeout(1900); views.push(await pg.evaluate(() => (UI2.orbit ? 'orbit' : __V.S.cam) + ':' + Math.round(__V.S.map.map.getPitch()))); }
+  check('view button steps bird\'s-eye, 3D follow and orbit', views.slice().sort().join() === 'bird:0,chase:60,orbit:55', views);
+  await pg.evaluate(() => { while (!UI2.orbit) document.getElementById('rl-pov').click(); }); await pg.waitForTimeout(1500);
+  const o1 = await pg.evaluate(() => __V.S.map.map.getBearing()); await pg.waitForTimeout(2000);
+  const o2 = await pg.evaluate(() => { const m = __V.S.map.map, p = m.project([__V.S.me.lng, __V.S.me.lat]); return { b: m.getBearing(), x: Math.round(p.x), y: Math.round(p.y) }; });
+  const turned = ((o2.b - o1 + 540) % 360) - 180;
+  check('orbit view turns slowly round the rider, who stays in the middle of the visible map', turned > 4 && turned < 16 && Math.abs(o2.x - 195) < 12 && o2.y > 250 && o2.y < 450, { turned: +turned.toFixed(1), o2 });
+  await pg.click('#gc-me'); await pg.waitForTimeout(1200);
+  check('the locate button ends the orbit', await pg.evaluate(() => !UI2.orbit && !__V.S.camFree));
   const h0 = await pg.evaluate(() => UI2.headUp);
   await pg.click('#rl-ori'); await pg.waitForTimeout(700); const h1 = await pg.evaluate(() => UI2.headUp);
   await pg.click('#rl-ori'); await pg.waitForTimeout(700); const h2 = await pg.evaluate(() => UI2.headUp);
   check('orientation button toggles heading-up / north-up', h1 === !h0 && h2 === h0, { h0, h1, h2 });
   const lk = [];
-  for (let k = 0; k < 11; k++) { await pg.click('#rl-ov'); await pg.waitForTimeout(300); lk.push(await pg.evaluate(() => __V.S.hudTheme)); }
+  for (let k = 0; k < 10; k++) { await pg.click('#rl-ov'); await pg.waitForTimeout(300); lk.push(await pg.evaluate(() => __V.S.hudTheme)); }
   const ovOpen = await pg.evaluate(() => { const o = document.getElementById('ovsheet'); return !!o && !o.hidden && o.getBoundingClientRect().height > 0; });
-  check('map colors button cycles all 11 looks back to LEMON without opening a menu', new Set(lk).size === 11 && lk[0] === 'cb' && lk[10] === 'lemon' && !ovOpen, lk);
+  check('map colors button cycles all 10 looks back to WHITE 3D without opening a menu', new Set(lk).size === 10 && lk[0] === 'cb' && lk[9] === 'clay' && !ovOpen, lk);
   const tp = { sr: await box(pg, '#sr-btn'), prof: await box(pg, '.u2-prof'), info: await pg.evaluate(() => { const e = document.querySelector('.maplibregl-ctrl-attrib'); return !!e && getComputedStyle(e).display !== 'none'; }) };
   check('magnifying glass top-left, profile top-right, no info icon', tp.sr.shown && tp.sr.x < 40 && tp.prof.x > VP.width - 80 && !tp.info, tp);
   await pg.click('#sr-btn'); await pg.waitForTimeout(500);

@@ -16,7 +16,7 @@
   const tap = () => { try { V.fx('tap'); } catch (_) {} };
   const C = { here: '#22c55e', come: '#f08a24', sos: '#ef4444', me: '#22c55e', idle: '#8e8e93', north: '#f08a24' };
 
-  const ROSE = 'u2-rose';
+  const ROSE = 'u2-rose', ORBIT_DPS = 4.5, REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const R = window.Radial = { on: false, map: false, sel: null, max: 0, rot: 0, hist: new Map(), anchors: new Map(), pins: new Map(), last: 0 };
 
   /* ---------- DOM ---------- */
@@ -35,14 +35,30 @@
   /* ---------- static disc: rings, compass ticks, N/E/S/W ---------- */
   // The disc is see-through: only its lines are drawn, in an ink colour that follows the map look (dark on light maps, light on dark).
   (function disc() {
-    let h = `<circle r='108' fill='${C.here}' fill-opacity='.09' stroke='currentColor' stroke-opacity='.55' stroke-width='.4'/><circle r='98' fill='${C.here}' fill-opacity='.07'/>`;
+    let h = `<circle r='108' fill='currentColor' fill-opacity='.1' stroke='currentColor' stroke-opacity='.7' stroke-width='.45'/><circle r='98' fill='currentColor' fill-opacity='.07'/>`;
     for (let r = 8; r <= 88; r += 8) h += `<circle r='${r}' fill='none' stroke='currentColor' stroke-opacity='${r % 32 === 0 ? 0.62 : 0.42}' stroke-width='${r % 32 === 0 ? 0.5 : 0.36}'/>`;
     for (let a = 0; a < 360; a += 5) { const maj = a % 30 === 0, r1 = maj ? 90.5 : 93.5; h += `<line x1='0' y1='-${r1}' x2='0' y2='-98' stroke='currentColor' stroke-opacity='${maj ? 1 : 0.75}' stroke-width='${maj ? 0.95 : 0.5}' transform='rotate(${a})'/>`; }
-    ['N', 'E', 'S', 'W'].forEach((c, i) => { h += `<text transform='rotate(${i * 90}) translate(0,-78)' text-anchor='middle' font-family='"Exo 2",sans-serif' font-weight='800' font-size='10' fill='${i ? 'currentColor' : C.north}'>${c}</text>`; });
-    h += `<path d='M-3.600 -106.500 L3.600 -106.500 L0 -100.500Z' fill='${C.north}'/>`;
+    ['N', 'E', 'S', 'W'].forEach((c, i) => { h += `<text transform='rotate(${i * 90}) translate(0,-78)' text-anchor='middle' font-family='"Exo 2",sans-serif' font-weight='800' font-size='10' ${i ? `fill='currentColor'` : `style='fill:var(--rd-n)'`}>${c}</text>`; });
+    h += `<path d='M-3.600 -106.500 L3.600 -106.500 L0 -100.500Z' style='fill:var(--rd-n)'/>`;
     gS.innerHTML = h;
   })();
-  const LIGHT = ['lemon', 'mono', 'clay', 'day'], ink = () => (LIGHT.includes(S.hudTheme) ? '#111111' : '#ffffff');
+  /* Radius colour: the complement of the map's own background (opposite hue), dark on a light map and bright on a dark
+     one, so the radius always stands out. A grey map has no hue to oppose, so it gets deep blue (light) or yellow (dark). */
+  const parseCol = (c) => { c = String(c || '').trim(); let m = c.match(/^#([0-9a-f]{6})$/i); if (m) { const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; } m = c.match(/^#([0-9a-f]{3})$/i); if (m) return m[1].split('').map((x) => parseInt(x + x, 16)); m = c.match(/rgba?\(([^)]+)\)/); return m ? m[1].split(',').slice(0, 3).map(Number) : null; };
+  const hslHex = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+  function tone() {
+    const m = S.map && S.map.map; let bg = null; try { bg = m && m.getLayer('bg') ? parseCol(m.getPaintProperty('bg', 'background-color')) : null; } catch (_) {}
+    const [rr, gg, bb] = (bg || [20, 22, 30]).map((v) => v / 255), mx = Math.max(rr, gg, bb), mn = Math.min(rr, gg, bb), l = (mx + mn) / 2, d = mx - mn, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    let h = 0; if (d) { h = mx === rr ? ((gg - bb) / d) % 6 : mx === gg ? (bb - rr) / d + 2 : (rr - gg) / d + 4; h = (h * 60 + 360) % 360; }
+    const light = 0.2126 * rr + 0.7152 * gg + 0.0722 * bb > 0.45, hue = s < 0.12 ? (light ? 222 : 52) : (h + 180) % 360, c = hslHex(hue, light ? 0.92 : 0.96, light ? 0.33 : 0.63);
+    // north stays orange unless the radius itself came out orange; then it switches to plain black or white
+    return { c, light, hue, north: Math.abs(((hue - 30 + 540) % 360) - 180) < 40 ? (light ? '#111111' : '#ffffff') : C.north, key: c + (light ? 'L' : 'D') };
+  }
+  function applyTone() {
+    const t = tone(); if (R.tone && R.tone.key === t.key) return R.tone; R.tone = t;
+    const st = document.body.style; st.setProperty('--rd-ink', t.c); st.setProperty('--rd-glow', t.light ? '#ffffff' : '#000000'); st.setProperty('--rd-paper', t.light ? '#ffffff' : '#000000'); st.setProperty('--rd-n', t.north);
+    document.body.classList.toggle('rd-light', t.light); return t;
+  }
 
   /* ---------- what the view is centred on ---------- */
   function ref() {
@@ -123,7 +139,7 @@
     R.refKey = rf.meet ? 'm' : 'l';
 
     const me = list.find((x) => x.me), seen = new Set(['#ref']);
-    let h = `<circle r='${(rOf(rf.R) * 100).toFixed(1)}' fill='${C.here}' fill-opacity='.22' stroke='${C.here}' stroke-opacity='.9' stroke-width='.6' stroke-dasharray='2 1.600'/>`;
+    let h = `<circle r='${(rOf(rf.R) * 100).toFixed(1)}' fill='currentColor' fill-opacity='.2' stroke='currentColor' stroke-opacity='.9' stroke-width='.6' stroke-dasharray='2 1.600'/>`;
     if (me && me.has && !me.here) {
       const a0 = (me.b - 20) * D2R, a1 = (me.b + 20) * D2R;
       h += `<path d='M0 0 L${(100 * Math.sin(a0)).toFixed(1)} ${(-100 * Math.cos(a0)).toFixed(1)} A100 100 0 0 1 ${(100 * Math.sin(a1)).toFixed(1)} ${(-100 * Math.cos(a1)).toFixed(1)}Z' fill='currentColor' fill-opacity='.07'/>`;
@@ -192,7 +208,8 @@
     const bearing = ((-R.rot % 360) + 540) % 360 - 180, key = [rf.lat.toFixed(5), rf.lng.toFixed(5), bearing.toFixed(0), zoom.toFixed(1), off.join()].join('|');
     if (key === R.camKey) return; R.camKey = key; R.z0 = zoom;
     try { if (m.getLayer('buildings-3d')) m.setLayoutProperty('buildings-3d', 'visibility', 'visible'); } catch (_) {}
-    try { m.easeTo({ center: [rf.lng, rf.lat], zoom, pitch: TILT, bearing, offset: off, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 800, u2raw: true }); } catch (_) {}
+    const pad = { top: off[1] > 0 ? 2 * off[1] : 0, bottom: off[1] < 0 ? -2 * off[1] : 0, left: off[0] > 0 ? 2 * off[0] : 0, right: off[0] < 0 ? -2 * off[0] : 0 };
+    try { m.easeTo({ center: [rf.lng, rf.lat], zoom, pitch: TILT, bearing: R.orbit ? m.getBearing() : bearing, padding: pad, duration: 800, u2raw: true }); } catch (_) {}
   }
   function layout() {
     const w = el.clientWidth, hgt = el.clientHeight - 26; if (!w || hgt <= 0) return;
@@ -223,6 +240,8 @@
   }
   function place() {
     if (!R.on) return;
+    // orbit: the map (and the disc pinned to it) turns slowly round the meet spot until the rider takes hold of the map
+    if (R.orbit && !R.moved) { const m = S.map && S.map.map, now = performance.now(), dt = Math.min(0.1, (now - (R.ot || now)) / 1000); R.ot = now; try { if (m && !m.isEasing()) m.setBearing(m.getBearing() + ORBIT_DPS * dt); } catch (_) {} } else R.ot = 0;
     pinDisc();
     const o = el.getBoundingClientRect();
     for (const [id, p] of R.pins) {
@@ -239,19 +258,25 @@
   function mapRings(vis) { const m = S.map && S.map.map; if (!m) return; ['circles-fill', 'circles-line', ROSE + '-disc', ROSE + '-ring', ROSE + '-edge', ROSE + '-tick', ROSE + '-north', ROSE + '-lab'].forEach((id) => { try { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', vis ? 'visible' : 'none'); } catch (_) {} }); }
   function show(v) {
     if (v === R.on) { if (v) mapRings(false); return; } R.on = v; mapRings(!v); el.hidden = !v; document.body.classList.toggle('rd-on', v); R.camKey = null;
-    if (v) { document.body.classList.toggle('rd-light', LIGHT.includes(S.hudTheme)); R.last = 0; update(true); requestAnimationFrame(place); }
-    else { R.sel = null; R.moved = false; document.body.classList.remove('rd-moved'); S.camFree = false; try { V.applyCam(true); } catch (_) {} }
+    if (v) { applyTone(); R.last = 0; update(true); requestAnimationFrame(place); }
+    else { R.sel = null; R.moved = false; document.body.classList.remove('rd-moved'); S.camFree = false; try { S.map.map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); } catch (_) {} try { V.applyCam(true); } catch (_) {} }
   }
   function sync() {
     const a = $('.screen.active'), rc = !!a && a.dataset.screen === 'rollcall' && !!ref();
-    if (!rc) R.map = false;
+    if (!rc) { R.map = false; R.orbit = false; }
     document.body.classList.toggle('rd-rc', rc); cap.hidden = chips.hidden = !rc;
     show(rc && !R.map); if (R.on) update(); else if (rc) counts();
   }
   // plain-map view of roll call still needs the pill and chips kept current
   function counts() { const rf = ref(); if (!rf) return; const l = riders(rf), n = l.filter((x) => x.here).length; $('#rd-in b').textContent = n; $('#rd-out b').textContent = l.length - n; if (!/until/.test($('#rd-cap2').textContent)) { $('#rd-cap1').textContent = n + '/' + l.length; $('#rd-cap2').textContent = rf.meet ? 'at the meet spot' : 'inside the radius'; } }
   /* the rail's cube button flips between the disc and the plain map; its compass button turns the disc */
-  R.toggle = () => { R.map = !R.map; sync(); try { V.toast(R.map ? 'MAP VIEW' : '3D RADIUS', 1000); } catch (_) {} };
+  // roll call views, stepped by the rail's cube button: 3D radius → the same, orbiting the meet spot → plain map
+  R.toggle = () => {
+    if (R.map) { R.map = false; R.orbit = false; } else if (!R.orbit && !REDUCED) R.orbit = true; else { R.orbit = false; R.map = true; }
+    R.moved = false; document.body.classList.remove('rd-moved'); R.camKey = null; sync();
+    try { V.toast(R.map ? 'MAP VIEW' : R.orbit ? 'ORBIT VIEW' : '3D RADIUS', 1000); } catch (_) {}
+  };
+  R.showMap = () => { R.orbit = false; R.map = true; sync(); };
   R.refresh = () => { R.camKey = null; if (R.on) update(true); };
   // RECENTER, while the disc is up, brings the map back under the meet spot instead of following the rider
   document.addEventListener('click', (e) => { if (R.on && e.target && e.target.id === 'recenter') { e.stopImmediatePropagation(); e.preventDefault(); tap(); recenter(); } }, true);
@@ -259,7 +284,7 @@
   $('#rd-read').onclick = (e) => {
     e.stopPropagation(); if (!R.navTo) return; tap();
     const b = document.getElementById(R.navTo === 'meet' ? 'nav-meet' : 'nav-lead'); if (!b) return;
-    const to = R.navTo; b.click(); R.map = true; sync();
+    const to = R.navTo; b.click(); R.showMap();
     try { V.toast(to === 'meet' ? 'ROUTE TO THE MEET SPOT' : 'ROUTE TO THE LEADER', 1600); } catch (_) {}
   };
   // either chip opens the roll call list in the sheet
@@ -302,13 +327,21 @@
     }
     return { type: 'FeatureCollection', features: F };
   }
-  function roseInk(m) { const c = ink(); if (m.__roseInk === c || !m.getLayer(ROSE + '-ring')) return; m.__roseInk = c; try { m.setPaintProperty(ROSE + '-ring', 'line-color', c); m.setPaintProperty(ROSE + '-ring', 'line-opacity', 0.45); m.setPaintProperty(ROSE + '-tick', 'line-color', c); m.setPaintProperty(ROSE + '-lab', 'text-color', ['case', ['==', ['get', 't'], 'N'], C.north, c]); m.setPaintProperty(ROSE + '-lab', 'text-halo-color', c === '#111111' ? '#ffffff' : '#000000'); } catch (_) {} }
+  function roseInk(m) {
+    const t = applyTone(), set = (id, p, v) => { try { if (m.getLayer(id)) m.setPaintProperty(id, p, v); } catch (_) {} };
+    if (m.__roseInk === t.key + (m.getLayer(ROSE + '-ring') ? 'r' : '')) return; m.__roseInk = t.key + (m.getLayer(ROSE + '-ring') ? 'r' : '');
+    set(ROSE + '-ring', 'line-color', t.c); set(ROSE + '-ring', 'line-opacity', 0.6); set(ROSE + '-tick', 'line-color', t.c); set(ROSE + '-edge', 'line-color', t.c);
+    set(ROSE + '-disc', 'fill-color', t.c); set(ROSE + '-disc', 'fill-opacity', 0.12); set(ROSE + '-north', 'fill-color', t.north);
+    set(ROSE + '-lab', 'text-color', ['case', ['==', ['get', 't'], 'N'], t.north, t.c]); set(ROSE + '-lab', 'text-halo-color', t.light ? '#ffffff' : '#000000');
+    // the app's own radius ring (blue or green by default) follows, so nothing about the radius can blend into the map
+    set('circles-line', 'line-color', t.c); set('circles-fill', 'fill-color', t.c);
+  }
   function drawRose(list) { const m = S.map && S.map.map; if (!m) return; R.circles = list || []; const go = () => { if (roseLayers(m)) { roseInk(m); try { m.getSource(ROSE).setData(roseData(R.circles)); } catch (_) {} } }; if (m.isStyleLoaded && !m.isStyleLoaded()) m.once('idle', go); else go(); }
   function hookMap() {
     const M = S.map; if (!M || M.__rose || !M.setCircles) return; M.__rose = 1;
     const orig = M.setCircles.bind(M); M.setCircles = (l) => { orig(l); drawRose(l); };
   }
-  setInterval(() => { hookMap(); const m = S.map && S.map.map; if (m && R.circles && R.circles.length && !m.getSource(ROSE)) drawRose(R.circles); if (m) roseInk(m); document.body.classList.toggle('rd-light', LIGHT.includes(S.hudTheme)); }, 1000);
+  setInterval(() => { hookMap(); const m = S.map && S.map.map; if (m && R.circles && R.circles.length && !m.getSource(ROSE)) drawRose(R.circles); if (m) roseInk(m); else applyTone(); }, 1000);
 
   setInterval(sync, 500);
   sync();
