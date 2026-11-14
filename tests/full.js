@@ -43,7 +43,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   check('home: map canvas fills the screen', home.map && home.map.w === VP.width && home.map.h === VP.height, home.map);
   check('home: sheet collapsed at the bottom', home.s.state === 'peek' && home.sheet.y + home.sheet.h === VP.height && home.sheet.h < 140, home.sheet);
   check('home: top bar removed, rail and profile button shown', (!home.top || !home.top.shown) && home.rail.shown && home.prof.shown);
-  check('home: rail has 4 buttons', (await pg.evaluate(() => document.querySelectorAll('#rail button').length)) === 4);
+  check('home: rail has 5 buttons (layers added)', (await pg.evaluate(() => document.querySelectorAll('#rail button').length)) === 5);
   const headTxt = await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' '));
   check('home: collapsed sheet shows speed, VICINITI, GPS status, RIDE', /MPH|KM\/H/.test(headTxt) && /VICINITI/.test(headTxt) && /GPS|LOCATING/.test(headTxt) && /RIDE/.test(headTxt), headTxt);
   check('home: speed uses the dot-matrix font', (await pg.evaluate(() => getComputedStyle(document.getElementById('u2-spd')).fontFamily)).includes('Doto') && boot.doto !== undefined);
