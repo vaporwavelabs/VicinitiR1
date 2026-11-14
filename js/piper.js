@@ -1,0 +1,248 @@
+/* ===== VICINITI voice pack: recorded Piper announcements in Filipino, Spanish and English =====
+   - Clips live at audio/<language>/viciniti_<key>.mp3 (made by viciniti_piper_multilang.py); audio/manifest.json lists all 64.
+   - One player and one queue for every spoken line. An emergency (SOS, medical, rider down) cuts off anything less urgent;
+     a turn prompt never cuts off an emergency: it waits behind it and is dropped once it is stale.
+   - A clip that is missing (not uploaded yet, or offline and never saved) falls back to the app's spoken line.
+   - The rider's language (Filipino by default) and the MUTE switch are kept on this phone.
+   - Clips are saved with the Cache API so they still play with no signal; sw.js serves audio/ cache-first.
+   - Also watches the ride for what has no single call site in app.js: riders leaving, my role changing, battery levels,
+     the distance to a leader I am following, and drifting further outside the group radius. */
+(function () {
+  'use strict';
+  const V = window.__V; if (!V || !V.S || window.Piper) return;
+  const S = V.S, Vo = window.Voice;
+  const $ = (q, r) => (r || document).querySelector(q), $$ = (q, r) => Array.from((r || document).querySelectorAll(q));
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (_) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const D2R = Math.PI / 180;
+  const dist = (a, b) => { const x = Math.sin((b.lat - a.lat) * D2R / 2) ** 2 + Math.cos(a.lat * D2R) * Math.cos(b.lat * D2R) * Math.sin((b.lng - a.lng) * D2R / 2) ** 2; return 12742000 * Math.asin(Math.min(1, Math.sqrt(x))); };
+  const spoken = (m) => { try { return window.Nav ? Nav.spoken(m, S.units) : Math.round(m) + ' meters'; } catch (_) { return Math.round(m) + ' meters'; } };
+  const first = (id) => { try { return String(V.nameOf(id) || 'Rider').split(' ')[0]; } catch (_) { return 'Rider'; } };
+
+  /* ---------- the pack ---------- */
+  const LANGS = { filipino: 'FILIPINO', spanish: 'ESPAÑOL', english: 'ENGLISH' };
+  const STATIC = ['sos', 'medical', 'rider_down', 'traffic', 'hazard', 'roll_call', 'in_vicinity', 'new_rider', 'rider_left', 'spearhead', 'gatekeeper', 'following',
+    'ride_started', 'ride_paused', 'ride_resumed', 'battery_50', 'battery_low', 'battery_20', 'battery_10', 'ride_complete_1', 'ride_complete_2', 'ride_complete_3'];
+  const TEMPLATES = ['turn_left', 'turn_right', 'continue_straight', 'lead_distance', 'group_radius', 'drifting'];
+  const FT = [100, 250, 300, 500, 1000, 1500, 2500];
+  const KEYS = STATIC.concat(...TEMPLATES.map((b) => FT.map((d) => b + '_' + d + 'ft')));
+  const CACHE = 'viciniti-audio-v1';
+  // 3 = emergency (cuts everything off), 2 = alert, 1 = everything else, 0 = can wait
+  const PRIO = { sos: 3, medical: 3, rider_down: 3, hazard: 2, traffic: 2, roll_call: 2, rider_left: 2, battery_20: 2, battery_10: 2, drifting: 2, ride_complete_1: 0, ride_complete_2: 0, ride_complete_3: 0 };
+  const NAV = /^(turn_left|turn_right|continue_straight|lead_distance)_/;
+  const prioOf = (k) => (k ? PRIO[k] ?? PRIO[k.replace(/_\d+ft$/, '')] ?? 1 : 1);
+  const P = window.Piper = { LANGS, KEYS, FT, CACHE, lang: LANGS[lsGet('voiceLang')] ? lsGet('voiceLang') : 'filipino', muted: lsGet('voiceMute') === '1', missing: new Set(), clips: new Map() };
+  const url = (k, l) => new URL('audio/' + (l || P.lang) + '/viciniti_' + k + '.mp3', location.href).href;
+
+  // live distance -> the nearest recorded distance; past the longest one (with some slack) there is no clip, the line is spoken
+  P.snapFt = (ft) => { if (!(ft >= 0) || ft > FT[FT.length - 1] * 1.3) return null; let b = FT[0]; for (const d of FT) if (Math.abs(d - ft) < Math.abs(b - ft)) b = d; return b; };
+  P.keyFt = (base, ft) => { const b = P.snapFt(ft); return b == null ? null : base + '_' + b + 'ft'; };
+  P.key = (base, meters) => (meters == null ? null : P.keyFt(base, meters * 3.28084));
+  // an OSRM step (from Nav.Session) -> turn_left / turn_right / continue_straight; roundabouts, ramps and U-turns stay spoken
+  P.navKey = (step, meters) => {
+    if (!step || !['turn', 'end of road', 'fork', 'continue', 'new name', 'merge', 'notification'].includes(step.type)) return null;
+    const m = step.mod || '', base = /left/.test(m) ? 'turn_left' : /right/.test(m) ? 'turn_right' : (m === 'straight' || (!m && step.type !== 'end of road')) ? 'continue_straight' : null;
+    return base && P.key(base, meters);
+  };
+
+  /* ---------- loading clips (Cache API first, then the network; a 404 is remembered until we are back online) ---------- */
+  const okAudio = (r) => r && r.ok && !/text\/html/i.test(r.headers.get('content-type') || '');
+  async function fetchClip(u) {
+    let c = null; try { c = window.caches ? await caches.open(CACHE) : null; } catch (_) {}
+    const hit = c && await c.match(u); if (hit) return hit;
+    const r = await fetch(u); if (!okAudio(r)) throw new Error('HTTP ' + r.status);
+    if (c) { try { await c.put(u, r.clone()); } catch (_) {} }
+    return r;
+  }
+  function clip(k, l) {
+    l = l || P.lang; const id = l + '/' + k;
+    if (P.missing.has(id)) return Promise.resolve(null);
+    if (!P.clips.has(id)) P.clips.set(id, fetchClip(url(k, l)).then((r) => r.blob()).then((b) => URL.createObjectURL(b)).catch((e) => { P.missing.add(id); P.clips.delete(id); console.info('[piper] no clip for ' + id + ' (' + (e && e.message || e) + '), using the spoken line'); return null; }));
+    return P.clips.get(id);
+  }
+  P.has = (k, l) => clip(k, l).then((u) => !!u);
+  addEventListener('online', () => P.missing.clear());
+
+  /* ---------- the player ---------- */
+  const el = new Audio(); el.preload = 'auto';
+  const voiceOn = () => { try { return Vo ? Vo.voiceOn() : true; } catch (_) { return true; } };
+  const ttsBusy = () => 'speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending);
+  const tts = (m, o) => { try { Vo && Vo.speak(m, o || {}); } catch (_) {} };
+  const hush = () => { try { 'speechSynthesis' in window && speechSynthesis.cancel(); } catch (_) {} };
+  // wait for the speech engine to go quiet (it takes a moment to start, and can stall: never wait past `max`)
+  async function ttsIdle(alive, max, lead = 0) {
+    const end = Date.now() + max; if (lead) await wait(lead); let calm = 0;
+    while (alive() && Date.now() < end) { if (ttsBusy()) calm = 0; else if (++calm >= 2) return; await wait(200); }
+  }
+  let cur = null, Q = [], gen = 0, stopClip = null;
+  const recent = new Map();
+  function playSrc(src) {
+    return new Promise((res) => {
+      let done = false; const fin = (ok) => { if (done) return; done = true; clearTimeout(t); el.onended = el.onerror = null; stopClip = null; res(ok); };
+      const t = setTimeout(() => fin(true), 20000);
+      el.onended = () => fin(true); el.onerror = () => fin(false); stopClip = () => { try { el.pause(); } catch (_) {} fin(true); };
+      el.src = src; try { el.currentTime = 0; } catch (_) {}
+      const p = el.play(); if (p && p.catch) p.catch((e) => { console.info('[piper] playback blocked: ' + e.name); fin(false); });
+    });
+  }
+  async function run(it, g) {
+    const alive = () => g === gen && !P.muted;
+    if (it.prio >= 3) hush(); else await ttsIdle(alive, 15000);   // a line the app is already speaking finishes, unless this is an emergency
+    if (!alive()) return;
+    const src = it.k ? await clip(it.k) : null; if (!alive()) return;
+    let played = false;
+    if (src) {
+      const pre = it.o.pre && Vo && Vo.sfx ? Vo.sfx(it.o.pre) : 0; if (pre) await wait(pre * 1000); if (!alive()) return;
+      P.log.push(it.k); if (P.log.length > 40) P.log.shift();
+      played = await playSrc(src);
+    }
+    const line = played ? it.o.then : it.m;   // after a clip, an optional extra (a name); with no clip, the app's own line
+    if (alive() && line) { tts(line, { pre: played ? undefined : it.o.pre, urgent: it.prio >= 3 }); await ttsIdle(alive, 2000 + line.length * 110, 400); }
+  }
+  async function pump() {
+    if (cur || !Q.length) return;
+    const it = Q.shift(); if (it.ttl && Date.now() - it.at > it.ttl) return pump();
+    cur = it; const g = ++gen;
+    try { await run(it, g); } catch (e) { console.warn('[piper]', e); }
+    if (g === gen) { cur = null; setTimeout(pump, 120); }
+  }
+  function cut() { gen++; const c = cur; cur = null; if (stopClip) stopClip(); hush(); return c; }
+  // k: clip key (or null for a spoken-only line), m: the line to speak when there is no clip,
+  // o: { prio, ttl, pre (Voice sfx before the clip), then (spoken after the clip), urgent }
+  P.cue = (k, m, o = {}) => {
+    if (P.muted || !voiceOn() || (!k && !m)) return false;
+    const prio = o.prio ?? (k ? prioOf(k) : o.urgent ? 2 : 1), ttl = o.ttl ?? (k && NAV.test(k) ? 8000 : prio >= 3 ? 0 : 60000);
+    const sig = k ? k + '|' + (o.then || '') : '|' + m;   // one clip once, even when two parts of the app report the same thing
+    if ((cur && cur.sig === sig) || Q.some((x) => x.sig === sig) || Date.now() - (recent.get(sig) || 0) < 4000) return false;
+    recent.set(sig, Date.now());
+    if (k && /^drifting_/.test(k)) { W.driftFt = parseInt(k.split('_')[1], 10); W.driftT = Date.now(); }
+    const it = { k, m, o, prio, ttl, at: Date.now(), sig };
+    if (cur && prio > cur.prio) { const c = cut(); if (c && c.prio >= 2) Q.push(c); }   // a cut-off alert plays again afterwards; a cut-off nav prompt is gone
+    Q.push(it); Q.sort((a, b) => b.prio - a.prio || a.at - b.at); if (Q.length > 6) Q.length = 6;
+    pump(); return true;
+  };
+  P.play = (k, o) => P.cue(k, null, o);
+  // every other line the app speaks: straight to the speech engine when nothing is queued, through the queue otherwise
+  P.say = (m, o = {}) => { if (P.muted || !m) return; if (cur || Q.length || o.prio) return P.cue(null, m, o); tts(m, o); };
+  P.stop = () => { Q = []; cut(); };
+  P.busy = () => !!cur || Q.length > 0;
+  P.queue = () => [cur, ...Q].filter(Boolean).map((x) => x.k || x.m);   // what is playing, then what waits (for tests and the console)
+  P.el = el; P.log = [];   // keys of the clips played, newest last
+
+  /* ---------- settings: language, mute ---------- */
+  if (Vo) { const on0 = Vo.voiceOn; Vo.voiceOn = () => !P.muted && (on0 ? on0() : true); }   // MUTE silences the speech engine too
+  P.setMuted = (v) => { P.muted = !!v; lsSet('voiceMute', P.muted ? '1' : '0'); if (P.muted) P.stop(); sync(); };
+  P.setLang = (l) => { if (!LANGS[l]) return; P.lang = l; lsSet('voiceLang', l); P.missing.clear(); sync(); warm(); };
+  const ORDER = Object.keys(LANGS);
+  function sync() {
+    $$('#st-vlang button').forEach((b) => b.classList.toggle('on', b.dataset.l === P.lang));
+    const m = $('#st-vmute'); if (m) m.checked = P.muted;
+    const k = $('#mn-mute'); if (k) { k.classList.toggle('on', P.muted); k.textContent = P.muted ? 'MUTED' : 'MUTE'; }
+    const l = $('#mn-vlang'); if (l) l.textContent = LANGS[P.lang];
+  }
+  $$('#st-vlang button').forEach((b) => (b.onclick = () => { P.setLang(b.dataset.l); unlock(); P.cue('roll_call', 'Voice pack ' + LANGS[P.lang].toLowerCase(), { prio: 2 }); }));
+  const mk = $('#st-vmute'); if (mk) mk.addEventListener('change', () => P.setMuted(mk.checked));
+  const mm = $('#mn-mute'); if (mm) mm.onclick = () => { P.setMuted(!P.muted); try { V.toast(P.muted ? 'VOICE MUTED' : 'VOICE ON', 1400); } catch (_) {} };
+  const ml = $('#mn-vlang'); if (ml) ml.onclick = () => { P.setLang(ORDER[(ORDER.indexOf(P.lang) + 1) % ORDER.length]); unlock(); P.cue('roll_call', 'Voice pack ' + LANGS[P.lang].toLowerCase(), { prio: 2 }); };
+  const sv = $('#st-voice'); if (sv) sv.addEventListener('change', () => { if (!sv.checked) P.stop(); });
+  sync();
+
+  // phones only let a page play sound after a tap: prime the player on the first one
+  let unlocked = false;
+  function unlock() {
+    if (unlocked) return; unlocked = true;
+    try { const n = 400, b = new ArrayBuffer(44 + n), d = new DataView(b), w = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+      w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, 'data'); d.setUint32(40, n, true); for (let i = 0; i < n; i++) d.setUint8(44 + i, 128);
+      if (cur) return; el.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); const p = el.play(); p && p.then(() => el.pause(), () => (unlocked = false));
+    } catch (_) { unlocked = false; }
+  }
+  document.addEventListener('pointerdown', unlock, { once: true, capture: true });
+
+  /* ---------- offline: save the pack in the Cache API ---------- */
+  async function save(c, u) {
+    try { if (await c.match(u)) return true; const r = await fetch(u, { cache: 'no-cache' }); if (!okAudio(r)) return false; await c.put(u, r); return true; } catch (_) { return false; }
+  }
+  P.precache = async (langs, onp) => {
+    langs = langs || [P.lang]; const total = langs.length * KEYS.length; let ok = 0, miss = 0, n = 0;
+    if (!window.caches) return { ok, miss: total, total };
+    const c = await caches.open(CACHE);
+    for (const l of langs) {
+      // one probe first: if this language is not on the site yet, do not ask for its other 63 files
+      if (!(await save(c, url('sos', l)))) { miss += KEYS.length; n += KEYS.length; onp && onp(n, total, ok); continue; }
+      ok++; n++;
+      const rest = KEYS.filter((k) => k !== 'sos');
+      for (let i = 0; i < rest.length; i += 6) {
+        const got = await Promise.all(rest.slice(i, i + 6).map((k) => save(c, url(k, l))));
+        got.forEach((g) => (g ? ok++ : miss++)); n += got.length; onp && onp(n, total, ok);
+      }
+    }
+    return { ok, miss, total };
+  };
+  P.saved = async (l) => { if (!window.caches) return 0; const c = await caches.open(CACHE), ks = await c.keys(); const p = '/audio/' + (l || P.lang) + '/'; return ks.filter((r) => new URL(r.url).pathname.includes(p)).length; };
+  const note = (t) => { const e = $('#st-vnote'); if (e) e.textContent = t; };
+  async function showSaved() { try { const n = await P.saved(); note(LANGS[P.lang] + ': ' + n + ' of ' + KEYS.length + ' voice clips saved on this phone' + (n < KEYS.length ? '. Missing clips are spoken by the phone voice.' : '.')); } catch (_) {} }
+  function saveBtn(id, all) {
+    const b = $(id); if (!b) return;
+    b.onclick = async () => {
+      if (!navigator.onLine) return note('Connect to the internet to save the voice clips.');
+      b.disabled = true; const langs = all ? ORDER : [P.lang];
+      try { const r = await P.precache(langs, (n, t) => note('Saving voice clips… ' + n + ' / ' + t)); note(r.ok + ' of ' + r.total + ' clips saved for offline' + (r.miss ? ' · ' + r.miss + ' not on the site yet' : '') + '.'); }
+      finally { b.disabled = false; }
+    };
+  }
+  saveBtn('#st-vsave', false); saveBtn('#st-vsave-all', true);
+  // the rider's language is saved quietly in the background; emergency clips are also decoded ahead so they start at once
+  function warm() {
+    const go = () => { if (navigator.onLine) P.precache([P.lang]).then(showSaved, () => {}); else showSaved(); ['sos', 'medical', 'rider_down'].forEach((k) => clip(k)); };
+    'requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 8000 }) : setTimeout(go, 3000);
+  }
+  setTimeout(warm, 4000);
+
+  /* ---------- ride watchers ---------- */
+  const W = { rid: null, members: null, role: undefined, radius: null, batt: null, leadK: null, leadT: 0, target: null, driftFt: 0, driftT: 0 };
+  P._w = W;
+  const BATT = [[0.5, 'battery_50', 'Battery at fifty percent'], [0.3, 'battery_low', 'Battery low'], [0.2, 'battery_20', 'Battery at twenty percent'], [0.1, 'battery_10', 'Battery at ten percent. Charge your phone.']];
+  function battery() {
+    if (!S.tick || S.battery == null) { W.batt = null; return; }
+    const b = S.battery; let hit = null;
+    if (!W.batt) { W.batt = {}; for (const x of BATT) if (b <= x[0]) { W.batt[x[1]] = 1; hit = x; } if (hit && b > 0.2) hit = null; }   // already below a level when the ride opens: only the 20/10 % calls are worth hearing
+    else for (const x of BATT) { if (b <= x[0] && !W.batt[x[1]]) { W.batt[x[1]] = 1; hit = x; } else if (b > x[0] + 0.05) W.batt[x[1]] = 0; }   // once per crossing; charging back up re-arms it
+    if (hit) P.cue(hit[1], hit[2]);
+  }
+  function watch() {
+    battery();
+    const r = S.ride, me = S.user && S.user.id;
+    if (!r || S.solo || !me) { W.rid = null; return; }
+    if (W.rid !== r.id) { Object.assign(W, { rid: r.id, members: null, role: undefined, radius: r.radius_ft, leadK: null, target: null, driftFt: 0 }); }
+    const mine = S.members.get(me);
+    const leads = r.host_id === me || (mine && ['subhost', 'sweep'].includes(mine.role));
+    // riders leaving: the leaders of the ride hear it (the same people who hear joins)
+    const now = new Map(); for (const m of S.members.values()) now.set(m.user_id, { status: m.status, role: m.role });
+    if (W.members && now.size) for (const [id, m0] of W.members) {
+      if (id === me || m0.status === 'left' || m0.role === 'spectator') continue;
+      const m1 = now.get(id); if ((!m1 || m1.status === 'left') && leads) P.cue('rider_left', first(id) + ' left the ride');
+    }
+    if (now.size) W.members = now;
+    // my role was changed by the host: team lead (sub-officer) -> spearhead, sweep -> gatekeeper
+    if (mine) {
+      if (W.role !== undefined && mine.role !== W.role) { if (mine.role === 'subhost') P.cue('spearhead', 'You are now a team lead'); else if (mine.role === 'sweep') P.cue('gatekeeper', 'You are now the sweep'); }
+      W.role = mine.role;
+    }
+    // the host changed the group radius during the ride
+    if (r.status === 'live' && W.radius != null && r.radius_ft && r.radius_ft !== W.radius) P.cue(P.keyFt('group_radius', r.radius_ft), 'Group radius ' + r.radius_ft + ' feet');
+    W.radius = r.radius_ft;
+    // following the leader: the gap, when it changes (at most every 30 s)
+    const T = S.target; if (T !== W.target) { W.target = T; W.leadK = null; W.leadT = 0; }
+    if (T && T.kind === 'leader' && S.me) {
+      const lp = V.posOf && V.posOf(V.leaderId()), d = lp && lp.lat != null ? dist(S.me, lp) : null, k = P.key('lead_distance', d);
+      if (k && k !== W.leadK && Date.now() - W.leadT > 30000) { W.leadK = k; W.leadT = Date.now(); P.cue(k, 'Leader ' + spoken(d) + ' ahead.'); }
+    }
+    // still drifting and the gap keeps growing: say the new distance (at most every 45 s)
+    if (S.left && r.status === 'live' && S.me) {
+      const lp = V.posOf && V.posOf(V.leaderId()), d = lp && lp.lat != null ? dist(S.me, lp) : null, k = P.key('drifting', d);
+      if (k) { const ft = parseInt(k.split('_')[1], 10); if (ft > W.driftFt && Date.now() - W.driftT > 45000) P.cue(k, 'Still falling behind. Leader ' + spoken(d) + ' ahead.'); }
+    } else W.driftFt = 0;
+  }
+  setInterval(() => { try { watch(); } catch (e) { console.warn('[piper] watch', e); } }, 1000);
+})();
