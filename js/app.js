@@ -34,10 +34,13 @@
 
   /* ---------- utils ---------- */
   const toast = (m, ms = 2500) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => (t.hidden = true), ms); };
-  const say = (m, o) => { if (!$('#st-voice').checked) return; if (window.Piper) Piper.say(m, o); else Voice.speak(m, o); };
+  /* SOS, medical and rider down are always heard: they skip the VOICE switch and MUTE (js/piper.js does the same for its queue) */
+  const crit = (k, o) => (window.Piper ? Piper.critical(k, o) : (o && o.prio >= 3) || /^(sos|medical|rider_down)$/.test(k || ''));
+  const speakNow = (m, o, c) => { if (!c) return Voice.speak(m, o); const on = Voice.voiceOn; Voice.voiceOn = () => true; try { Voice.speak(m, Object.assign({ urgent: true }, o)); } finally { Voice.voiceOn = on; } };
+  const say = (m, o) => { const c = crit(null, o); if (!c && !$('#st-voice').checked) return; if (window.Piper) Piper.say(m, o); else speakNow(m, o, c); };
   /* voice pack (js/piper.js): the recorded clip `k` in the rider's language when it is there, the spoken line `m` when it is not.
      Every line goes through one queue, so a turn prompt never talks over an SOS. */
-  const cue = (k, m, o) => { if (!$('#st-voice').checked) return; if (window.Piper) Piper.cue(k, m, o); else if (m) Voice.speak(m, o); };
+  const cue = (k, m, o) => { const c = crit(k, o); if (!c && !$('#st-voice').checked) return; if (window.Piper) Piper.cue(k, m, o); else if (m) speakNow(m, o, c); };
   const pk = (base, meters) => (window.Piper ? Piper.key(base, meters) : null);
   const code = (n) => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < n; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
   const fmtDist = (m) => { if (m == null || isNaN(m)) return '—'; if (S.units === 'kmh') return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km'; const ft = Geo.metersToFeet(m); return ft < 1000 ? Math.round(ft) + ' ft' : Geo.metersToMiles(m).toFixed(1) + ' mi'; };
@@ -1684,9 +1687,9 @@
   }
   // ride rolling: "ride started", then the group radius the riders have to keep
   function rideStartedCue() { cue('ride_started', 'Ride started'); const ft = S.ride?.radius_ft || 200; cue(window.Piper ? Piper.keyFt('group_radius', ft) : null, 'Group radius ' + ft + ' feet'); }
-  async function goLive() {
+  async function goLive() {   // no second ride-started call when realtime already made the ride live (rideStartedCue ran there)
     const was = S.ride.status; S.launch.allChecked = S.launch.checked.size >= riderList().length;
-    S.ride.status = 'live'; S.startedAt = Date.now(); rideStartedCue(); S.trip = 0; S.top = 0; S.speedSum = 0; S.speedN = 0; S.track = []; S.elev = null; S.form = { n: 0, ok: 0 };
+    S.ride.status = 'live'; S.startedAt = Date.now(); if (was !== 'live') rideStartedCue(); S.trip = 0; S.top = 0; S.speedSum = 0; S.speedN = 0; S.track = []; S.elev = null; S.form = { n: 0, ok: 0 };
     try { S.map?.clearTrail?.(); } catch (_) {}
     if (S.sim) { S.sim.phase = 'ride'; S.sim.t = 0; }
     if (S.sim) simNav(); if (!amHost() && S.map) { S.camFree = false; S.ovFocus = null; setFollowUI(true); toast('Follow mode · stay inside the leader’s radius', 3500); }

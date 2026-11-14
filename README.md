@@ -16,7 +16,7 @@ deploys it from `main` on every push.
 | `js/offline-map.js` | Map module (MapLibre + PMTiles offline maps, map themes incl. `mono`) |
 | `js/nav.js` | Routing and place search (OSRM, Nominatim) |
 | `js/voice.js`, `js/voice-tts.js`, `js/westcoast.js` | Sounds, spoken alerts and voice styles |
-| `js/piper.js`, `audio/` | Voice pack: recorded Piper announcements in Filipino (default), Spanish and English, one priority queue for every spoken line (an SOS is never talked over), language and mute settings, clips saved for offline. See `audio/README.md` |
+| `js/piper.js`, `audio/` | Voice pack: recorded Piper announcements in Filipino (default), Spanish and English, one priority queue for every spoken line (an SOS is never talked over), language and mute settings (mute never silences SOS, medical or rider down), clips saved for offline. See `audio/README.md` |
 | `js/gauges.js` | Speedometer skins |
 | `js/app.js` | The app: auth, rides, lobby, live ride, roll call, SOS (Supabase backend) |
 | `js/ui2.js` | Map-first shell layered on the app through `window.__V` |

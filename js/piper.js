@@ -32,6 +32,7 @@
   const PRIO = { sos: 3, medical: 3, rider_down: 3, hazard: 2, traffic: 2, roll_call: 2, rider_left: 2, battery_20: 2, battery_10: 2, drifting: 2, ride_complete_1: 0, ride_complete_2: 0, ride_complete_3: 0 };
   const NAV = /^(turn_left|turn_right|continue_straight|lead_distance)_/;
   const prioOf = (k) => (k ? PRIO[k] ?? PRIO[k.replace(/_\d+ft$/, '')] ?? 1 : 1);
+  const EMERGENCY = 3;   // SOS, medical, rider down: always heard, even with MUTE on or the VOICE switch off
   const P = window.Piper = { LANGS, KEYS, FT, CACHE, lang: LANGS[lsGet('voiceLang')] ? lsGet('voiceLang') : 'filipino', muted: lsGet('voiceMute') === '1', missing: new Set(), clips: new Map() };
   const url = (k, l) => new URL('audio/' + (l || P.lang) + '/viciniti_' + k + '.mp3', location.href).href;
 
@@ -40,6 +41,7 @@
   P.keyFt = (base, ft) => { const b = P.snapFt(ft); return b == null ? null : base + '_' + b + 'ft'; };
   P.key = (base, meters) => (meters == null ? null : P.keyFt(base, meters * 3.28084));
   // an OSRM step (from Nav.Session) -> turn_left / turn_right / continue_straight; roundabouts, ramps and U-turns stay spoken
+  P.critical = (k, o) => ((o && o.prio) ?? (k ? prioOf(k) : 0)) >= EMERGENCY;
   P.navKey = (step, meters) => {
     if (!step || !['turn', 'end of road', 'fork', 'continue', 'new name', 'merge', 'notification'].includes(step.type)) return null;
     const m = step.mod || '', base = /left/.test(m) ? 'turn_left' : /right/.test(m) ? 'turn_right' : (m === 'straight' || (!m && step.type !== 'end of road')) ? 'continue_straight' : null;
@@ -66,9 +68,11 @@
 
   /* ---------- the player ---------- */
   const el = new Audio(); el.preload = 'auto';
-  const voiceOn = () => { try { return Vo ? Vo.voiceOn() : true; } catch (_) { return true; } };
+  const on0 = Vo && Vo.voiceOn;   // the app's VOICE switch (Settings)
+  const voiceOn = () => { try { return on0 ? on0() : true; } catch (_) { return true; } };
   const ttsBusy = () => 'speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending);
-  const tts = (m, o) => { try { Vo && Vo.speak(m, o || {}); } catch (_) {} };
+  let force = false;   // an emergency line is being handed to the speech engine: let it through MUTE and the VOICE switch
+  const tts = (m, o, crit) => { force = !!crit; try { Vo && Vo.speak(m, o || {}); } catch (_) {} finally { force = false; } };
   const hush = () => { try { 'speechSynthesis' in window && speechSynthesis.cancel(); } catch (_) {} };
   // wait for the speech engine to go quiet (it takes a moment to start, and can stall: never wait past `max`)
   async function ttsIdle(alive, max, lead = 0) {
@@ -77,28 +81,31 @@
   }
   let cur = null, Q = [], gen = 0, stopClip = null;
   const recent = new Map();
-  function playSrc(src) {
+  function playSrc(src, crit) {
     return new Promise((res) => {
-      let done = false; const fin = (ok) => { if (done) return; done = true; clearTimeout(t); el.onended = el.onerror = null; stopClip = null; res(ok); };
+      let done = false; const fin = (ok) => { if (done) return; done = true; clearTimeout(t); clearInterval(q); el.onended = el.onerror = null; stopClip = null; res(ok); };
       const t = setTimeout(() => fin(true), 20000);
+      // an emergency clip is never talked over: lines the speech engine still had queued are cut as they start
+      const q = crit ? setInterval(() => { if (ttsBusy()) hush(); }, 200) : 0;
+      el.muted = false; el.volume = 1;
       el.onended = () => fin(true); el.onerror = () => fin(false); stopClip = () => { try { el.pause(); } catch (_) {} fin(true); };
       el.src = src; try { el.currentTime = 0; } catch (_) {}
       const p = el.play(); if (p && p.catch) p.catch((e) => { console.info('[piper] playback blocked: ' + e.name); fin(false); });
     });
   }
   async function run(it, g) {
-    const alive = () => g === gen && !P.muted;
-    if (it.prio >= 3) hush(); else await ttsIdle(alive, 15000);   // a line the app is already speaking finishes, unless this is an emergency
+    const crit = it.prio >= EMERGENCY, alive = () => g === gen && (crit || !P.muted);
+    if (crit) hush(); else await ttsIdle(alive, 15000);   // a line the app is already speaking finishes, unless this is an emergency
     if (!alive()) return;
     const src = it.k ? await clip(it.k) : null; if (!alive()) return;
     let played = false;
     if (src) {
       const pre = it.o.pre && Vo && Vo.sfx ? Vo.sfx(it.o.pre) : 0; if (pre) await wait(pre * 1000); if (!alive()) return;
       P.log.push(it.k); if (P.log.length > 40) P.log.shift();
-      played = await playSrc(src);
+      played = await playSrc(src, crit);
     }
     const line = played ? it.o.then : it.m;   // after a clip, an optional extra (a name); with no clip, the app's own line
-    if (alive() && line) { tts(line, { pre: played ? undefined : it.o.pre, urgent: it.prio >= 3 }); await ttsIdle(alive, 2000 + line.length * 110, 400); }
+    if (alive() && line) { tts(line, { pre: played ? undefined : it.o.pre, urgent: crit }, crit); await ttsIdle(alive, 2000 + line.length * 110, 400); }
   }
   async function pump() {
     if (cur || !Q.length) return;
@@ -111,11 +118,14 @@
   // k: clip key (or null for a spoken-only line), m: the line to speak when there is no clip,
   // o: { prio, ttl, pre (Voice sfx before the clip), then (spoken after the clip), urgent }
   P.cue = (k, m, o = {}) => {
-    if (P.muted || !voiceOn() || (!k && !m)) return false;
+    if (!k && !m) return false;
     const prio = o.prio ?? (k ? prioOf(k) : o.urgent ? 2 : 1), ttl = o.ttl ?? (k && NAV.test(k) ? 8000 : prio >= 3 ? 0 : 60000);
-    const sig = k ? k + '|' + (o.then || '') : '|' + m;   // one clip once, even when two parts of the app report the same thing
+    if (prio < EMERGENCY && (P.muted || !voiceOn())) return false;   // MUTE and the VOICE switch never silence an emergency
+    // one clip once, even when two parts of the app report the same thing (the three ride-complete takes count as one)
+    const sig = k ? k.replace(/^ride_complete_\d$/, 'ride_complete') + '|' + (o.then || '') : '|' + m;
     if ((cur && cur.sig === sig) || Q.some((x) => x.sig === sig) || Date.now() - (recent.get(sig) || 0) < 4000) return false;
-    recent.set(sig, Date.now());
+    const now = Date.now(); if (recent.size > 50) for (const [s, t] of recent) if (now - t > 4000) recent.delete(s);
+    recent.set(sig, now);
     if (k && /^drifting_/.test(k)) { W.driftFt = parseInt(k.split('_')[1], 10); W.driftT = Date.now(); }
     const it = { k, m, o, prio, ttl, at: Date.now(), sig };
     if (cur && prio > cur.prio) { const c = cut(); if (c && c.prio >= 2) Q.push(c); }   // a cut-off alert plays again afterwards; a cut-off nav prompt is gone
@@ -124,15 +134,18 @@
   };
   P.play = (k, o) => P.cue(k, null, o);
   // every other line the app speaks: straight to the speech engine when nothing is queued, through the queue otherwise
-  P.say = (m, o = {}) => { if (P.muted || !m) return; if (cur || Q.length || o.prio) return P.cue(null, m, o); tts(m, o); };
+  P.say = (m, o = {}) => { const crit = (o.prio || 0) >= EMERGENCY; if (!m || (P.muted && !crit)) return; if (cur || Q.length || o.prio) return P.cue(null, m, o); tts(m, o, crit); };
   P.stop = () => { Q = []; cut(); };
+  // MUTE / VOICE off: drop everything except an emergency, which keeps playing
+  P.quiet = () => { Q = Q.filter((x) => x.prio >= EMERGENCY); if (!cur || cur.prio < EMERGENCY) { cut(); pump(); } };
   P.busy = () => !!cur || Q.length > 0;
   P.queue = () => [cur, ...Q].filter(Boolean).map((x) => x.k || x.m);   // what is playing, then what waits (for tests and the console)
   P.el = el; P.log = [];   // keys of the clips played, newest last
 
   /* ---------- settings: language, mute ---------- */
-  if (Vo) { const on0 = Vo.voiceOn; Vo.voiceOn = () => !P.muted && (on0 ? on0() : true); }   // MUTE silences the speech engine too
-  P.setMuted = (v) => { P.muted = !!v; lsSet('voiceMute', P.muted ? '1' : '0'); if (P.muted) P.stop(); sync(); };
+  // MUTE silences the speech engine too; while an emergency plays, nothing else may start talking over it
+  if (Vo) Vo.voiceOn = () => force || (!(cur && cur.prio >= EMERGENCY) && !P.muted && voiceOn());
+  P.setMuted = (v) => { P.muted = !!v; lsSet('voiceMute', P.muted ? '1' : '0'); if (P.muted) P.quiet(); sync(); };
   P.setLang = (l) => { if (!LANGS[l]) return; P.lang = l; lsSet('voiceLang', l); P.missing.clear(); sync(); warm(); };
   const ORDER = Object.keys(LANGS);
   function sync() {
@@ -145,19 +158,24 @@
   const mk = $('#st-vmute'); if (mk) mk.addEventListener('change', () => P.setMuted(mk.checked));
   const mm = $('#mn-mute'); if (mm) mm.onclick = () => { P.setMuted(!P.muted); try { V.toast(P.muted ? 'VOICE MUTED' : 'VOICE ON', 1400); } catch (_) {} };
   const ml = $('#mn-vlang'); if (ml) ml.onclick = () => { P.setLang(ORDER[(ORDER.indexOf(P.lang) + 1) % ORDER.length]); unlock(); P.cue('roll_call', 'Voice pack ' + LANGS[P.lang].toLowerCase(), { prio: 2 }); };
-  const sv = $('#st-voice'); if (sv) sv.addEventListener('change', () => { if (!sv.checked) P.stop(); });
+  const sv = $('#st-voice'); if (sv) sv.addEventListener('change', () => { if (!sv.checked) P.quiet(); });
   sync();
 
-  // phones only let a page play sound after a tap: prime the player on the first one
-  let unlocked = false;
+  // phones only let a page play sound after a tap: prime the player on the first one. A touch only counts as a
+  // user gesture when it ends (touchend / click), not on pointerdown; if the browser still refuses, try again on the next tap.
+  let unlocked = false, silent = null;
+  const GESTURES = ['touchend', 'click', 'keydown'];
+  const unlockDone = () => GESTURES.forEach((t) => document.removeEventListener(t, unlock, true));
   function unlock() {
     if (unlocked) return; unlocked = true;
-    try { const n = 400, b = new ArrayBuffer(44 + n), d = new DataView(b), w = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+    if (!el.paused) return unlockDone();   // already playing, so already allowed
+    try { if (silent) { el.src = silent; const p = el.play(); return p && p.then(() => { el.pause(); unlockDone(); }, () => (unlocked = false)); }
+      const n = 400, b = new ArrayBuffer(44 + n), d = new DataView(b), w = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
       w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, 'data'); d.setUint32(40, n, true); for (let i = 0; i < n; i++) d.setUint8(44 + i, 128);
-      if (cur) return; el.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); const p = el.play(); p && p.then(() => el.pause(), () => (unlocked = false));
+      silent = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); el.src = silent; const p = el.play(); p && p.then(() => { el.pause(); unlockDone(); }, () => (unlocked = false));
     } catch (_) { unlocked = false; }
   }
-  document.addEventListener('pointerdown', unlock, { once: true, capture: true });
+  GESTURES.forEach((t) => document.addEventListener(t, unlock, true));
 
   /* ---------- offline: save the pack in the Cache API ---------- */
   async function save(c, u) {
