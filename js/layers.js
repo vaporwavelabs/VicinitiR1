@@ -20,6 +20,7 @@
   const tap = () => { try { V.fx('tap'); } catch (_) {} };
   const toast = (t, ms) => { try { V.toast(t, ms); } catch (_) {} };
   const say = (t) => { try { V.say(t); } catch (_) {} };
+  const cue = (k, t) => { try { if (V.cue) V.cue(k, t); else V.say(t); } catch (_) {} };   // voice-pack clip, the line when there is none
   const D2R = Math.PI / 180, MI = 1609.344;
   const dist = (a, b) => { const x = Math.sin((b.lat - a.lat) * D2R / 2) ** 2 + Math.cos(a.lat * D2R) * Math.cos(b.lat * D2R) * Math.sin((b.lng - a.lng) * D2R / 2) ** 2; return 12742000 * Math.asin(Math.min(1, Math.sqrt(x))); };
   const fmt = (m) => (S.units === 'kmh' ? (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' KM' : (m / MI).toFixed(m < 16000 ? 1 : 0) + ' MI');
@@ -140,7 +141,8 @@
       const lim = p.kind === 'fire' ? 8000 : 3000, d = nearest(f, S.me); if (d > lim) continue;
       warnOnce(p.id, null, () => {
         const what = p.kind === 'fire' ? 'Wildfire ' + spoken(d) + ' away. ' + p.title.replace(/^FIRE · /, '').toLowerCase() + '.' : p.kind === 'closure' ? (p.full ? 'Road closed ' : 'Lane closure ') + spoken(d) + ' away.' : chpSay(p.title) + ' ' + spoken(d) + ' away.';
-        say(what); toast(p.title + ' · ' + fmt(d), 5000);
+        // crashes, stalls and closures are traffic; fires, debris and animals are hazards (the toast keeps the detail)
+        cue(p.kind === 'fire' ? 'hazard' : p.kind === 'closure' || /collision|crash|disabled|stall|1125|1126|closure|sigalert/i.test(p.title) ? 'traffic' : 'hazard', what); toast(p.title + ' · ' + fmt(d), 5000);
       });
     }
   }
@@ -173,7 +175,7 @@
   }
   function pinWarn() {
     if (!riding() || !S.me || S.me.lat == null) return;
-    for (const p of pins()) { if (p.by === meId()) continue; const d = dist(S.me, p); if (d < 700) warnOnce('pin' + p.id, null, () => { say(PINS[p.k].say + ' reported ahead.'); toast('⚠️ ' + PINS[p.k].label + ' AHEAD · ' + fmt(d), 4000); }); }
+    for (const p of pins()) { if (p.by === meId()) continue; const d = dist(S.me, p); if (d < 700) warnOnce('pin' + p.id, null, () => { cue('hazard', PINS[p.k].say + ' reported ahead.'); toast('⚠️ ' + PINS[p.k].label + ' AHEAD · ' + fmt(d), 4000); }); }
   }
 
   /* ================= FUEL RANGE ================= */
