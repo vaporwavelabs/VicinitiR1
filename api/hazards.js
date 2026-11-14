@@ -57,7 +57,8 @@ async function closures(box) {
       const active = started || (start != null && start <= now && (end == null || end > now));
       const soon = !active && start != null && start > now && start - now < 12 * 3600;
       if (!active && !soon) continue;
-      if (end != null && end < now && !started) continue;
+      // past its scheduled end (with an hour's grace for overruns) even if nobody logged it as finished
+      if (end != null && end < now - 3600) continue;
       const full = /full/i.test(String(f.typeOfClosure || ''));
       const route = [f.beginRoute, f.beginDirection && !/n\/a|null/i.test(f.beginDirection) ? f.beginDirection : ''].filter(Boolean).join(' ');
       const coords = lat2 != null && lng2 != null && (lat2 !== lat || lng2 !== lng) ? [[lng, lat], [lng2, lat2]] : [[lng, lat]];
@@ -94,6 +95,7 @@ async function incidents(box) {
   const F = [];
   for (const m of xml.matchAll(/<Log\b([^>]*)>([\s\S]*?)<\/Log>/gi)) {
     const body = m[2], ll = latlon(tag(body, 'LATLON')); if (!ll || !inBox(box, ll[0], ll[1])) continue;
+    if (/media log|newsworthy/i.test(tag(body, 'Location') + ' ' + tag(body, 'LocationDesc'))) continue;   // press notes, not road events
     const type = tag(body, 'LogType'), id = (m[1].match(/ID="([^"]+)"/i) || [])[1] || ll.join(',');
     const what = type.replace(/^\s*[\w-]*\d[\w-]*\s*-\s*/, '') || 'Incident';
     const sev = (SEV.find(([re]) => re.test(type)) || [0, 1])[1];
