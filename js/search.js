@@ -200,9 +200,12 @@
       else { const hi = (RANK[s] || 0) >= (RANK[was._src] || 0); Object.assign(was, hi ? { lat, lon, _src: s, timestamp: e.timestamp || was.timestamp } : {}); was.tags = hi ? Object.assign({}, was.tags, t) : Object.assign({}, t, was.tags); }
     }
   }
+  // results kept for 5 minutes per area (~1 km), so tapping GAS again does not ask the free services all over again
+  const GC = new Map(); X.gasCache = GC;
   async function gas() {
     const o = origin(); if (!o) return msg('Waiting for GPS. Try again in a moment.');
     const run = ++X.busy, all = new Map(); let shown = 0, fitted = false, done = 0, srcs = new Set(), errs = 0;
+    const cell = o.lat.toFixed(2) + ',' + o.lng.toFixed(2), hit = GC.get(cell);
     const R = 25000;   // listed when within 25 km; past that only if nothing closer turns up
     const live = () => run === X.busy && X.mode === 'gas';
     const show = (final) => {
@@ -215,6 +218,7 @@
     };
     // stations already found along today's ride route: listed straight away, with or without signal
     const pre = routeGas(); if (pre.length) { mergeFuel(all, pre, 'route'); srcs.add('ride route'); show(false); }
+    if (hit && Date.now() - hit.at < 300000) { mergeFuel(all, hit.els, 'cache'); hit.src.forEach((x) => srcs.add(x)); return show(true); }
     if (!all.size) msg('Finding gas stations…');
     if (navigator.onLine === false) return show(true);
     const add = (src) => (els) => { if (!live()) return; mergeFuel(all, els, src); if (els.length) srcs.add(src === 'overpass' ? X.source || 'overpass' : src === 'photon' ? 'photon.komoot.io' : 'nominatim.openstreetmap.org'); show(false); };
@@ -223,13 +227,15 @@
       nominatimFuel(o, 0.1).then((els) => (els.length >= 5 ? els : nominatimFuel(o, 0.35))).then(add('nominatim'), miss),
       overpass([KINDS.fuel.q], o, 8000, 9000).then(add('overpass'), miss),
       (async () => {
-        const cc = await country(o), list = BRANDS[cc] || BRANDS._;
-        // a few at a time, so the brand search does not flood a free service
-        for (let i = 0; i < list.length && live(); i += 6) await Promise.all(list.slice(i, i + 6).map((b) => photonBrand(b, o).then(add('photon'), () => {})));
+        const cc = await country(o), list = (BRANDS[cc] || BRANDS._).slice(0, 10);
+        // the 10 most common brands, three at a time (the service drops bursts), a dropped one retried once
+        const one = (b) => photonBrand(b, o).catch(() => new Promise((ok) => setTimeout(ok, 700)).then(() => photonBrand(b, o)));
+        for (let i = 0; i < list.length && live(); i += 3) await Promise.all(list.slice(i, i + 3).map((b) => one(b).then(add('photon'), () => {})));
       })().catch(miss)
     ];
     for (const j of jobs) j.finally(() => { done++; });
     await Promise.allSettled(jobs);
+    if (all.size && errs < 2) GC.set(cell, { at: Date.now(), els: [...all.values()], src: [...srcs] });
     show(true);
   }
   X.gas = gas; X.brands = BRANDS;

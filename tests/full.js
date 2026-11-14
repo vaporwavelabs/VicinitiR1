@@ -105,7 +105,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   const tp = { sr: await box(pg, '#sr-btn'), prof: await box(pg, '.u2-prof'), info: await pg.evaluate(() => { const e = document.querySelector('.maplibregl-ctrl-attrib'); return !!e && getComputedStyle(e).display !== 'none'; }) };
   check('magnifying glass top-left, profile top-right, no info icon', tp.sr.shown && tp.sr.x < 40 && tp.prof.x > VP.width - 80 && !tp.info, tp);
   await pg.click('#sr-btn'); await pg.waitForTimeout(500);
-  check('search panel opens with GAS / POI / CUSTOM', (await box(pg, '#sr-pan')).shown && (await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-pan .sr-chips button')).map((b) => b.textContent.trim()).join())) === 'GAS,POI,CUSTOM');
+  check('search panel opens with GAS / POI / CUSTOM / LAYERS', (await box(pg, '#sr-pan')).shown && (await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-pan .sr-chips button')).map((b) => b.textContent.trim()).join())) === 'GAS,POI,CUSTOM,LAYERS');
   await pg.screenshot({ path: SHOTS + '/full-search.png' });
   await pg.click('#sr-x'); await pg.waitForTimeout(400);
   check('search panel closes', !(await box(pg, '#sr-pan')).shown);
