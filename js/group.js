@@ -105,12 +105,12 @@
     $('#gc-bi').textContent = o.icon; $('#gc-bw').textContent = o.title; $('#gc-bs').textContent = o.sub || '';
     ban.style.setProperty('--ac', o.color); ban.hidden = false; ban.dataset.uid = o.uid || ''; ban.dataset.kind = o.kind || ''; $('#gc-bshow').hidden = !(o.uid && V.posOf && V.posOf(o.uid));
     clearTimeout(banT); banT = setTimeout(() => (ban.hidden = true), 14000);
-    if (o.say) { try { V.say(o.say); } catch (_) {} }
+    if (o.say) { try { if (o.cue && V.cue) V.cue(o.cue, o.say); else V.say(o.say); } catch (_) {} }   // o.cue: voice-pack clip played instead of the line (js/piper.js)
     try { navigator.vibrate && navigator.vibrate(o.color === '#ef4444' ? [300, 100, 300, 100, 300] : [160, 80, 160]); } catch (_) {}
   }
   function banner(e, a) {
     const p = V.posOf && V.posOf(e.user_id), d = p && S.me && p.lat != null ? dist(S.me, p) : null;
-    raise({ icon: a.icon, title: first(e.user_id).toUpperCase() + ': ' + a.label, sub: d != null ? fmt(d) + ' FROM YOU' : 'LOCATION NOT SHARED YET', color: a.color, uid: e.user_id, say: first(e.user_id) + ' ' + a.say });
+    raise({ icon: a.icon, title: first(e.user_id).toUpperCase() + ': ' + a.label, sub: d != null ? fmt(d) + ' FROM YOU' : 'LOCATION NOT SHARED YET', color: a.color, uid: e.user_id, say: first(e.user_id) + ' ' + a.say, cue: e.payload.alert === 'hazard' ? 'hazard' : null });
   }
   $('#gc-bx').onclick = () => { ban.hidden = true; };
   // alerts raised by the app itself: a rider fell behind, or a rider's phone went quiet
@@ -224,7 +224,7 @@
     if (G.members) {
       for (const id of ids) {
         if (G.members.has(id) || id === meId()) continue;
-        if (S.ride.host_id === meId()) raise({ icon: '👋', title: first(id).toUpperCase() + ' JOINED THE RIDE', sub: ids.size + ' RIDER' + (ids.size === 1 ? '' : 'S') + ' NOW', color: '#22c55e', uid: id, say: feed().some((e) => e.user_id === id && e.payload && e.payload.joined && Date.now() - tOf(e) < 8000) ? '' : first(id) + ' joined the ride' });   // the app already reads the join note aloud when it arrives
+        if (S.ride.host_id === meId()) raise({ icon: '👋', title: first(id).toUpperCase() + ' JOINED THE RIDE', sub: ids.size + ' RIDER' + (ids.size === 1 ? '' : 'S') + ' NOW', color: '#22c55e', uid: id, say: feed().some((e) => e.user_id === id && e.payload && e.payload.joined && Date.now() - tOf(e) < 8000) ? '' : first(id) + ' joined the ride', cue: 'new_rider' });   // the app already reads the join note aloud when it arrives
         else toast(first(id).toUpperCase() + ' JOINED THE RIDE', 3000);
       }
     }

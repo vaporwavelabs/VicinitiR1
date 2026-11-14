@@ -471,6 +471,7 @@
       <div class="mn-sec">
         <div class="mn-h">Voice and sound</div>
         <div class="keys grid3"><button class="key tog" id="mn-voice">VOICE</button><button class="key tog" id="mn-sfx">SOUNDS</button><button class="key" id="mn-vtest">TEST</button></div>
+        <div class="keys grid2 mn-vpack"><button class="key tog" id="mn-mute">MUTE</button><button class="key" id="mn-vlang" aria-label="Voice language">FILIPINO</button></div>
       </div>
       <div class="mn-sec">
         <div class="mn-h">Ride</div>
@@ -584,6 +585,12 @@
       <label>VOICE STYLE
         <div class="seg" id="st-vstyle"><button data-v="cyborg">CYBORG</button><button data-v="natural">NATURAL</button></div>
       </label>
+      <label>VOICE LANGUAGE
+        <div class="seg" id="st-vlang"><button data-l="filipino" class="on">FILIPINO</button><button data-l="spanish">ESPAÑOL</button><button data-l="english">ENGLISH</button></div>
+      </label>
+      <label class="check"><input id="st-vmute" type="checkbox"> MUTE ALL VOICE ANNOUNCEMENTS</label>
+      <div class="keys grid2"><button class="key" id="st-vsave" type="button">SAVE VOICES OFFLINE</button><button class="key" id="st-vsave-all" type="button">ALL 3 LANGUAGES</button></div>
+      <p class="dim" id="st-vnote"></p>
     </div>
     <div class="keys"><button class="key wide ghost" data-back>BACK</button></div>
   </section>
@@ -597,6 +604,7 @@
 <script src="js/voice.js"></script>
 <script src="js/gauges.js"></script>
 <script src="js/app.js"></script>
+<script src="js/piper.js"></script>
 <script src="js/voice-tts.js"></script>
 <script src="js/westcoast.js"></script>
 <script src="js/ui2.js"></script>
