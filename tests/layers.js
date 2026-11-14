@@ -43,7 +43,8 @@ const path = require('path'), fs = require('fs'), ROOT = path.join(__dirname, '.
     return { layers: Object.keys(__fake.lay).length, trail: f('ly-trail').length, spread: f('ly-spread').map((x) => x.properties.color + ' ' + (x.properties.t || '')), haz: f('ly-haz').length, fuel: f('ly-fuel').map((x) => x.properties.t || x.properties.k), said: window.__said, toast: document.getElementById('toast').innerText }; });
   console.log(JSON.stringify(r1, null, 1));
   // panel: open, drop a pin, filled up, toggle a layer off
-  await pg.evaluate(() => document.getElementById('rl-ly').click()); await pg.waitForTimeout(400);
+  // the layer options are a LAYERS tab under the magnifier now
+  await pg.evaluate(() => { document.getElementById('sr-btn').click(); document.querySelector('#sr-pan [data-k=layers]').click(); }); await pg.waitForTimeout(400);
   await pg.evaluate(() => document.querySelector('[data-pin=gravel]').click()); await pg.waitForTimeout(2500);
   const r2 = await pg.evaluate(() => ({ open: !document.getElementById('ly-pan').hidden, pins: __fake.src['ly-pin'].data.features.map((x) => x.properties.t), feed: __V.S.feed.map((e) => JSON.stringify(e.payload)).slice(0, 4), info: document.getElementById('ly-info').innerText, tank: document.getElementById('ly-tank').textContent, left: document.getElementById('ly-left').textContent }));
   console.log(JSON.stringify(r2, null, 1));

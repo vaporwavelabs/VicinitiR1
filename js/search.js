@@ -42,13 +42,15 @@
     mag: `<svg ${SV}><circle cx='10.500' cy='10.500' r='6.500'/><path d='m20 20-4.800-4.800'/></svg>`,
     gas: `<svg ${SV}><path d='M4 20V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v14'/><path d='M3 20h12'/><path d='M6.500 8h5v3.500h-5z'/><path d='M14 10h1.500a1.500 1.500 0 0 1 1.500 1.500V16a1.500 1.500 0 0 0 3 0V8.500L17.500 6'/></svg>`,
     poi: `<svg ${SV}><path d='M12 21s-6.500-5.600-6.500-10.500a6.500 6.500 0 0 1 13 0C18.500 15.400 12 21 12 21z'/><circle cx='12' cy='10.500' r='2.300'/></svg>`,
-    pen: `<svg ${SV}><path d='M4 20h4L19 9l-4-4L4 16z'/><path d='m13.500 6.500 4 4'/></svg>`
+    pen: `<svg ${SV}><path d='M4 20h4L19 9l-4-4L4 16z'/><path d='m13.500 6.500 4 4'/></svg>`,
+    lay: `<svg ${SV}><path d='m12 3 9 5-9 5-9-5z'/><path d='m3 13 9 5 9-5'/></svg>`
   };
   const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'sr-btn'; btn.setAttribute('aria-label', 'Search'); btn.innerHTML = I.mag;
   const pan = document.createElement('div'); pan.id = 'sr-pan'; pan.hidden = true;
   pan.innerHTML = `<div class='sr-bar'>${I.mag}<input id='sr-q' type='search' enterkeyhint='search' autocomplete='off' autocorrect='off' spellcheck='false' aria-label='Search'><button type='button' id='sr-x' aria-label='Close search'>✕</button></div>
-<div class='sr-chips'><button type='button' data-k='gas'>${I.gas}<span>GAS</span></button><button type='button' data-k='poi'>${I.poi}<span>POI</span></button><button type='button' data-k='custom'>${I.pen}<span>CUSTOM</span></button></div>
+<div class='sr-chips'><button type='button' data-k='gas'>${I.gas}<span>GAS</span></button><button type='button' data-k='poi'>${I.poi}<span>POI</span></button><button type='button' data-k='custom'>${I.pen}<span>CUSTOM</span></button><button type='button' data-k='layers'>${I.lay}<span>LAYERS</span></button></div>
 <div class='sr-kinds' id='sr-kinds' hidden>${Object.entries(KINDS).filter(([k]) => k !== 'fuel').map(([k, v]) => `<button type='button' data-kind='${k}'>${v.icon} ${v.label.toUpperCase()}</button>`).join('')}</div>
+<div id='sr-layers' hidden></div>
 <div id='sr-res' role='list'></div>`;
   const nav = document.createElement('div'); nav.id = 'sr-nav'; nav.hidden = true;
   // turn banner: big and green, next turn on top, the turn after that underneath
@@ -62,18 +64,18 @@
   const credit = document.createElement('div'); credit.id = 'u2-credit'; credit.textContent = '© OpenStreetMap · OpenFreeMap';
   dev.append(btn, pan, nav, trip, sum, credit);
   const Q = $('#sr-q'), RES = $('#sr-res');
-  const HINT = { addr: 'Search an address or place', gas: 'Gas stations near you', poi: 'Places near you', custom: 'What do you need nearby? (tacos, tire shop…)' };
+  const HINT = { addr: 'Search an address or place', gas: 'Gas stations near you', poi: 'Places near you', custom: 'What do you need nearby? (tacos, tire shop…)', layers: 'Search an address or place' };
 
   /* ---------- nearby places ---------- */
   const origin = () => (S.me && S.me.lat != null ? S.me : (() => { try { const c = S.map.map.getCenter(); return { lat: c.lat, lng: c.lng }; } catch (_) { return null; } })());
   const tfetch = (url, opts, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, Object.assign({}, opts, { signal: c.signal })).finally(() => clearTimeout(t)); };
-  async function overpass(body, o, r) {
+  async function overpass(body, o, r, ms = 14000) {
     // "out meta" adds each place's last-edit date, which is shown so riders can judge how current it is
     const q = `[out:json][timeout:20];(${body.map((b) => `${b}(around:${Math.round(r)},${o.lat.toFixed(5)},${o.lng.toFixed(5)});`).join('')});out meta center 80;`;
     let err = null;
     for (const url of OVERPASS) {
       try {
-        const res = await tfetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 14000);
+        const res = await tfetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, ms);
         if (!res.ok) throw new Error('places ' + res.status);      // busy (429/504) or down: try the next server rather than hammering this one
         const j = await res.json(); X.source = new URL(url).hostname; return j.elements || [];
       } catch (e) { err = e; }
@@ -134,6 +136,163 @@
       setItems(items); fitAll();
     } catch (e) { if (run === X.busy) msg(navigator.onLine === false ? 'You’re offline. Nearby search needs a connection.' : 'Couldn’t load nearby places. Check your signal and try again.'); }
   }
+  /* ---------- GAS: search by station brand ----------
+     The "every fuel station" query to Overpass is often slow or down for minutes at a time, and riders saw no gas at all.
+     GAS now asks three sources at once and lists whatever comes back first, merging as more arrives:
+       1. Photon, once for each of the country's common station brands (Shell, Chevron, Petron, Seaoil…), ~0.5 s each
+       2. Nominatim, every fuel station in a box around the rider (with opening hours and fuel types when mapped)
+       3. Overpass as before, when it answers (fuel grades, when the map entry was last checked)
+     In a group ride the stations along the ride's route are found ahead of time (see "route prescan") and show at once. */
+  const NOMINATIM = 'https://nominatim.openstreetmap.org/';
+  const BRANDS = {
+    PH: ['Petron', 'Shell', 'Caltex', 'Seaoil', 'Phoenix', 'Cleanfuel', 'Unioil', 'Jetti', 'Flying V', 'Total', 'PTT'],
+    US: ['Shell', 'Chevron', 'Mobil', 'Exxon', 'Arco', '76', 'Valero', 'BP', 'Marathon', 'Speedway', 'Circle K', 'Costco', 'Sunoco', 'Citgo', 'Phillips 66', "Casey's"],
+    MX: ['Pemex', 'Oxxo Gas', 'G500', 'Gulf', 'Hidrosina', 'BP', 'Shell', 'Mobil', 'TotalEnergies', 'Arco', 'Chevron', 'Repsol'],
+    CA: ['Petro-Canada', 'Esso', 'Shell', 'Husky', 'Ultramar', 'Irving', 'Canadian Tire', 'Chevron', 'Pioneer', 'Co-op'],
+    GB: ['Shell', 'BP', 'Esso', 'Texaco', 'Jet', 'Tesco', "Sainsbury's", 'Asda', 'Morrisons', 'Gulf'],
+    AU: ['Ampol', 'BP', 'Shell', '7-Eleven', 'Caltex', 'United', 'Puma', 'Liberty', 'Metro', 'Coles Express'],
+    DE: ['Aral', 'Shell', 'Esso', 'TotalEnergies', 'Jet', 'Avia', 'Star', 'Agip', 'HEM', 'Westfalen'],
+    ES: ['Repsol', 'Cepsa', 'BP', 'Galp', 'Shell', 'Petronor', 'Ballenoil', 'Plenoil'],
+    IN: ['Indian Oil', 'Bharat Petroleum', 'HP', 'Shell', 'Nayara', 'Jio-bp'],
+    ID: ['Pertamina', 'Shell', 'BP', 'Vivo'],
+    MY: ['Petronas', 'Shell', 'Petron', 'Caltex', 'BHPetrol'],
+    TH: ['PTT', 'Bangchak', 'Shell', 'Esso', 'Caltex', 'PT'],
+    JP: ['ENEOS', 'Idemitsu', 'Cosmo', 'Shell', 'Apollostation'],
+    VN: ['Petrolimex', 'PV Oil', 'Mipec'],
+    _: ['Shell', 'BP', 'TotalEnergies', 'Esso', 'Mobil', 'Chevron', 'Caltex', 'Texaco', 'Q8', 'Repsol', 'Eni', 'OMV', 'Lukoil', 'Petronas', 'Aral', 'Jet']
+  };
+  // the country a rider is in, from one reverse lookup per area (kept on the phone, so it is asked once)
+  async function country(o) {
+    const cell = Math.round(o.lat * 2) / 2 + ',' + Math.round(o.lng * 2) / 2, memo = (() => { try { return JSON.parse(localStorage.getItem('ccCell') || '{}'); } catch (_) { return {}; } })();
+    if (memo[cell]) return memo[cell];
+    try {
+      const j = await (await tfetch('https://photon.komoot.io/reverse?lat=' + o.lat.toFixed(4) + '&lon=' + o.lng.toFixed(4) + '&limit=1', {}, 6000)).json();
+      const cc = String((j.features && j.features[0] && j.features[0].properties.countrycode) || '').toUpperCase();
+      if (cc) { memo[cell] = cc; try { localStorage.setItem('ccCell', JSON.stringify(memo)); } catch (_) {} }
+      return cc;
+    } catch (_) { return ''; }
+  }
+  // pin-point results look like Overpass elements, so one list builder (toItems) handles every source
+  const OSMT = { N: 'node', W: 'way', R: 'relation', node: 'node', way: 'way', relation: 'relation' };
+  const fuelEl = (type, id, lat, lon, tags, src) => ({ type: OSMT[type] || 'node', id: id || 0, lat: +lat, lon: +lon, tags: Object.assign({ amenity: 'fuel' }, tags), _src: src });
+  async function photonBrand(b, o) {
+    const res = await tfetch(PHOTON + '?' + new URLSearchParams({ q: b, lat: o.lat.toFixed(5), lon: o.lng.toFixed(5), limit: '15', osm_tag: 'amenity:fuel', location_bias_scale: '0.2', zoom: '14' }), {}, 8000);
+    if (!res.ok) throw new Error('photon ' + res.status);
+    return ((await res.json()).features || []).map((f) => { const p = f.properties || {}, c = f.geometry.coordinates;
+      return fuelEl(p.osm_type, p.osm_id, c[1], c[0], { name: p.name || b, brand: b, 'addr:street': p.street, 'addr:housenumber': p.housenumber }, 'photon'); });
+  }
+  async function nominatimFuel(o, d) {
+    const vb = [o.lng - d, o.lat + d, o.lng + d, o.lat - d].map((v) => v.toFixed(4)).join(',');
+    const res = await tfetch(NOMINATIM + 'search?' + new URLSearchParams({ amenity: 'fuel', format: 'jsonv2', limit: '40', extratags: '1', addressdetails: '1', viewbox: vb, bounded: '1' }), {}, 9000);
+    if (!res.ok) throw new Error('nominatim ' + res.status);
+    return (await res.json()).map((r) => { const a = r.address || {}, x = r.extratags || {};
+      return fuelEl(r.osm_type, r.osm_id, r.lat, r.lon, Object.assign({ name: r.name || x.brand || '', 'addr:street': a.road, 'addr:housenumber': a.house_number }, x), 'nominatim'); });
+  }
+  // one map of stations: the same station from two sources is kept once, with the richer details on top
+  const RANK = { overpass: 3, nominatim: 2, route: 2, photon: 1 };
+  function mergeFuel(into, els, src) {
+    for (const e of els) {
+      const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon; if (lat == null || isNaN(lat)) continue;
+      const t = e.tags || {}; if (t.amenity && t.amenity !== 'fuel') continue;
+      const k = e.type && e.id ? e.type[0] + e.id : 'p' + (+lat).toFixed(4) + ',' + (+lon).toFixed(4), s = e._src || src;
+      const was = into.get(k);
+      if (!was) into.set(k, Object.assign({}, e, { lat, lon, _src: s, tags: Object.assign({}, t) }));
+      else { const hi = (RANK[s] || 0) >= (RANK[was._src] || 0); Object.assign(was, hi ? { lat, lon, _src: s, timestamp: e.timestamp || was.timestamp } : {}); was.tags = hi ? Object.assign({}, was.tags, t) : Object.assign({}, t, was.tags); }
+    }
+  }
+  async function gas() {
+    const o = origin(); if (!o) return msg('Waiting for GPS. Try again in a moment.');
+    const run = ++X.busy, all = new Map(); let shown = 0, fitted = false, done = 0, srcs = new Set(), errs = 0;
+    const R = 25000;   // listed when within 25 km; past that only if nothing closer turns up
+    const live = () => run === X.busy && X.mode === 'gas';
+    const show = (final) => {
+      if (!live()) return;
+      let els = [...all.values()]; const near = els.filter((e) => dist(o, { lat: e.lat, lng: e.lon }) <= R); if (near.length || !final) els = near;
+      X.source = [...srcs].join(', ');
+      const items = toItems(els, o, '⛽');
+      if (items.length) { if (items.length !== shown || final) { setItems(items); shown = items.length; if (!fitted || final) { fitAll(); fitted = true; } } }
+      else if (final) { setItems([]); msg(errs >= 3 && !navigator.onLine ? 'You’re offline. Gas search needs a connection.' : errs >= 3 ? 'Couldn’t reach the map services. Check your signal and try again.' : 'No gas stations found nearby.'); }
+    };
+    // stations already found along today's ride route: listed straight away, with or without signal
+    const pre = routeGas(); if (pre.length) { mergeFuel(all, pre, 'route'); srcs.add('ride route'); show(false); }
+    if (!all.size) msg('Finding gas stations…');
+    if (navigator.onLine === false) return show(true);
+    const add = (src) => (els) => { if (!live()) return; mergeFuel(all, els, src); if (els.length) srcs.add(src === 'overpass' ? X.source || 'overpass' : src === 'photon' ? 'photon.komoot.io' : 'nominatim.openstreetmap.org'); show(false); };
+    const miss = () => { errs++; };
+    const jobs = [
+      nominatimFuel(o, 0.1).then((els) => (els.length >= 5 ? els : nominatimFuel(o, 0.35))).then(add('nominatim'), miss),
+      overpass([KINDS.fuel.q], o, 8000, 9000).then(add('overpass'), miss),
+      (async () => {
+        const cc = await country(o), list = BRANDS[cc] || BRANDS._;
+        // a few at a time, so the brand search does not flood a free service
+        for (let i = 0; i < list.length && live(); i += 6) await Promise.all(list.slice(i, i + 6).map((b) => photonBrand(b, o).then(add('photon'), () => {})));
+      })().catch(miss)
+    ];
+    for (const j of jobs) j.finally(() => { done++; });
+    await Promise.allSettled(jobs);
+    show(true);
+  }
+  X.gas = gas; X.brands = BRANDS;
+
+  /* ---------- route prescan: gas along the group ride's route, found before anyone needs it ----------
+     When a group ride has a route (meet spot, stops, end), the stations along it are looked up once in the background
+     (Nominatim, one request a second as its rules ask) and kept on the phone for 12 hours, so GAS lists them at once,
+     even with no signal on the road. The road shape comes from the router when it answers, else straight lines. */
+  const RG = { key: null, busy: false, els: [], at: 0 };
+  const routePts = (r) => {
+    const pts = []; const p = (lat, lng) => { if (lat != null && lng != null && !isNaN(lat) && !isNaN(lng)) pts.push({ lat: +lat, lng: +lng }); };
+    p(r.meeting_lat, r.meeting_lng); (r.route_stops || []).forEach((s) => p(s.lat, s.lng)); p(r.end_lat, r.end_lng);
+    const d = r.route_geojson && r.route_geojson.properties && r.route_geojson.properties.dest; if (d) p(d.lat, d.lng);
+    return pts;
+  };
+  const routeKey = (r) => r.id + ':' + routePts(r).map((q) => q.lat.toFixed(3) + ',' + q.lng.toFixed(3)).join(';');
+  function routeGas() {
+    const r = S.ride; if (!r || S.solo) return [];
+    if (RG.key !== routeKey(r)) { try { const c = JSON.parse(localStorage.getItem('gasRoute:' + r.id) || 'null'); if (c && c.key === routeKey(r) && Date.now() - c.at < 12 * 3600e3) Object.assign(RG, { key: c.key, els: c.els, at: c.at }); } catch (_) {} }
+    return RG.key === routeKey(r) ? RG.els : [];
+  }
+  // points every ~8 km along a line (at most 14, spread evenly over long routes)
+  function samples(line) {
+    let total = 0; const seg = []; for (let i = 1; i < line.length; i++) { const d = dist(line[i - 1], line[i]); seg.push(d); total += d; }
+    if (!seg.length) return line.slice(0, 1);
+    const n = Math.min(14, Math.max(2, Math.ceil(total / 8000) + 1)), step = total / (n - 1), out = [];
+    for (let k = 0, i = 0, run = 0; k < n; k++) {
+      const want = k * step; while (i < seg.length - 1 && run + seg[i] < want) { run += seg[i]; i++; }
+      const f = seg[i] ? Math.min(1, (want - run) / seg[i]) : 0, a = line[i], b = line[i + 1] || a;
+      out.push({ lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f });
+    }
+    return out;
+  }
+  async function roadLine(pts) {
+    if (pts.length < 2) return pts;
+    try {
+      const u = 'https://router.project-osrm.org/route/v1/driving/' + pts.slice(0, 20).map((q) => q.lng.toFixed(5) + ',' + q.lat.toFixed(5)).join(';') + '?overview=simplified&geometries=geojson';
+      const j = await (await tfetch(u, {}, 8000)).json(); const c = j.routes && j.routes[0] && j.routes[0].geometry.coordinates;
+      if (c && c.length > 1) return c.map(([lng, lat]) => ({ lat, lng }));
+    } catch (_) {}
+    return pts;
+  }
+  async function prescan() {
+    const r = S.ride; if (!r || S.solo || RG.busy || !navigator.onLine) return;
+    const key = routeKey(r); if (RG.key === key || routeGas().length) return;
+    const pts = routePts(r); if (!pts.length) return;
+    RG.busy = true;
+    try {
+      const line = await roadLine(pts), at = samples(line), got = new Map();
+      for (let i = 0; i < at.length; i++) {
+        if (!S.ride || S.ride.id !== r.id) return;
+        try { mergeFuel(got, await nominatimFuel(at[i], 0.06), 'route'); } catch (_) {}
+        await new Promise((ok) => setTimeout(ok, 1100));   // Nominatim asks for at most one request a second
+      }
+      const els = [...got.values()].map((e) => ({ type: e.type, id: e.id, lat: e.lat, lon: e.lon, tags: e.tags, _src: 'route' }));
+      Object.assign(RG, { key, els, at: Date.now() });
+      try { localStorage.setItem('gasRoute:' + r.id, JSON.stringify({ key, at: RG.at, els })); } catch (_) {}
+      X.routeGas = els.length;
+    } finally { RG.busy = false; }
+  }
+  X.prescan = prescan; X.routeGas = 0; X._rg = RG;
+  setInterval(() => { try { if (S.ride && !S.solo && !S.demo) prescan(); } catch (_) {} }, 15000);
+
   async function photon(q, o) {
     const res = await tfetch(PHOTON + '?limit=8&lang=en&q=' + encodeURIComponent(q) + (o ? `&lat=${o.lat.toFixed(5)}&lon=${o.lng.toFixed(5)}&zoom=12&location_bias_scale=0.5` : ''), {}, 8000);
     if (!res.ok) throw new Error('search ' + res.status);
@@ -264,10 +423,14 @@
   function setMode(m) {
     X.mode = m; $$('.sr-chips button', pan).forEach((b) => b.classList.toggle('on', b.dataset.k === m));
     $('#sr-kinds').hidden = m !== 'poi'; Q.placeholder = HINT[m];
+    // map layers (js/layers.js draws into #sr-layers): toggles, hazard pins and fuel replace the result list while open
+    $('#sr-layers').hidden = m !== 'layers'; RES.hidden = m === 'layers'; pan.classList.toggle('sr-lay', m === 'layers');
+    try { window.dispatchEvent(new CustomEvent('viciniti:layers', { detail: m === 'layers' && X.open })); } catch (_) {}
     $$('#sr-kinds button', pan).forEach((b) => b.classList.toggle('on', X.poi.includes(b.dataset.kind)));
   }
   function show(v, keep) {
     X.open = v; pan.hidden = !v; document.body.classList.toggle('sr-open', v);
+    if (!v && X.mode === 'layers') { try { window.dispatchEvent(new CustomEvent('viciniti:layers', { detail: false })); } catch (_) {} }
     if (v) { setMode(X.mode); if (!keep && X.mode !== 'gas' && X.mode !== 'poi') setTimeout(() => Q.focus(), 60); } else Q.blur();
   }
   const runPoi = () => (X.poi.length ? nearby(X.poi.map((k) => KINDS[k].q), 'No places of those kinds', '📍') : (setItems([]), msg('Pick at least one kind of place above.')));
@@ -277,7 +440,8 @@
     tap(); const k = b.dataset.k;
     if (X.mode === k) { X.busy++; setMode('addr'); setItems([]); RES.innerHTML = ''; return; }
     setMode(k); setItems([]); RES.innerHTML = '';
-    if (k === 'gas') { Q.blur(); nearby([KINDS.fuel.q], 'No gas stations', '⛽'); }
+    if (k === 'layers') { Q.blur(); return; }
+    if (k === 'gas') { Q.blur(); gas(); }
     else if (k === 'poi') { Q.blur(); runPoi(); }
     else { Q.value = ''; msg('Type what you’re looking for, then press search.'); Q.focus(); }
   }));
@@ -285,11 +449,12 @@
   Q.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') return show(false);
     if (e.key !== 'Enter') return; e.preventDefault(); clearTimeout(typeT); const q = Q.value.trim(); if (!q) return; Q.blur();
+    if (X.mode === 'layers') setMode('addr');
     if (X.mode === 'custom') custom(q); else { if (X.mode !== 'addr') setMode('addr'); address(q); }
   });
   // address mode searches as you type, once you pause
   let typeT = 0;
-  Q.addEventListener('input', () => { clearTimeout(typeT); if (X.mode !== 'addr') return; const q = Q.value.trim(); if (q.length < 3) return; typeT = setTimeout(() => { if (X.open && X.mode === 'addr' && Q.value.trim() === q) address(q, X.items.length > 0); }, 550); });
+  Q.addEventListener('input', () => { clearTimeout(typeT); if (X.mode === 'layers' && Q.value.trim()) setMode('addr'); if (X.mode !== 'addr') return; const q = Q.value.trim(); if (q.length < 3) return; typeT = setTimeout(() => { if (X.open && X.mode === 'addr' && Q.value.trim() === q) address(q, X.items.length > 0); }, 550); });
   RES.addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]'); if (g) return go(X.items[+g.dataset.go]);
     const r = e.target.closest('.sr-row'); if (!r) return; tap(); const i = +r.dataset.i, it = X.items[i];

@@ -6,7 +6,7 @@ body.ui2 #gc-btn{position:fixed;right:12px;top:calc(var(--safe-t) + 70px);z-inde
   background:#fff;color:#111;box-shadow:0 4px 16px rgba(0,0,0,.18);cursor:pointer}
 body.ui2 #gc-btn[hidden],body.ui2.ui2-auth #gc-btn,body.ui2.u2-tall #gc-btn,body.ui2.sr-sumon #gc-btn{display:none!important}
 body.ui2 #gc-btn svg{width:22px;height:22px}
-body.ui2 #gc-btn.new{background:#30d158;color:#04130a}
+body.ui2 #gc-btn.new{background:var(--v-green);color:#04130a}
 #gc-btn #gc-n{position:absolute;right:-3px;top:-3px;min-width:21px;height:21px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#ef4444;color:#fff;font:800 12px/21px 'Exo 2',sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
 #gc-btn #gc-n[hidden]{display:none}
 body.ui2.sr-navon #gc-btn{top:calc(var(--safe-t) + var(--nav-h,120px) + 76px)}
@@ -34,7 +34,7 @@ body.ui2 #gc-pan[hidden]{display:none}
 /* 16px+ text stops iOS zooming when the field is tapped */
 #gc-pan #gc-text{flex:1;min-width:0;background:#1a1a1c;color:#fff;border:1px solid #2c2c2e;border-radius:999px;padding:13px 16px;font:500 17px 'Exo 2',sans-serif;outline:0;box-shadow:none;-webkit-appearance:none;appearance:none}
 #gc-pan #gc-text:focus{border-color:#fff}
-#gc-pan #gc-send{flex:none;border:0;border-radius:999px;background:#30d158;color:#04130a;padding:0 18px;font:800 13px 'Exo 2',sans-serif;letter-spacing:.12em;cursor:pointer}
+#gc-pan #gc-send{flex:none;border:0;border-radius:999px;background:var(--v-green);color:#04130a;padding:0 18px;font:800 13px 'Exo 2',sans-serif;letter-spacing:.12em;cursor:pointer}
 
 /* an alert from another rider: across the top, above everything */
 body.ui2 #gc-ban{--ac:#f08a24;position:fixed;left:8px;right:8px;top:calc(var(--safe-t) + 8px);z-index:90;display:flex;align-items:center;gap:10px;padding:13px 10px 13px 14px;border-radius:22px;background:var(--ac);color:#fff;
@@ -58,7 +58,7 @@ body.ui2 #gc-ban[hidden]{display:none}
 #gc-pan .gc-vis small{font:500 13.5px/1.35 'Exo 2',sans-serif;color:#aeaeb2}
 #gc-pan #gc-vis-b{flex:none;position:relative;width:56px;height:34px;border-radius:999px;border:0;background:#3a3a3c;cursor:pointer;transition:background .18s;padding:0}
 #gc-pan #gc-vis-b i{position:absolute;left:3px;top:3px;width:28px;height:28px;border-radius:50%;background:#fff;transition:transform .18s}
-#gc-pan #gc-vis-b.on{background:#30d158}
+#gc-pan #gc-vis-b.on{background:var(--v-green)}
 #gc-pan #gc-vis-b.on i{transform:translateX(22px)}
 #gc-pan #gc-vis-b.lock{opacity:.55;cursor:default}
 
@@ -78,7 +78,7 @@ body.ui2 #u2-credit{left:72px}
 @media (min-width:720px){body.ui2 #gc-me{left:464px;bottom:24px}}
 
 /* outside the radius: green way back to the group, beside the locate button */
-body.ui2 #gc-nav{position:fixed;left:72px;bottom:calc(var(--sh-h) + 14px);z-index:24;height:50px;padding:0 20px;border:0;border-radius:999px;background:#30d158;color:#04130a;font:800 14px/1 'Exo 2',sans-serif;letter-spacing:.1em;
+body.ui2 #gc-nav{position:fixed;left:72px;bottom:calc(var(--sh-h) + 14px);z-index:24;height:50px;padding:0 20px;border:0;border-radius:999px;background:var(--v-green);color:#04130a;font:800 14px/1 'Exo 2',sans-serif;letter-spacing:.1em;
   box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer;white-space:nowrap;transition:bottom .34s cubic-bezier(.2,.8,.2,1)}
 body.ui2 #gc-nav[hidden],body.ui2.ui2-auth #gc-nav,body.ui2.u2-tall #gc-nav{display:none}
 body.ui2 #gc-nav:disabled{opacity:.6}
@@ -86,3 +86,7 @@ body.ui2.rd-rc #gc-nav{bottom:calc(var(--sh-h) + 70px)}
 /* check-in button while out of range */
 body.ui2 #btn-here.far{opacity:.6}
 @media (min-width:720px){body.ui2 #gc-nav{left:524px;bottom:24px}}
+
+/* a light banner colour (the signature lime) gets dark type */
+body.ui2 #gc-ban.lite{color:#0f1a00}
+body.ui2 #gc-ban.lite button{background:rgba(0,0,0,.12);color:#0f1a00}

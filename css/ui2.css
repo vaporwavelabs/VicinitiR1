@@ -91,7 +91,7 @@ body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .fo
   font:500 18px 'Exo 2',sans-serif;box-shadow:none;outline:0;width:100%;-webkit-appearance:none;appearance:none}
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .form input:focus{border-color:#fff}
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .err{color:#ff6961;font:600 15.5px/1.45 'Exo 2',sans-serif;min-height:0}
-body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .err.ok{color:#30d158}
+body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .err.ok{color:var(--v-green)}
 /* buttons sit right under the form so the keyboard can't cover them */
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .keys{margin-top:4px;gap:10px}
 body.ui2 :is([data-screen=login],[data-screen=signup],[data-screen=newpass]) .key{box-shadow:none;border-radius:999px;padding:17px 12px;font:800 15.5px 'Exo 2',sans-serif;letter-spacing:.14em}
@@ -106,13 +106,13 @@ body.ui2 #u2-credit{position:fixed;left:12px;bottom:calc(var(--sh-h) + 7px);z-in
 body.ui2.ui2-auth #u2-credit,body.ui2.u2-tall #u2-credit,body.ui2.rd-on #u2-credit{display:none}
 
 /* ===== WHITE 3D map look: lime pin, lime rider dot ===== */
-body.hud-clay .tgt-mark{width:30px;height:30px;color:#b5e02c}
-body.hud-clay .tgt-mark i{inset:0;border:4px solid #fff;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d9f56a,#a4d019 70%);box-shadow:0 0 14px rgba(181,224,44,.75),0 3px 8px rgba(0,0,0,.25);animation:none;transform:translateY(-26px)}
-body.hud-clay .tgt-mark i::before{left:50%;top:auto;bottom:-27px;height:22px;width:4px;margin-left:-2px;border-radius:2px;background:#b5e02c}
+body.hud-clay .tgt-mark{width:30px;height:30px;color:var(--v-green)}
+body.hud-clay .tgt-mark i{inset:0;border:4px solid #fff;border-radius:50%;background:radial-gradient(circle at 35% 30%,#dcef8f,var(--v-green) 70%);box-shadow:0 0 14px rgba(182,214,74,.75),0 3px 8px rgba(0,0,0,.25);animation:none;transform:translateY(-26px)}
+body.hud-clay .tgt-mark i::before{left:50%;top:auto;bottom:-27px;height:22px;width:4px;margin-left:-2px;border-radius:2px;background:var(--v-green)}
 body.hud-clay .tgt-mark i::after{display:none}
 body.hud-clay .tgt-mark b{top:38px;background:#fff;color:#111;border:0;font:700 14px 'Exo 2',sans-serif;letter-spacing:.08em;padding:4px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
-body.hud-clay .me-mark{width:24px!important;height:24px!important;border:5px solid #fff!important;border-radius:50%;background:#b5e02c;filter:drop-shadow(0 0 8px rgba(181,224,44,.9))!important;box-sizing:border-box;position:relative}
-body.hud-clay .me-mark::after{content:'';position:absolute;left:50%;top:-14px;margin-left:-5px;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #b5e02c}
+body.hud-clay .me-mark{width:24px!important;height:24px!important;border:5px solid #fff!important;border-radius:50%;background:var(--v-green);filter:drop-shadow(0 0 8px rgba(182,214,74,.9))!important;box-sizing:border-box;position:relative}
+body.hud-clay .me-mark::after{content:'';position:absolute;left:50%;top:-14px;margin-left:-5px;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid var(--v-green)}
 
 /* ===== riders on the map: a pin held up on a line that drops straight down to the rider's spot ===== */
 /* MapLibre owns the marker's transform, so the lift uses the separate translate property */
@@ -151,4 +151,4 @@ body.ui2.sr-navon.u2-live #sr-btn{top:calc(var(--safe-t) + var(--nav-h,120px) + 
 
 /* remember me on the sign-in screen */
 body.ui2 .au-rem{display:flex!important;flex-direction:row!important;align-items:center;gap:12px!important;font:500 16px 'Exo 2',sans-serif!important;letter-spacing:0!important;color:#d1d1d6!important;cursor:pointer;padding:2px 0}
-body.ui2 .au-rem input{width:24px!important;height:24px;flex:none;margin:0;padding:0!important;accent-color:#30d158;border-radius:6px!important;-webkit-appearance:auto!important;appearance:auto!important}
+body.ui2 .au-rem input{width:24px!important;height:24px;flex:none;margin:0;padding:0!important;accent-color:var(--v-green);border-radius:6px!important;-webkit-appearance:auto!important;appearance:auto!important}

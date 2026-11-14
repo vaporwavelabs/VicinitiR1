@@ -22,7 +22,7 @@
     hazard: { icon: '⚠️', label: 'HAZARD AHEAD', say: 'reports a hazard ahead', color: '#ef4444' },
     slow: { icon: '🐢', label: 'SLOW DOWN', say: 'says slow down', color: '#f08a24' },
     wait: { icon: '✋', label: 'WAIT UP', say: 'says wait up', color: '#f08a24' },
-    ok: { icon: '👍', label: 'ALL GOOD', say: 'is all good', color: '#22c55e' }
+    ok: { icon: '👍', label: 'ALL GOOD', say: 'is all good', color: '#b6d64a' }
   };
   const G = window.Group = { open: false, seen: new Set(), rideId: null, members: null, lastRead: 0, drawn: false };
 
@@ -101,9 +101,11 @@
 
   /* ---------- incoming alerts ---------- */
   let banT = 0;
+  // relative luminance of a #rrggbb colour, to pick dark or white type for the banner
+  const lum = (c) => { const m = /^#([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return 0; const n = parseInt(m[1], 16), f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); };
   function raise(o) {
     $('#gc-bi').textContent = o.icon; $('#gc-bw').textContent = o.title; $('#gc-bs').textContent = o.sub || '';
-    ban.style.setProperty('--ac', o.color); ban.hidden = false; ban.dataset.uid = o.uid || ''; ban.dataset.kind = o.kind || ''; $('#gc-bshow').hidden = !(o.uid && V.posOf && V.posOf(o.uid));
+    ban.style.setProperty('--ac', o.color); ban.classList.toggle('lite', lum(o.color) > 0.45); ban.hidden = false; ban.dataset.uid = o.uid || ''; ban.dataset.kind = o.kind || ''; $('#gc-bshow').hidden = !(o.uid && V.posOf && V.posOf(o.uid));
     clearTimeout(banT); banT = setTimeout(() => (ban.hidden = true), 14000);
     if (o.say) { try { if (o.cue && V.cue) V.cue(o.cue, o.say); else V.say(o.say); } catch (_) {} }   // o.cue: voice-pack clip played instead of the line (js/piper.js)
     try { navigator.vibrate && navigator.vibrate(o.color === '#ef4444' ? [300, 100, 300, 100, 300] : [160, 80, 160]); } catch (_) {}
@@ -132,7 +134,7 @@
     for (const m of riders()) {
       const p = S.positions.get(m.user_id); if (!p || p.lat == null || m.user_id === meId()) continue;
       const quiet = !!(V.seen && V.seen.isStale(m.user_id));
-      marks.push({ id: m.user_id, lat: p.lat, lng: p.lng, label: first(m.user_id) + (m.user_id === lead ? ' ★' : '') + (V.seen ? V.seen.pinTag(m.user_id) : ''), color: quiet ? '#8a8f9c' : m.user_id === lead ? '#3cff7a' : m.rsvp === 'checked_in' ? '#22c55e' : '#f08a24', av: (m.profile && m.profile.avatar) ?? null, stale: quiet });
+      marks.push({ id: m.user_id, lat: p.lat, lng: p.lng, label: first(m.user_id) + (m.user_id === lead ? ' ★' : '') + (V.seen ? V.seen.pinTag(m.user_id) : ''), color: quiet ? '#8a8f9c' : m.user_id === lead ? '#b6d64a' : m.rsvp === 'checked_in' ? '#b6d64a' : '#f08a24', av: (m.profile && m.profile.avatar) ?? null, stale: quiet });
     }
     try {
       M.setMarkers(marks); const r = S.ride;
@@ -224,7 +226,7 @@
     if (G.members) {
       for (const id of ids) {
         if (G.members.has(id) || id === meId()) continue;
-        if (S.ride.host_id === meId()) raise({ icon: '👋', title: first(id).toUpperCase() + ' JOINED THE RIDE', sub: ids.size + ' RIDER' + (ids.size === 1 ? '' : 'S') + ' NOW', color: '#22c55e', uid: id, say: feed().some((e) => e.user_id === id && e.payload && e.payload.joined && Date.now() - tOf(e) < 8000) ? '' : first(id) + ' joined the ride', cue: 'new_rider' });   // the app already reads the join note aloud when it arrives
+        if (S.ride.host_id === meId()) raise({ icon: '👋', title: first(id).toUpperCase() + ' JOINED THE RIDE', sub: ids.size + ' RIDER' + (ids.size === 1 ? '' : 'S') + ' NOW', color: '#b6d64a', uid: id, say: feed().some((e) => e.user_id === id && e.payload && e.payload.joined && Date.now() - tOf(e) < 8000) ? '' : first(id) + ' joined the ride', cue: 'new_rider' });   // the app already reads the join note aloud when it arrives
         else toast(first(id).toUpperCase() + ' JOINED THE RIDE', 3000);
       }
     }

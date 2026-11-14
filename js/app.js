@@ -19,7 +19,7 @@
   const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
   const Geo = OfflineMap.Geo;
 
-  const GROUP_COLORS = ['#e5322d', '#f2a81d', '#2fc46a', '#2f8cff', '#9b59ff', '#ff4fd8', '#00c2c7', '#8a8f9c'];
+  const GROUP_COLORS = ['#e5322d', '#f2a81d', '#b6d64a', '#2f8cff', '#9b59ff', '#ff4fd8', '#00c2c7', '#8a8f9c'];
   const RSVP_TXT = { going: 'GOING', on_way: 'ON THE WAY', late: 'RUNNING LATE', cancelled: 'CAN\'T MAKE IT', checked_in: 'CHECKED IN' };
   const RSVP_COL = { going: 'var(--dim)', on_way: 'var(--ok)', late: 'var(--warn)', cancelled: 'var(--bad)', checked_in: 'var(--blue)' };
   const S = {
@@ -29,8 +29,8 @@
     trip: 0, top: 0, speedSum: 0, speedN: 0, startedAt: 0, lastPos: null, lastUpsert: 0,
     sos: null, left: false, rollcall: null, responses: new Set(), wake: null, prevScreen: 'home', solo: false, track: [], groups: new Map(), feed: [], remindedFor: null, lobbyWatch: null, lastLobbyUp: 0, battery: null,
   };
-  const ROLE_COLORS = { host: '#3cff7a', subhost: '#9fff3c', medic: '#ff5a28', mechanic: '#ffd23c', sweep: '#b06cff', rider: '#2aa7ff', spectator: '#888' };
-  const STATUS_COLORS = { synced: '#3cff7a', mild_warning: '#ffd23c', at_risk: '#ff9f1a', critical: '#ff4040', lost: '#ff4040', missing: '#ff4040', distress: '#ff0040', left: '#555' };
+  const ROLE_COLORS = { host: '#b6d64a', subhost: '#9fff3c', medic: '#ff5a28', mechanic: '#ffd23c', sweep: '#b06cff', rider: '#2aa7ff', spectator: '#888' };
+  const STATUS_COLORS = { synced: '#b6d64a', mild_warning: '#ffd23c', at_risk: '#ff9f1a', critical: '#ff4040', lost: '#ff4040', missing: '#ff4040', distress: '#ff0040', left: '#555' };
 
   /* ---------- utils ---------- */
   const toast = (m, ms = 2500) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => (t.hidden = true), ms); };
@@ -42,6 +42,7 @@
      Every line goes through one queue, so a turn prompt never talks over an SOS. */
   const cue = (k, m, o) => { const c = crit(k, o); if (!c && !$('#st-voice').checked) return; if (window.Piper) Piper.cue(k, m, o); else if (m) speakNow(m, o, c); };
   const pk = (base, meters) => (window.Piper ? Piper.key(base, meters) : null);
+  const vline = (k, en) => (window.Piper && Piper.line ? Piper.line(k) || en : en);   // a voice line in the rider's language
   const code = (n) => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < n; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
   const fmtDist = (m) => { if (m == null || isNaN(m)) return '—'; if (S.units === 'kmh') return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km'; const ft = Geo.metersToFeet(m); return ft < 1000 ? Math.round(ft) + ' ft' : Geo.metersToMiles(m).toFixed(1) + ' mi'; };
   const fmtSpeed = (mps) => Math.round(S.units === 'kmh' ? mps * 3.6 : Geo.mpsToMph(mps));
@@ -536,7 +537,7 @@
   $('#crw-lobby').onclick = () => { crwSaved(false); renderLobby(); };
   $('#crw-more-open').onclick = () => { const m = $('#crw-more'); m.hidden = !m.hidden; $('#crw-more-ic').textContent = m.hidden ? '+' : '−'; };
   // teams: call sign, color, lead and gate keeper (gate keeper = the rider who closes the gap at the back)
-  const TEAM_COLORS = ['#e5322d', '#2f8cff', '#2fc46a', '#f2a81d', '#9b59ff'];
+  const TEAM_COLORS = ['#e5322d', '#2f8cff', '#b6d64a', '#f2a81d', '#9b59ff'];
   function addTeam() { crTeams.push({ name: '', color: TEAM_COLORS[crTeams.length % TEAM_COLORS.length], lead: '', gate: '', leadMe: crTeams.length === 0 }); renderTeams(); }
   $('#crw-team-open').onclick = () => { addTeam(); $('#crw-team-open').hidden = true; };
   $('#crw-team-add').onclick = addTeam;
@@ -573,7 +574,7 @@
     $('#crw-sum-when').textContent = dtSummary().replace('\n', '  |  ');
     const pts = [];
     const start = $('#cr-meet').value.trim(), end = $('#cr-end').value.trim();
-    const R = [start && `<div><i style="background:#2fc46a"></i>${esc(start)}</div>`, ...crStops.filter((s) => (s.label || '').trim()).map((s) => `<div><i style="background:#f2a81d"></i>${esc(s.label)}</div>`), end && `<div><i style="background:#e5322d"></i>${esc(end)}</div>`].filter(Boolean);
+    const R = [start && `<div><i style="background:#b6d64a"></i>${esc(start)}</div>`, ...crStops.filter((s) => (s.label || '').trim()).map((s) => `<div><i style="background:#f2a81d"></i>${esc(s.label)}</div>`), end && `<div><i style="background:#e5322d"></i>${esc(end)}</div>`].filter(Boolean);
     $('#crw-sum-route').innerHTML = R.join('') || '<div class="dim">Add a start and end on the first step</div>';
     $('#crw-sum-teams').innerHTML = crTeams.length ? crTeams.map((t, i) => `<div><i style="background:${t.color}"></i>${esc(teamName(t, i))}</div>`).join('') : '<div class="dim">No teams. Everyone rides together.</div>';
     if (meetCoords) pts.push({ k: 's', lat: meetCoords[0], lng: meetCoords[1] });
@@ -773,7 +774,7 @@
     S.channel = sb.channel('ride:' + S.ride.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'positions', filter: f }, (p) => { if (p.new?.user_id) { if (isHiddenPos(p.new)) S.positions.delete(p.new.user_id); else S.positions.set(p.new.user_id, Object.assign(p.new, { _rx: Date.now() })); } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ride_members', filter: f }, async () => { await loadMembers(); const scr = $('.screen.active')?.dataset.screen; if (scr === 'lobby') renderLobby(); if (scr === 'groups') renderGroups(); renderRiders(); renderRollcall(); })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rides', filter: 'id=eq.' + S.ride.id }, (p) => { const was = S.ride.status; S.ride = p.new; syncDest(); if ($('.screen.active')?.dataset.screen === 'lobby') renderLobby(); if (p.new.status === 'cancelled') { toast('This ride was cancelled by the host', 5000); say('Ride cancelled'); } if (was !== 'live' && p.new.status === 'live') { fx('start'); startRideUI(); rideStartedCue(); } if (p.new.status === 'ended') showEnd(); })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rides', filter: 'id=eq.' + S.ride.id }, (p) => { const was = S.ride.status; S.ride = p.new; syncDest(); if ($('.screen.active')?.dataset.screen === 'lobby') renderLobby(); if (p.new.status === 'cancelled') { toast('This ride was cancelled by the host', 5000); say('Ride cancelled'); } if (was !== 'live' && p.new.status === 'live') { fx('start'); startRideUI(); if (!(window.Waves && Waves.holding())) rideStartedCue(); } if (p.new.status === 'ended') showEnd(); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_events', filter: f }, (p) => onEvent(p.new))
       .subscribe((st) => $('#led-sync').classList.toggle('blue', st === 'SUBSCRIBED'));
   }
@@ -784,7 +785,7 @@
     if (e.type === 'roll_call') { S.rollcall = e; S.responses.clear(); if (e.user_id !== S.user?.id) { cue('roll_call', 'Roll call'); go('rollcall'); } renderRollcall(); }
     if (e.type === 'ride_ready') { S.launch.leaderReady = true; if (e.user_id !== S.user?.id) { say('Leader is ready'); toast('Leader is ready. Tap READY', 4000); if ($('.screen.active')?.dataset.screen !== 'ride') startRideUI(); } launchTick(); }
     if (e.type === 'rider_ready') { S.launch.ready.add(e.user_id); launchTick(); }
-    if (e.type === 'countdown' && e.payload?.at) runCountdown(e.payload.at);
+    if (e.type === 'countdown' && e.payload?.at) rollOut(e.payload.at, e.payload.waves);
     if (e.type === 'roll_call_response') { S.responses.add(e.user_id); renderRollcall(); }
     if (e.type === 'left_behind' && e.user_id !== S.user?.id) { const mtr = +e.payload?.meters || 0; S.behind.set(e.user_id, { t: Date.now(), m: mtr }); alertUI({ kind: 'behind', icon: '↩', title: firstOf(e.user_id).toUpperCase() + ' FELL BEHIND', sub: mtr ? fmtDist(mtr) + ' BEHIND THE LEADER' : 'OUTSIDE THE GROUP RADIUS', color: '#ffb020', uid: e.user_id, say: firstOf(e.user_id) + ' fell behind' }); renderRiders(); }
     if (e.type === 'rejoined' && e.user_id !== S.user?.id) { S.behind.delete(e.user_id); toast(who + ' is back with the group'); alertUI({ clear: e.user_id }); renderRiders(); }
@@ -1106,8 +1107,8 @@
     const radiusM = (S.ride.radius_ft || 200) / 3.28084;
     if (leadM != null && !S.demo && S.ride.status === 'live' && !isStale(lead)) {   // a leader whose phone has gone quiet is not a fair yardstick
       const ev = behindStep(S, leadM, radiusM, Date.now());
-      if (ev === 'left') { event('left_behind', { meters: Math.round(leadM) }); cue(pk('drifting', leadM), 'Falling behind'); setStatus(leadM > radiusM * 4 ? 'lost' : 'at_risk'); }
-      if (ev === 'rejoined') { event('rejoined'); hideAlert(); setStatus('synced'); cue('in_vicinity', 'Back with the group'); }
+      if (ev === 'left') { event('left_behind', { meters: Math.round(leadM) }); cue('out_of_formation', vline('out_of_formation', 'You’re out of formation. Close the gap.')); cue(pk('drifting', leadM), 'Falling behind'); setStatus(leadM > radiusM * 4 ? 'lost' : 'at_risk'); }
+      if (ev === 'rejoined') { event('rejoined'); hideAlert(); setStatus('synced'); cue('in_formation', vline('in_formation', 'You’re in formation. Good pace.')); }
       if (S.left) { showAlert('FALLING BEHIND · LEAD ' + fmtDist(leadM), 'warn'); if (leadM > radiusM * 4 && S.members.get(S.user.id)?.status !== 'lost') setStatus('lost'); }
     }
     $('#led-lead').className = 'led ' + (amLead ? 'on' : leadM == null ? '' : leadM > radiusM ? 'warn' : 'on');
@@ -1117,7 +1118,7 @@
     // riders & markers
     let synced = 0, total = 0; const marks = [];
     for (const m of S.members.values()) { if (m.status === 'left' || m.role === 'spectator') continue; total++; if (!['lost', 'missing', 'distress', 'critical'].includes(m.status)) synced++;
-      const p = S.positions.get(m.user_id); if (p && m.user_id !== S.user?.id) { const quiet = isStale(m.user_id); marks.push({ id: m.user_id, lat: p.lat, lng: p.lng, label: (m.profile?.display_name || 'Rider').split(' ')[0] + (m.user_id === lead ? ' ★' : '') + pinTag(m.user_id), color: quiet ? '#8a8f9c' : m.user_id === lead ? '#3cff7a' : riderColor(m, p, lead), av: m.profile?.avatar ?? null, stale: quiet }); } }
+      const p = S.positions.get(m.user_id); if (p && m.user_id !== S.user?.id) { const quiet = isStale(m.user_id); marks.push({ id: m.user_id, lat: p.lat, lng: p.lng, label: (m.profile?.display_name || 'Rider').split(' ')[0] + (m.user_id === lead ? ' ★' : '') + pinTag(m.user_id), color: quiet ? '#8a8f9c' : m.user_id === lead ? '#b6d64a' : riderColor(m, p, lead), av: m.profile?.avatar ?? null, stale: quiet }); } }
     S.map && S.map.setMarkers(marks);
     try { lostCheck(); } catch (e) { console.warn(e); }
     $('#vf-meet').textContent = 'MEET ' + fmtDist(meetM);
@@ -1250,7 +1251,7 @@
   function renderOverlay(leadId) {
     if (!S.overlay || S.solo || !S.ride) return;
     const circles = [], radiusM = (S.ride.radius_ft || 200) / 3.28084, lp = S.positions.get(leadId) || (leadId === S.user?.id ? S.me : null);
-    if (lp) circles.push({ id: 'lead', lat: lp.lat, lng: lp.lng, r: radiusM, color: '#3cff7a' });
+    if (lp) circles.push({ id: 'lead', lat: lp.lat, lng: lp.lng, r: radiusM, color: '#b6d64a' });
     if (S.ride.meeting_lat != null && S.ride.status !== 'live') circles.push({ id: 'meet', lat: S.ride.meeting_lat, lng: S.ride.meeting_lng, r: (S.ride.checkin_radius_ft || 300) / 3.28084, color: '#2f8cff' });
     S.map?.setCircles && S.map.setCircles(OV.ring ? circles : []);
     const rows = []; let n = 0;
@@ -1613,7 +1614,7 @@
   }
 
   /* ---------- launch: roll call → READY → slide to start → 10 s countdown (real rides and simulation) ---------- */
-  function freshLaunch() { return { leaderReady: false, ready: new Set(), checked: new Set(), cdAt: null, sliding: false, allChecked: false }; }
+  function freshLaunch() { return { leaderReady: false, ready: new Set(), checked: new Set(), cdAt: null, sliding: false, allChecked: false, cued: false }; }
   S.launch = freshLaunch();
   const amHost = () => !!S.ride && S.ride.host_id === S.user?.id;
   const preLive = () => !!S.ride && S.ride.status !== 'live' && S.ride.status !== 'ended' && S.ride.status !== 'cancelled';
@@ -1624,14 +1625,14 @@
   function rollRef() { if (S.ride?.meeting_lat != null) return { lat: S.ride.meeting_lat, lng: S.ride.meeting_lng }; return posOf(S.ride?.host_id) || null; }
   function isCheckedIn(id) { const p = posOf(id), ref = rollRef(); if (!p) return false; if (!ref) return true; return Geo.distanceMeters(p.lat, p.lng, ref.lat, ref.lng) <= checkInR(); }
   function riderColor(m, p, lead) {
-    if (preLive()) return S.launch.checked.has(m.user_id) ? '#2fc46a' : '#8a8f9c';
+    if (preLive()) return S.launch.checked.has(m.user_id) ? '#b6d64a' : '#8a8f9c';
     const lp = posOf(lead), R = (S.ride.radius_ft || 200) / 3.28084;
     if (p && lp && Geo.distanceMeters(p.lat, p.lng, lp.lat, lp.lng) > R) return '#ffb020';
     return S.groups.get(m.subgroup_id)?.color || ROLE_COLORS[m.role] || '#2aa7ff';
   }
   function launchTick() {
     const L = S.launch, box = $('#launch'); if (!S.ride || S.solo) { box.hidden = true; return; }
-    if (L.cdAt) return;
+    if (L.cdAt || (window.Waves && Waves.holding())) return;
     if (!preLive()) return formationPill();
     const riders = riderList(); let n = 0;
     for (const m of riders) {
@@ -1649,6 +1650,7 @@
       const me = L.ready.has(S.user?.id), can = L.leaderReady && !me;
       h += `<div class="ln-row"><button class="ln-btn alt" id="ln-rc" type="button">ROLL CALL</button><button class="ln-btn${can ? ' go' : ''}" id="ln-ready" type="button"${can ? '' : ' disabled'}>${me ? 'READY ✓' : 'READY'}</button></div><small class="ln-sub">${me ? 'Waiting for the leader to start the ride' : L.leaderReady ? 'The leader is ready. Tap READY.' : 'Waiting for the leader to call READY'}</small>`;
     }
+    if (window.Waves) h += Waves.lobbyHtml();   // waves: which group I am in, and how full each one is
     box.classList.remove('live');
     if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; bindLaunch(); }
     box.hidden = false;
@@ -1672,7 +1674,9 @@
       dx = 0; };
     k.addEventListener('pointerup', up); k.addEventListener('pointercancel', up);
   }
-  function startCountdown() { const at = Date.now() + 10400; if (!S.demo) event('countdown', { at }); runCountdown(at); }
+  function startCountdown() { const at = Date.now() + 10400, plan = window.Waves && !S.demo && !S.sim ? Waves.plan() : null; if (!S.demo) event('countdown', plan ? { at, waves: plan } : { at }); rollOut(at, plan); }
+  // staggered roll-out (js/waves.js): wave 1 counts down now, a later wave holds until its turn
+  function rollOut(at, plan) { if (window.Waves && plan && plan.order) Waves.rollOut(at, plan, runCountdown); else runCountdown(at); }
   function runCountdown(at) {
     const L = S.launch; if (L.cdAt === at) return; L.cdAt = at;
     if ($('.screen.active')?.dataset.screen !== 'ride') startRideUI();
@@ -1686,10 +1690,10 @@
     }, 100);
   }
   // ride rolling: "ride started", then the group radius the riders have to keep
-  function rideStartedCue() { cue('ride_started', 'Ride started'); const ft = S.ride?.radius_ft || 200; cue(window.Piper ? Piper.keyFt('group_radius', ft) : null, 'Group radius ' + ft + ' feet'); }
+  function rideStartedCue() { if (S.launch.cued) return; S.launch.cued = true; cue('ride_started', 'Ride started'); const ft = S.ride?.radius_ft || 200; cue(window.Piper ? Piper.keyFt('group_radius', ft) : null, 'Group radius ' + ft + ' feet'); }
   async function goLive() {   // no second ride-started call when realtime already made the ride live (rideStartedCue ran there)
     const was = S.ride.status; S.launch.allChecked = S.launch.checked.size >= riderList().length;
-    S.ride.status = 'live'; S.startedAt = Date.now(); if (was !== 'live') rideStartedCue(); S.trip = 0; S.top = 0; S.speedSum = 0; S.speedN = 0; S.track = []; S.elev = null; S.form = { n: 0, ok: 0 };
+    S.ride.status = 'live'; S.startedAt = Date.now(); rideStartedCue(); S.trip = 0; S.top = 0; S.speedSum = 0; S.speedN = 0; S.track = []; S.elev = null; S.form = { n: 0, ok: 0 };
     try { S.map?.clearTrail?.(); } catch (_) {}
     if (S.sim) { S.sim.phase = 'ride'; S.sim.t = 0; }
     if (S.sim) simNav(); if (!amHost() && S.map) { S.camFree = false; S.ovFocus = null; setFollowUI(true); toast('Follow mode · stay inside the leader’s radius', 3500); }
@@ -1699,7 +1703,7 @@
   // during the ride: who is inside the leader's radius, and the follower's own gap
   function formationPill() {
     const box = $('#launch'), lead = leaderId(), lp = posOf(lead), R = (S.ride.radius_ft || 200) / 3.28084;
-    if (!S.overlay && lp && OV.ring) S.map?.setCircles?.([{ lat: lp.lat, lng: lp.lng, r: R, color: '#3cff7a' }]);
+    if (!S.overlay && lp && OV.ring) S.map?.setCircles?.([{ lat: lp.lat, lng: lp.lng, r: R, color: '#b6d64a' }]);
     const riders = riderList().filter((m) => m.user_id !== lead); let inN = 0;
     for (const m of riders) { const p = posOf(m.user_id); if (p && lp && Geo.distanceMeters(p.lat, p.lng, lp.lat, lp.lng) <= R) inN++; }
     S.form = S.form || { n: 0, ok: 0 }; const moving = (S.me?.speed || 0) > 1;
@@ -1888,7 +1892,7 @@
       const ox = bx + (bw - (x1 - x0) * sc) / 2, oy = by + (bh - (y1 - y0) * sc) / 2, P = xs.map((x, i) => [ox + (x - x0) * sc, oy + (ys[i] - y0) * sc]);
       g.lineCap = g.lineJoin = 'round'; g.strokeStyle = 'rgba(255,122,30,.35)'; g.lineWidth = 26; g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke();
       g.strokeStyle = '#ff8a2a'; g.lineWidth = 9; g.stroke();
-      g.fillStyle = '#2fc46a'; g.beginPath(); g.arc(P[0][0], P[0][1], 16, 0, 7); g.fill(); g.fillStyle = '#e5322d'; g.beginPath(); g.arc(P[P.length - 1][0], P[P.length - 1][1], 16, 0, 7); g.fill();
+      g.fillStyle = '#b6d64a'; g.beginPath(); g.arc(P[0][0], P[0][1], 16, 0, 7); g.fill(); g.fillStyle = '#e5322d'; g.beginPath(); g.arc(P[P.length - 1][0], P[P.length - 1][1], 16, 0, 7); g.fill();
     }
     // stats
     const cells = [['DISTANCE', fmtDist(st.meters)], ['TIME', fmtDur(st.secs)], ['AVG SPEED', fmtSpeed(st.avg) + ' ' + unit()], ['ELEVATION', fmtElev(st.gain)], ['TOP SPEED', fmtSpeed(st.top) + ' ' + unit()], ['FORMATION', st.score + ' / 100']];
@@ -2003,7 +2007,7 @@
     for (const m of riderList()) {
       const p = posOf(m.user_id); if (!p) continue;
       const d = Geo.distanceMeters(p.lat, p.lng, lp.lat, lp.lng), isLead = m.user_id === lead, out = !isLead && d > R;
-      pts.push({ lat: p.lat, lng: p.lng, me: m.user_id === S.user?.id, lead: isLead, color: isLead ? '#3cff7a' : out ? '#ffb020' : '#2aa7ff' });
+      pts.push({ lat: p.lat, lng: p.lng, me: m.user_id === S.user?.id, lead: isLead, color: isLead ? '#b6d64a' : out ? '#ffb020' : '#2aa7ff' });
       if (!isLead) rows.push({ m, d, out });
     }
     return { lead, lp, R, rows, pts };
@@ -2047,7 +2051,7 @@
       .sort((a, b) => (a.d ?? 1e9) - (b.d ?? 1e9)).map(({ m, p, d }) => {
         const id = m.user_id, open = S.rcOpen === id, here = !live && S.launch.checked.has(id), nm = m.profile?.display_name || 'Rider';
         const status = live ? (d != null ? fmtDist(d) : 'no signal') : here ? 'HERE' : d != null ? fmtDist(d) + ' out' : 'no signal';
-        let h = `<div class="rc-row${open ? ' open' : ''}"><div class="rc-top" data-rc="${esc(id)}"><i style="background:${live ? (id === leaderId() ? '#3cff7a' : '#2aa7ff') : here ? '#2fc46a' : '#8a8f9c'}"></i><b>${esc(nm)}${id === S.user?.id ? ' (you)' : ''}${id === S.ride?.host_id ? ' ★' : ''}</b><span class="${here ? 'ok' : ''}">${status}</span><em>${open ? '▴' : '▾'}</em></div>`;
+        let h = `<div class="rc-row${open ? ' open' : ''}"><div class="rc-top" data-rc="${esc(id)}"><i style="background:${live ? (id === leaderId() ? '#b6d64a' : '#2aa7ff') : here ? '#b6d64a' : '#8a8f9c'}"></i><b>${esc(nm)}${id === S.user?.id ? ' (you)' : ''}${id === S.ride?.host_id ? ' ★' : ''}</b><span class="${here ? 'ok' : ''}">${status}</span><em>${open ? '▴' : '▾'}</em></div>`;
         if (open) {
           const msgs = (S.feed || []).filter((e) => e.type === 'message' && e.payload?.text && (e.user_id === id || (e.payload?.text || '').includes('@' + firstName(m)))).slice(0, 4);
           h += `<div class="rc-more"><div class="rc-stats"><div><small>DISTANCE</small><b>${d != null ? fmtDist(d) : '—'}</b></div><div><small>SPEED</small><b>${p ? fmtSpeed(p.speed || 0) + ' ' + unit() : '—'}</b></div><div><small>STATUS</small><b>${live ? (d != null && d <= rad() ? 'IN RADIUS' : 'OUTSIDE') : here ? 'CHECKED IN' : 'ON THE WAY'}</b></div></div>

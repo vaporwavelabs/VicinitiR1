@@ -17,10 +17,11 @@ body.ui2 #sr-pan[hidden]{display:none}
 #sr-pan #sr-q::placeholder{color:#6e6e73}
 #sr-pan #sr-q::-webkit-search-cancel-button{display:none}
 #sr-pan #sr-x{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:none;color:#d1d1d6;font-size:17px;cursor:pointer}
-#sr-pan .sr-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#sr-pan .sr-chips button{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 6px;border-radius:14px;border:0;background:#1a1a1c;color:#d1d1d6;
-  font:800 13.5px 'Exo 2',sans-serif;letter-spacing:.16em;cursor:pointer}
-#sr-pan .sr-chips svg{width:18px;height:18px}
+#sr-pan .sr-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+#sr-pan .sr-chips button{display:flex;align-items:center;justify-content:center;gap:5px;padding:12px 4px;border-radius:14px;border:0;background:#1a1a1c;color:#d1d1d6;
+  font:800 11.5px 'Exo 2',sans-serif;letter-spacing:.04em;cursor:pointer;min-width:0;white-space:nowrap}
+#sr-pan .sr-chips button span{overflow:hidden;text-overflow:ellipsis}
+#sr-pan .sr-chips svg{width:16px;height:16px;flex:none}
 #sr-pan .sr-chips button.on{background:#fff;color:#0b0b0b}
 #sr-pan .sr-kinds{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:0 2px}
 #sr-pan .sr-kinds[hidden]{display:none}
@@ -40,30 +41,30 @@ body.ui2 #sr-pan[hidden]{display:none}
 #sr-pan .sr-row small:empty{display:none}
 #sr-pan .sr-row .sr-tags{display:flex;flex-wrap:wrap;gap:5px;white-space:normal;margin-top:1px}
 #sr-pan .sr-row .sr-tags u{text-decoration:none;font:800 10.5px/1 'Exo 2',sans-serif;letter-spacing:.08em;padding:4px 7px;border-radius:999px;background:#2a2a2c;color:#d1d1d6}
-#sr-pan .sr-row .sr-tags u.ok{background:#12381f;color:#4ade80}
+#sr-pan .sr-row .sr-tags u.ok{background:rgba(182,214,74,.16);color:var(--v-green)}
 #sr-pan .sr-row .sr-tags u.no{background:#3d1512;color:#ff8a80}
 #sr-pan .sr-row .sr-tags u.dim{background:none;color:#8e8e93;padding-left:2px;padding-right:2px}
 #sr-pan .sr-row em s{text-decoration:none;font-weight:700;font-size:11px;color:#8e8e93;letter-spacing:.1em}
 #sr-pan .sr-row em{text-align:right;line-height:1.35;flex:none;font:700 13.5px 'Exo 2',sans-serif;font-style:normal;letter-spacing:.06em;color:#d1d1d6}
-#sr-pan .sr-row>button{flex:none;min-width:48px;height:38px;border-radius:999px;border:0;background:#30d158;color:#04130a;font:800 14.5px 'Exo 2',sans-serif;letter-spacing:.12em;cursor:pointer}
+#sr-pan .sr-row>button{flex:none;min-width:48px;height:38px;border-radius:999px;border:0;background:var(--v-green);color:#04130a;font:800 14.5px 'Exo 2',sans-serif;letter-spacing:.12em;cursor:pointer}
 
 #sr-pan .sr-src{padding:8px 6px 2px;font:500 11.5px 'Exo 2',sans-serif;color:#6e6e73}
 
 /* place markers from a search */
 .poi.sr-mk{border-color:#111;transition:transform .15s}
-.poi.sr-mk.on{transform:scale(1.35);border-color:#30d158;z-index:5}
+.poi.sr-mk.on{transform:scale(1.35);border-color:var(--v-green);z-index:5}
 
 /* ===== turn-by-turn banner: full width, green, big type; the turn after next sits in a darker strip below ===== */
-body.ui2 #sr-nav{position:fixed;left:8px;right:8px;top:calc(var(--safe-t) + 8px);z-index:24;border-radius:22px;overflow:hidden;background:#0b8043;color:#fff;
+body.ui2 #sr-nav{position:fixed;left:8px;right:8px;top:calc(var(--safe-t) + 8px);z-index:24;border-radius:22px;overflow:hidden;background:var(--v-green);color:var(--v-green-ink);
   box-shadow:0 6px 22px rgba(0,0,0,.3);font-family:'Exo 2',system-ui,sans-serif}
 body.ui2 #sr-nav[hidden]{display:none}
 #sr-nav .sr-now{display:flex;align-items:center;gap:14px;padding:14px 16px 13px}
-#sr-nav .sr-arrow{flex:none;width:52px;text-align:center;font:900 54px/1 'Exo 2',sans-serif;color:#fff}
+#sr-nav .sr-arrow{flex:none;width:52px;text-align:center;font:900 54px/1 'Exo 2',sans-serif;color:var(--v-green-ink)}
 #sr-nav .sr-nt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 #sr-nav #sr-dist{font:800 33.5px/1 'Exo 2',sans-serif;letter-spacing:.01em}
 #sr-nav #sr-dist[hidden]{display:none}
 #sr-nav #sr-ins{font:700 22px/1.18 'Exo 2',sans-serif;letter-spacing:.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#sr-nav .sr-then{background:#07632f;padding:10px 16px;font:700 16px/1.2 'Exo 2',sans-serif;letter-spacing:.03em;color:#d8f5e3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sr-nav .sr-then{background:var(--v-green-deep);padding:10px 16px;font:700 16px/1.2 'Exo 2',sans-serif;letter-spacing:.03em;color:var(--v-green-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* the round top buttons step down below the banner while it is up */
 body.ui2.sr-navon #sr-btn,body.ui2.sr-navon .u2-prof{top:calc(var(--safe-t) + var(--nav-h,120px) + 18px)!important}
 
@@ -88,14 +89,19 @@ body.ui2 #sr-sum[hidden]{display:none}
 #sr-sum #sm-addr{font:500 14px/1.35 'Exo 2',sans-serif;color:#8e8e93;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #sr-sum #sm-addr:empty,#sr-sum #sm-via:empty{display:none}
 #sr-sum .sm-stats{display:flex;align-items:baseline;gap:12px;margin-top:8px;flex-wrap:wrap}
-#sr-sum #sm-time{font:700 41.5px/1 'Doto','Share Tech Mono',monospace;color:#30d158;letter-spacing:.02em;white-space:nowrap}
+#sr-sum #sm-time{font:700 41.5px/1 'Doto','Share Tech Mono',monospace;color:var(--v-green);letter-spacing:.02em;white-space:nowrap}
 #sr-sum #sm-dist{font:700 15px 'Exo 2',sans-serif;font-style:normal;letter-spacing:.08em;color:#d1d1d6}
 #sr-sum #sm-via{font:500 15px 'Exo 2',sans-serif;color:#d1d1d6;margin-top:2px}
 #sr-sum .sm-keys{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:14px}
 #sr-sum .sm-keys button{border:0;border-radius:999px;padding:17px 10px;font:800 16px 'Exo 2',sans-serif;letter-spacing:.16em;cursor:pointer}
 #sr-sum #sm-cancel{background:#1a1a1c;color:#d1d1d6}
-#sr-sum #sm-start{background:#30d158;color:#04130a}
+#sr-sum #sm-start{background:var(--v-green);color:#04130a}
 body.ui2.sr-sumon #sr-btn,body.ui2.sr-sumon .u2-prof{display:none!important}
 
 @media (min-width:720px){body.ui2 #sr-btn{left:452px}body.ui2 #sr-pan,body.ui2 #sr-sum{left:450px;max-width:460px;right:auto;width:calc(100vw - 470px)}body.ui2 #sr-nav{left:450px;right:auto;width:min(460px,calc(100vw - 470px))}body.ui2 #sr-trip{left:464px}}
 @media (prefers-reduced-motion:reduce){body.ui2 #sr-pan,body.ui2 #sr-sum{animation:none}}
+
+/* LAYERS tab: the map layer options (js/layers.js) inside the magnifier panel */
+#sr-pan #sr-layers[hidden],#sr-pan #sr-res[hidden]{display:none}
+#sr-pan #sr-layers{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1 1 auto}
+#sr-pan.sr-lay{max-height:min(82vh,calc(100vh - var(--safe-t) - 100px))}

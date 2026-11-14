@@ -30,7 +30,7 @@
   const CACHE = 'viciniti-audio-v1';
   // 4 = SOS / medical / rider down (cuts everything off, the crash countdown too), 3 = crash countdown (js/safety.js),
   // 2 = alert, 1 = everything else, 0 = can wait. 3 and up are emergencies: always heard, MUTE cannot stop them.
-  const PRIO = { sos: 4, medical: 4, rider_down: 4, hazard: 2, traffic: 2, roll_call: 2, rider_left: 2, battery_20: 2, battery_10: 2, drifting: 2, ride_complete_1: 0, ride_complete_2: 0, ride_complete_3: 0 };
+  const PRIO = { sos: 4, medical: 4, rider_down: 4, hazard: 2, traffic: 2, roll_call: 2, rider_left: 2, battery_20: 2, battery_10: 2, drifting: 2, out_of_formation: 2, wave_hold: 2, ride_complete_1: 0, ride_complete_2: 0, ride_complete_3: 0 };
   const NAV = /^(turn_left|turn_right|continue_straight|lead_distance)_/;
   const prioOf = (k) => (k ? PRIO[k] ?? PRIO[k.replace(/_\d+ft$/, '')] ?? 1 : 1);
   const EMERGENCY = 3;   // SOS, medical, rider down, crash countdown: always heard, even with MUTE on or the VOICE switch off
@@ -65,6 +65,14 @@
     return P.clips.get(id);
   }
   P.has = (k, l) => clip(k, l).then((u) => !!u);
+  /* lines with no recording yet, in the rider's language (spoken by the phone voice until a clip with the same key is
+     added to audio/<language>/, e.g. viciniti_in_formation.mp3, which is then played instead) */
+  const LINES = {
+    in_formation: { filipino: 'Nasa formation ka. Maganda ang takbo mo.', spanish: 'Estás en formación. Buen ritmo.', english: 'You’re in formation. Good pace.' },
+    out_of_formation: { filipino: 'Wala ka sa formation. Habulin mo ang grupo.', spanish: 'Estás fuera de formación. Alcanza al grupo.', english: 'You’re out of formation. Close the gap.' },
+    wave_hold: { filipino: 'Umalis na ang unang grupo. Hintayin ang inyong turno.', spanish: 'La primera ola ya salió. Espera tu turno.', english: 'Wave one is rolling out. Wait for your turn.' }
+  };
+  P.line = (k) => (LINES[k] && (LINES[k][P.lang] || LINES[k].english)) || '';
   addEventListener('online', () => P.missing.clear());
 
   /* ---------- the player ---------- */
@@ -223,7 +231,7 @@
   setTimeout(warm, 4000);
 
   /* ---------- ride watchers ---------- */
-  const W = { rid: null, members: null, role: undefined, radius: null, batt: null, leadK: null, leadT: 0, target: null, driftFt: 0, driftT: 0 };
+  const W = { rid: null, members: null, role: undefined, radius: null, batt: null, leadK: null, leadT: 0, target: null, driftFt: 0, driftT: 0, formT: 0 };
   P._w = W;
   const BATT = [[0.5, 'battery_50', 'Battery at fifty percent'], [0.3, 'battery_low', 'Battery low'], [0.2, 'battery_20', 'Battery at twenty percent'], [0.1, 'battery_10', 'Battery at ten percent. Charge your phone.']];
   function battery() {
@@ -237,7 +245,7 @@
     battery();
     const r = S.ride, me = S.user && S.user.id;
     if (!r || S.solo || !me) { W.rid = null; return; }
-    if (W.rid !== r.id) { Object.assign(W, { rid: r.id, members: null, role: undefined, radius: r.radius_ft, leadK: null, target: null, driftFt: 0 }); }
+    if (W.rid !== r.id) { Object.assign(W, { rid: r.id, members: null, role: undefined, radius: r.radius_ft, leadK: null, target: null, driftFt: 0, formT: 0 }); }
     const mine = S.members.get(me);
     const leads = r.host_id === me || (mine && ['subhost', 'sweep'].includes(mine.role));
     // riders leaving: the leaders of the ride hear it (the same people who hear joins)
@@ -258,8 +266,15 @@
     // following the leader: the gap, when it changes (at most every 30 s)
     const T = S.target; if (T !== W.target) { W.target = T; W.leadK = null; W.leadT = 0; }
     if (T && T.kind === 'leader' && S.me) {
-      const lp = V.posOf && V.posOf(V.leaderId()), d = lp && lp.lat != null ? dist(S.me, lp) : null, k = P.key('lead_distance', d);
-      if (k && k !== W.leadK && Date.now() - W.leadT > 30000) { W.leadK = k; W.leadT = Date.now(); P.cue(k, 'Leader ' + spoken(d) + ' ahead.'); }
+      const lp = V.posOf && V.posOf(V.leaderId()), d = lp && lp.lat != null ? dist(S.me, lp) : null, k = P.key('lead_distance', d), R = (r.radius_ft || 200) / 3.28084;
+      if (d != null && d <= R && !S.left) { if (W.leadK !== 'form' && Date.now() - W.leadT > 30000) { W.leadK = 'form'; W.leadT = W.formT = Date.now(); P.cue('in_formation', P.line('in_formation')); } }
+      else if (k && k !== W.leadK && Date.now() - W.leadT > 30000) { W.leadK = k; W.leadT = Date.now(); P.cue(k, 'Leader ' + spoken(d) + ' ahead.'); }
+    }
+    // riding in formation (inside the leader's radius, moving): a short reassurance every 10 minutes
+    const lid = V.leaderId && V.leaderId();
+    if (r.status === 'live' && S.me && lid && lid !== me && !(T && T.kind === 'leader')) {
+      const lp = V.posOf && V.posOf(lid), d = lp && lp.lat != null ? dist(S.me, lp) : null, inF = d != null && d <= (r.radius_ft || 200) / 3.28084 && !S.left;
+      if (!inF) W.formT = 0; else if (!W.formT) W.formT = Date.now(); else if ((S.me.speed || 0) > 2 && Date.now() - W.formT > 600000) { W.formT = Date.now(); P.cue('in_formation', P.line('in_formation')); }
     }
     // still drifting and the gap keeps growing: say the new distance (at most every 45 s)
     if (S.left && r.status === 'live' && S.me) {

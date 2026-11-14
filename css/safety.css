@@ -20,7 +20,7 @@
 .cd-row .cd-rt small{font:500 13px/1.35 'Exo 2',system-ui,sans-serif;opacity:.75;text-transform:none;letter-spacing:0}
 #cd-sw{flex:none;position:relative;width:58px;height:34px;border-radius:999px;border:0;padding:0;background:#9ca3af;cursor:pointer;transition:background .18s;-webkit-tap-highlight-color:transparent}
 #cd-sw i{position:absolute;left:3px;top:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .18s}
-#cd-sw[aria-checked=true]{background:#16a34a}
+#cd-sw[aria-checked=true]{background:var(--v-green)}
 #cd-sw[aria-checked=true] i{transform:translateX(24px)}
 #cd-sw.warn{background:#d97706}
 
@@ -33,7 +33,7 @@
 #cd-ask small{font:500 14px/1.4 'Exo 2',sans-serif;color:#d4d4d8}
 #cd-ask .cd-ab{display:flex;gap:10px}
 #cd-ask button{flex:1;border:0;border-radius:999px;padding:13px 10px;font:800 14px/1 'Exo 2',sans-serif;letter-spacing:.1em;cursor:pointer}
-#cd-yes{background:#22c55e;color:#04130a}
+#cd-yes{background:var(--v-green);color:#04130a}
 #cd-no{background:#27272a;color:#fff}
 
 /* the countdown: nothing else on screen matters while this is up */
@@ -46,6 +46,6 @@
 #cd-ov #cd-n{font:700 150px/1 'Doto','Share Tech Mono',monospace;letter-spacing:.02em;margin:6px 0 0}
 #cd-ov #cd-msg{margin:0 0 18px;font:600 18px/1.3 'Exo 2',sans-serif}
 #cd-ov button{width:100%;border:0;border-radius:22px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#cd-ok{padding:34px 12px;background:#22c55e;color:#04130a;font:900 34px/1 'Exo 2',sans-serif;letter-spacing:.06em;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#cd-ok{padding:34px 12px;background:var(--v-green);color:#04130a;font:900 34px/1 'Exo 2',sans-serif;letter-spacing:.06em;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 #cd-now{margin-top:12px;padding:17px 12px;background:transparent;color:#fff;font:800 15px/1 'Exo 2',sans-serif;letter-spacing:.14em;box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)}
 @media (prefers-reduced-motion:reduce){#cd-ov{animation:none}}

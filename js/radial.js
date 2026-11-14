@@ -14,7 +14,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (m) => { try { return V.fmtDist(m).toUpperCase(); } catch (_) { return Math.round(m) + ' M'; } };
   const tap = () => { try { V.fx('tap'); } catch (_) {} };
-  const C = { here: '#22c55e', come: '#f08a24', sos: '#ef4444', me: '#22c55e', idle: '#8e8e93', north: '#f08a24' };
+  const C = { here: '#b6d64a', come: '#f08a24', sos: '#ef4444', me: '#b6d64a', idle: '#8e8e93', north: '#f08a24' };
 
   const ROSE = 'u2-rose', ORBIT_DPS = 4.5, REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const R = window.Radial = { on: false, map: false, sel: null, max: 0, rot: 0, hist: new Map(), anchors: new Map(), pins: new Map(), last: 0 };
@@ -306,7 +306,7 @@
     try {
       m.addSource(ROSE, { type: 'geojson', data: EMPTY });
       const before = m.getLayer('route-line') ? 'route-line' : undefined, k = (v) => ['==', ['get', 'k'], v];
-      m.addLayer({ id: ROSE + '-disc', type: 'fill', source: ROSE, filter: k('disc'), paint: { 'fill-color': '#22c55e', 'fill-opacity': 0.1 } }, before);
+      m.addLayer({ id: ROSE + '-disc', type: 'fill', source: ROSE, filter: k('disc'), paint: { 'fill-color': '#b6d64a', 'fill-opacity': 0.1 } }, before);
       m.addLayer({ id: ROSE + '-ring', type: 'line', source: ROSE, filter: k('ring'), paint: { 'line-color': '#111111', 'line-opacity': 0.28, 'line-width': 1 } }, before);
       m.addLayer({ id: ROSE + '-edge', type: 'line', source: ROSE, filter: k('edge'), paint: { 'line-color': ['get', 'color'], 'line-width': 2.5 } }, before);
       m.addLayer({ id: ROSE + '-tick', type: 'line', source: ROSE, filter: k('tick'), paint: { 'line-color': '#111111', 'line-opacity': 0.85, 'line-width': ['case', ['get', 'maj'], 2.2, 1] } }, before);
@@ -323,7 +323,7 @@
     for (const c of list || []) {
       if (!c || c.lat == null || !(c.r > 0)) continue;
       F.push({ type: 'Feature', properties: { k: 'disc' }, geometry: { type: 'Polygon', coordinates: [loop(c, c.r)] } });
-      F.push({ type: 'Feature', properties: { k: 'edge', color: c.color || '#22c55e' }, geometry: { type: 'LineString', coordinates: loop(c, c.r) } });
+      F.push({ type: 'Feature', properties: { k: 'edge', color: c.color || '#b6d64a' }, geometry: { type: 'LineString', coordinates: loop(c, c.r) } });
       for (const f of [0.25, 0.5, 0.75]) F.push({ type: 'Feature', properties: { k: 'ring' }, geometry: { type: 'LineString', coordinates: loop(c, c.r * f) } });
       for (let a = 0; a < 360; a += 10) { const maj = a % 30 === 0; F.push({ type: 'Feature', properties: { k: 'tick', maj }, geometry: { type: 'LineString', coordinates: [at(c, c.r * (maj ? 0.9 : 0.95), a), at(c, c.r, a)] } }); }
       F.push({ type: 'Feature', properties: { k: 'north' }, geometry: { type: 'Polygon', coordinates: [[at(c, c.r * 1.02, -4), at(c, c.r * 1.02, 4), at(c, c.r * 1.12, 0), at(c, c.r * 1.02, -4)]] } });

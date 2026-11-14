@@ -21,8 +21,10 @@ const path = require('path');
   const el = (id, lat, lng, tags) => ({ type: 'node', id, lat, lon: lng, tags });
   const asked = [];
   const hosts = [];
+  let opDown = false;
   await ctx.route(/https:\/\/overpass(-api\.de|\.private\.coffee|\.kumi\.systems)\//, (r) => {
     const q = decodeURIComponent(r.request().postData() || ''), host = new URL(r.request().url()).hostname; asked.push(q); hosts.push(host);
+    if (opDown) return r.fulfill({ status: 504, body: 'gateway timeout' });
     if (/taco/.test(q) && host === 'overpass-api.de') return r.fulfill({ status: 429, body: 'rate_limited' });   // main server busy: the app must move on to a mirror
     let els = [];
     if (/amenity=fuel/.test(q)) els = [Object.assign(el(1, 32.7180, -117.1600, { amenity: 'fuel', name: 'Shell', 'addr:street': 'Broadway', 'addr:housenumber': '100', opening_hours: '24/7', 'fuel:octane_87': 'yes', 'fuel:octane_91': 'yes', 'fuel:diesel': 'yes' }), { timestamp: new Date(Date.now() - 20 * 864e5).toISOString() }), el(2, 32.7250, -117.1500, { amenity: 'fuel', brand: 'Chevron' }), Object.assign(el(3, 32.7100, -117.1700, { amenity: 'fuel', name: 'Arco', opening_hours: 'Mo-Su 00:00-00:01' }), { timestamp: '2024-01-15T00:00:00Z' }), el(9, 32.7170, -117.1610, { amenity: 'fuel', name: 'Old Pump', disused: 'yes' })];
@@ -31,10 +33,15 @@ const path = require('path');
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ elements: els }) });
   });
   await ctx.route('https://photon.komoot.io/**', (r) => { const u = new URL(r.request().url()), q = u.searchParams.get('q') || ''; photonQ.push(u.search);
+    if (/\/reverse/.test(u.pathname)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: [{ properties: { countrycode: 'US' } }] }) });
+    if (u.searchParams.get('osm_tag') === 'amenity:fuel') { brandQ.push(q); const F = { Chevron: [{ t: 'N', id: 2, lat: 32.7250, lng: -117.1500 }], Mobil: [{ t: 'N', id: 30, lat: 32.7400, lng: -117.1300, street: 'University Avenue' }] }[q] || [];
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: F.map((s) => ({ geometry: { coordinates: [s.lng, s.lat] }, properties: { name: q, osm_type: s.t, osm_id: s.id, street: s.street } })) }) }); }
     if (/fallback/i.test(q)) return r.fulfill({ status: 500, body: 'down' });
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: [{ geometry: { coordinates: [-117.1490, 32.7353] }, properties: { name: 'Balboa Park', street: 'El Prado', housenumber: '1549', city: 'San Diego', state: 'California', osm_key: 'leisure', osm_value: 'park' } }, { geometry: { coordinates: [-118.25, 34.05] }, properties: { name: 'Balboa Boulevard', city: 'Los Angeles', state: 'California' } }] }) }); });
-  const photonQ = [];
-  await ctx.route('https://nominatim.openstreetmap.org/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(/search/.test(r.request().url()) ? [{ lat: '32.7353', lon: '-117.1490', display_name: '1549 El Prado, Balboa Park, San Diego, California, 92101, United States', name: 'Balboa Park', address: { house_number: '1549', road: 'El Prado', city: 'San Diego', state: 'California' } }] : { display_name: 'El Prado, San Diego', address: { road: 'El Prado', city: 'San Diego' } }) }));
+  const photonQ = [], brandQ = [], nomQ = [];
+  await ctx.route('https://nominatim.openstreetmap.org/**', (r) => (nomQ.push(r.request().url()), /amenity=fuel/.test(r.request().url())) ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+    { osm_type: 'node', osm_id: 1, lat: '32.7180', lon: '-117.1600', name: 'Shell', address: { road: 'Broadway', house_number: '100' }, extratags: { brand: 'Shell' } },
+    { osm_type: 'way', osm_id: 20, lat: '32.7300', lon: '-117.1400', name: 'Valero', address: { road: 'Market Street' }, extratags: { opening_hours: '24/7', 'fuel:diesel': 'yes' } }]) }) : r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(/search/.test(r.request().url()) ? [{ lat: '32.7353', lon: '-117.1490', display_name: '1549 El Prado, Balboa Park, San Diego, California, 92101, United States', name: 'Balboa Park', address: { house_number: '1549', road: 'El Prado', city: 'San Diego', state: 'California' } }] : { display_name: 'El Prado, San Diego', address: { road: 'El Prado', city: 'San Diego' } }) }));
   await ctx.route('https://router.project-osrm.org/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ code: 'Ok', routes: [{ distance: 2600, duration: 420, geometry: { type: 'LineString', coordinates: [[-117.1611, 32.7157], [-117.1611, 32.7300], [-117.1490, 32.7353]] }, legs: [{ steps: [{ distance: 1590, duration: 200, name: '6th Avenue', maneuver: { type: 'depart', modifier: '', location: [-117.1611, 32.7157] }, geometry: { type: 'LineString', coordinates: [[-117.1611, 32.7157], [-117.1611, 32.7300]] } }, { distance: 1010, duration: 220, name: 'El Prado', maneuver: { type: 'turn', modifier: 'right', location: [-117.1611, 32.7300] }, geometry: { type: 'LineString', coordinates: [[-117.1611, 32.7300], [-117.1490, 32.7353]] } }, { distance: 0, duration: 0, name: 'El Prado', maneuver: { type: 'arrive', modifier: '', location: [-117.1490, 32.7353] }, geometry: { type: 'LineString', coordinates: [[-117.1490, 32.7353]] } }] }] }] }) }));
   await pg.goto('http://localhost:8080/'); await pg.waitForTimeout(3500);
   check('search button hidden on the welcome screen', (await box('#sr-btn'))[4] === 'NONE');
@@ -52,13 +59,20 @@ const path = require('path');
 
   await pg.click('#sr-btn'); await pg.waitForTimeout(500);
   const pan = { box: await box('#sr-pan'), focus: await pg.evaluate(() => document.activeElement && document.activeElement.id), chips: await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-pan .sr-chips button')).map((b) => b.textContent.trim())) };
-  check('magnifying glass opens a search box at the top with GAS / POI / CUSTOM', pan.box[4] === 'ok' && pan.box[1] <= 12 && pan.focus === 'sr-q' && pan.chips.join() === 'GAS,POI,CUSTOM', pan);
+  check('magnifying glass opens a search box at the top with GAS / POI / CUSTOM', pan.box[4] === 'ok' && pan.box[1] <= 12 && pan.focus === 'sr-q' && pan.chips.join() === 'GAS,POI,CUSTOM,LAYERS', pan);
   await shot('search-open');
   await pg.click('#sr-pan [data-k=gas]'); await pg.waitForTimeout(1800);
   const gas = await pg.evaluate(() => ({ rows: Array.from(document.querySelectorAll('#sr-res .sr-row b')).map((b) => b.textContent), dist: Array.from(document.querySelectorAll('#sr-res .sr-row em')).map((b) => b.textContent), marks: document.querySelectorAll('#map .sr-mk').length }));
-  check('GAS lists stations nearest first and drops markers on the map (a disused station is left out)', gas.rows.join() === 'Shell,Arco,Chevron' && gas.marks === 3 && gas.dist.every((d) => /FT|MI/.test(d)), gas);
+  check('GAS lists stations nearest first from all three sources, each station once, and drops markers on the map (a disused station is left out)', gas.rows.join() === 'Shell,Arco,Chevron,Valero,Mobil' && gas.marks === 5 && gas.dist.every((d) => /FT|MI/.test(d)), gas);
+  check('GAS searches the common station brands of the country (US here: Shell, Chevron, Arco, 76…) and every fuel station near me', ['Shell', 'Chevron', 'Arco', '76', 'Mobil', 'Valero'].every((b) => brandQ.includes(b)) && nomQ.some((u) => /amenity=fuel/.test(u) && /bounded=1/.test(u)), { brandQ, nom: nomQ.length });
   const rich = await pg.evaluate(() => ({ tags: Array.from(document.querySelectorAll('#sr-res .sr-row')).map((r) => Array.from(r.querySelectorAll('.sr-tags u')).map((u) => u.textContent)), dir: document.querySelector('#sr-res .sr-row em s').textContent, src: document.querySelector('#sr-res .sr-src').textContent, q: Search.source }));
-  check('each station shows open or closed, fuel grades, how recently the data was updated, and the direction', JSON.stringify(rich.tags[0]) === JSON.stringify(['OPEN NOW', 'REGULAR · PREMIUM · DIESEL', 'UPDATED 20 D AGO']) && rich.tags[1].includes('CLOSED NOW') && /UPDATED \d+ YR AGO/.test(rich.tags[1].join()) && rich.tags[2].length === 0 && /^(N|NE|E|SE|S|SW|W|NW)$/.test(rich.dir) && /OpenStreetMap contributors · via overpass-api\.de/.test(rich.src), rich);
+  check('each station shows open or closed, fuel grades, how recently the data was updated, and the direction', JSON.stringify(rich.tags[0]) === JSON.stringify(['OPEN NOW', 'REGULAR · PREMIUM · DIESEL', 'UPDATED 20 D AGO']) && rich.tags[1].includes('CLOSED NOW') && /UPDATED \d+ YR AGO/.test(rich.tags[1].join()) && rich.tags[2].length === 0 && /^(N|NE|E|SE|S|SW|W|NW)$/.test(rich.dir) && /OpenStreetMap contributors · via .*overpass-api\.de/.test(rich.src) && /photon/.test(rich.src) && /nominatim/.test(rich.src), rich);
+  // the all-stations query to Overpass is down (as it often is): GAS still answers, from the brand search and Nominatim
+  opDown = true; await pg.click('#sr-pan [data-k=gas]'); await pg.waitForTimeout(150); const g0 = Date.now(); await pg.click('#sr-pan [data-k=gas]');
+  await pg.waitForFunction(() => document.querySelectorAll('#sr-res .sr-row').length >= 4, null, { timeout: 8000 }).catch(() => {}); const gms = Date.now() - g0;
+  const down = await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-res .sr-row b')).map((b) => b.textContent));
+  check('with the Overpass servers down, GAS still lists stations within a few seconds (Shell, Chevron, Valero, Mobil)', down.join() === 'Shell,Chevron,Valero,Mobil' && gms < 4000, { down, gms });
+  opDown = false; await pg.click('#sr-pan [data-k=gas]'); await pg.waitForTimeout(150); await pg.click('#sr-pan [data-k=gas]'); await pg.waitForTimeout(1800);
   check('the place lookup asks for last-edit dates and searches around the GPS position', /out meta center/.test(asked[asked.length - 1]) && /around:8000,32\.71570,-117\.16110/.test(asked[asked.length - 1]));
   await shot('search-gas');
   await pg.click('#sr-res .sr-row:nth-child(2)'); await pg.waitForTimeout(900);
@@ -91,7 +105,7 @@ const path = require('path');
   await pg.click('#sr-res .sr-row [data-go]'); await pg.waitForTimeout(2500);
   const sm = await pg.evaluate(() => ({ shown: !document.getElementById('sr-sum').hidden, name: document.getElementById('sm-name').textContent, time: document.getElementById('sm-time').textContent, dist: document.getElementById('sm-dist').textContent, via: document.getElementById('sm-via').textContent, startBg: getComputedStyle(document.getElementById('sm-start')).backgroundColor, started: !!__V.S.target, scr: UI2.screen, route: __V.S.map.map.getSource('route')._data && JSON.stringify(__V.S.map.map.getSource('route')._data).length > 80 }));
   check('GO shows a summary first: time, distance, arrival, main road, route on the map; nothing has started', sm.shown && sm.name === 'Balboa Park' && sm.time === '7 MIN' && /1\.6 MI · ARRIVE \d+:\d\d/.test(sm.dist) && /Via/.test(sm.via) && !sm.started && sm.scr === 'home' && sm.route, sm);
-  check('START button is green', sm.startBg === 'rgb(48, 209, 88)', sm.startBg);
+  check('START button is the signature lime green', sm.startBg === 'rgb(182, 214, 74)', sm.startBg);
   await shot('search-summary');
   await pg.click('#sm-cancel'); await pg.waitForTimeout(700);
   check('CANCEL closes the summary and starts nothing', await pg.evaluate(() => document.getElementById('sr-sum').hidden && !__V.S.target && UI2.screen === 'home'));
@@ -100,14 +114,14 @@ const path = require('path');
   await pg.click('#sm-start'); await pg.waitForTimeout(8000);
   const dir = await pg.evaluate(() => { const cs = (q) => getComputedStyle(document.querySelector(q)); return { scr: UI2.screen, solo: __V.S.solo, target: __V.S.target && __V.S.target.label, nav: !!__V.S.navInfo, banner: !document.getElementById('sr-nav').hidden, dist: document.getElementById('sr-dist').textContent, ins: document.getElementById('sr-ins').textContent, then: document.getElementById('sr-then').textContent, eta: document.getElementById('sr-eta').textContent, bg: cs('#sr-nav').backgroundColor, insSize: parseFloat(cs('#sr-ins').fontSize), distSize: parseFloat(cs('#sr-dist').fontSize), sum: !document.getElementById('sr-sum').hidden }; });
   check('START begins directions: ride view with the route and turn banner', dir.scr === 'ride' && dir.target === 'Balboa Park' && dir.nav && dir.banner && !dir.sum, dir);
-  check('turn banner is green with large text and the follow-up instruction below', dir.bg === 'rgb(11, 128, 67)' && dir.insSize >= 22 && dir.distSize >= 33 && /MI|FT/.test(dir.dist) && /EL PRADO/.test(dir.ins) && /^THEN .*ARRIVE/.test(dir.then), [dir.dist, dir.ins, dir.then, dir.insSize, dir.distSize]);
+  check('turn banner is the signature lime with dark large text and the follow-up instruction below', dir.bg === 'rgb(182, 214, 74)' && dir.insSize >= 22 && dir.distSize >= 33 && /MI|FT/.test(dir.dist) && /EL PRADO/.test(dir.ins) && /^THEN .*ARRIVE/.test(dir.then), [dir.dist, dir.ins, dir.then, dir.insSize, dir.distSize]);
   const lay = { nav: await box('#sr-nav'), sr: await box('#sr-btn'), prof: await box('.u2-prof'), trip: await box('#sr-trip'), stop: await box('#sr-stop'), rail: await box('#rail'), sheet: await box('#sheet') };
   check('layout: banner across the top, round buttons below it, STOP NAVIGATING above the sheet clear of the rail', lay.nav[2] > 360 && lay.sr[1] >= lay.nav[1] + lay.nav[3] && lay.prof[1] >= lay.nav[1] + lay.nav[3] && lay.stop[4] === 'ok' && lay.stop[1] + lay.stop[3] <= lay.sheet[1] && lay.trip[0] + lay.trip[2] <= lay.rail[0] && (await pg.evaluate(() => { const e = document.getElementById('sr-eta'); return e.scrollWidth <= e.clientWidth + 1; })), lay);
   check('trip line shows time left, distance and arrival', /MIN · .*(MI|FT) · \d+:\d\d/.test(dir.eta), dir.eta);
   await shot('search-directions');
   await pg.evaluate(() => { __V.setHudTheme('clay'); __V.S.cam = 'chase'; __V.S.camFree = false; __V.applyCam(true); }); await pg.waitForTimeout(3500);
   const clay = await pg.evaluate(() => { const m = __V.S.map.map; return [m.getPaintProperty('bg', 'background-color'), m.getPaintProperty('route-line', 'line-color'), m.getPaintProperty('route-line', 'line-width'), m.getPaintProperty('route-line', 'line-dasharray') || null, m.getPaintProperty('buildings-3d', 'fill-extrusion-color')]; });
-  check('WHITE 3D look: gray ground, white 3D buildings, solid lime route', clay.join() === '#c8c8c6,#b5e02c,7,,#fbfbfa', clay);
+  check('WHITE 3D look: gray ground, white 3D buildings, solid lime route', clay.join() === '#c8c8c6,#b6d64a,7,,#fbfbfa', clay);
   await shot('look-clay');
   await pg.click('#sr-stop'); await pg.waitForTimeout(1500);
   check('STOP NAVIGATING ends directions and the banner and buttons go back', await pg.evaluate(() => !__V.S.target && document.getElementById('sr-nav').hidden && document.getElementById('sr-trip').hidden && Math.round(document.querySelector('#u2-sos').getBoundingClientRect().top) === 12 && Math.round(document.querySelector('#sr-btn').getBoundingClientRect().top) === 70));

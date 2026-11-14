@@ -74,7 +74,7 @@
     const F = [], lead = leader(), now = Date.now();
     for (const [id, t] of L.trails) {
       if (t.length < 2) continue;
-      const color = id === meId() ? '#2f8cff' : id === lead ? '#3cff7a' : '#f08a24';
+      const color = id === meId() ? '#2f8cff' : id === lead ? '#b6d64a' : '#f08a24';
       // three pieces so older track fades out
       const cuts = [now - TRAIL_MS, now - 10 * 60e3, now - 5 * 60e3, now + 1];
       for (let k = 0; k < 3; k++) {
@@ -95,7 +95,7 @@
     let far = null, fd = -1; for (const r of rs) { if (r.id === lp.id) continue; const d = dist(lp, r); if (d > fd) { fd = d; far = r; } }
     const c = { lat: rs.reduce((a, r) => a + r.lat, 0) / rs.length, lng: rs.reduce((a, r) => a + r.lng, 0) / rs.length };
     const R = Math.max(60, ...rs.map((r) => dist(c, r))) + 40;
-    const lvl = fd > SPREAD_BAD ? 2 : fd > SPREAD_OK ? 1 : 0, color = ['#22c55e', '#f5a524', '#ef4444'][lvl];
+    const lvl = fd > SPREAD_BAD ? 2 : fd > SPREAD_OK ? 1 : 0, color = ['#b6d64a', '#f5a524', '#ef4444'][lvl];
     L.spread = { d: fd, far: far && far.id, lvl };
     if (lvl === 2 && riding() && far) warnOnce('spread', 180e3, () => { say('Group is spread out. ' + (far.id === meId() ? 'You are ' : first(far.id) + ' is ') + spoken(fd) + ' behind the leader.'); toast('GROUP SPREAD ' + fmt(fd) + ' · ' + (far.id === meId() ? 'YOU ARE' : first(far.id).toUpperCase() + ' IS') + ' LAST', 4000); });
     if (lvl < 2) L.warned.delete('spread');
@@ -150,7 +150,7 @@
   /* ================= HAZARD PINS ================= */
   const PINS = {
     gravel: { label: 'GRAVEL', color: '#b08d57', say: 'Gravel' }, oil: { label: 'OIL / SLICK', color: '#7c3aed', say: 'Oil on the road' },
-    pothole: { label: 'POTHOLE', color: '#f97316', say: 'Pothole' }, animal: { label: 'ANIMAL', color: '#16a34a', say: 'Animal on the road' },
+    pothole: { label: 'POTHOLE', color: '#f97316', say: 'Pothole' }, animal: { label: 'ANIMAL', color: '#b6d64a', say: 'Animal on the road' },
     debris: { label: 'DEBRIS', color: '#ef4444', say: 'Debris' }, water: { label: 'WATER', color: '#0ea5e9', say: 'Water on the road' }
   };
   const PIN_MS = 3 * 3600e3;
@@ -281,9 +281,11 @@
 
   /* ================= panel ================= */
   const SV = `viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'`;
+  // the layer options live under the magnifier (a LAYERS tab in js/search.js); only if that panel is missing do they get a button of their own
+  const host = document.getElementById('sr-layers');
   const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'rl-ly'; btn.setAttribute('aria-label', 'Map layers');
   btn.innerHTML = `<svg ${SV}><rect x='3' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='3' width='7' height='7' rx='1.5'/><rect x='3' y='14' width='7' height='7' rx='1.5'/><path d='M17.5 14.5v6M14.5 17.5h6'/></svg>`;
-  rail.prepend(btn);
+  if (!host) rail.prepend(btn);
   const ROWS = [
     ['trails', 'RIDER TRAILS', 'The last 15 minutes behind every rider'],
     ['spread', 'GROUP SPREAD', 'Ring round the group · red past 1 mile'],
@@ -293,8 +295,8 @@
     ['fire', 'FIRES', 'Active wildfire perimeters'],
     ['signal', 'NO-SIGNAL ZONES', 'Where data dropped out before']
   ];
-  const pan = document.createElement('div'); pan.id = 'ly-pan'; pan.hidden = true;
-  pan.innerHTML = `<div class='ly-h'><b>MAP LAYERS</b><button type='button' id='ly-x' aria-label='Close layers'>✕</button></div>
+  const pan = document.createElement('div'); pan.id = 'ly-pan'; pan.hidden = !!host ? false : true; if (host) pan.className = 'ly-in';
+  pan.innerHTML = (host ? '' : `<div class='ly-h'><b>MAP LAYERS</b><button type='button' id='ly-x' aria-label='Close layers'>✕</button></div>`) + `
 <div class='ly-scroll'>
 <div class='ly-rows'>${ROWS.map(([k, t, s]) => `<label class='ly-row'><span><b>${t}</b><small>${s}</small></span><button type='button' role='switch' data-ly='${k}' aria-label='${t}'><i></i></button></label>`).join('')}</div>
 <div class='ly-sec'><b>DROP A HAZARD PIN AT MY SPOT</b><div class='ly-pins'>${Object.entries(PINS).map(([k, a]) => `<button type='button' data-pin='${k}' style='--pc:${a.color}'>${a.label}</button>`).join('')}</div></div>
@@ -303,7 +305,7 @@
 <div class='ly-sec ly-info' id='ly-info'></div>
 <button type='button' id='ly-clr' class='ly-clr'>CLEAR MY PINS &amp; NO-SIGNAL SPOTS</button>
 </div>`;
-  dev.appendChild(pan);
+  (host || dev).appendChild(pan);
   function panelUI() {
     $$('[data-ly]', pan).forEach((b) => { const on = !!L.on[b.dataset.ly]; b.setAttribute('aria-checked', String(on)); b.classList.toggle('on', on); });
     const u = S.units === 'kmh' ? 1000 : MI, un = S.units === 'kmh' ? ' KM' : ' MI';
@@ -319,9 +321,10 @@
     if (L.on.fire) bits.push(src.fires === false ? 'Fires: unavailable' : n('fire') + ' fire' + (n('fire') === 1 ? '' : 's'));
     el.innerHTML = `<small>${h ? esc(bits.join(' · ')) + ' nearby · updated ' + new Date(h.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Road and fire data load when you have signal.'}</small><small>Road data: Caltrans, CHP · Fires: NIFC. Always ride to the conditions you see.</small>`;
   }
-  function openPan(v) { L.open = v; pan.hidden = !v; document.body.classList.toggle('ly-open', v); panelUI(); }
+  function openPan(v) { L.open = v; if (!host) { pan.hidden = !v; document.body.classList.toggle('ly-open', v); } panelUI(); }
   btn.onclick = () => { tap(); openPan(!L.open); };
-  $('#ly-x').onclick = () => { tap(); openPan(false); };
+  if (host) window.addEventListener('viciniti:layers', (e) => openPan(!!e.detail));
+  else $('#ly-x').onclick = () => { tap(); openPan(false); };
   $$('[data-ly]', pan).forEach((b) => (b.onclick = (e) => { e.preventDefault(); tap(); const k = b.dataset.ly; L.on[k] = !L.on[k]; saveOn(); panelUI(); if (k === 'roads' || k === 'fire') hazFetch(true); draw(); }));
   $$('[data-pin]', pan).forEach((b) => (b.onclick = () => { if (b.disabled) return; tap(); b.disabled = true; setTimeout(() => (b.disabled = false), 3000); if (!L.on.pins) { L.on.pins = true; saveOn(); panelUI(); } dropPin(b.dataset.pin).then(draw); }));
   const step = S.units === 'kmh' ? 10000 : 10 * MI;

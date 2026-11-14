@@ -72,7 +72,7 @@ body.ui2 #rd-chips{position:fixed;left:12px;bottom:calc(var(--sh-h) + 14px);z-in
 body.ui2 #rd-chips[hidden],body.ui2.u2-tall #rd-chips{display:none}
 #rd-chips button{display:flex;align-items:baseline;gap:7px;border:0;border-radius:999px;padding:11px 15px;font:700 13.5px/1 'Exo 2',sans-serif;letter-spacing:.1em;color:#111;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer;white-space:nowrap}
 #rd-chips button b{font:600 20px/1 'Exo 2',sans-serif;letter-spacing:0}
-#rd-chips #rd-in{background:#b5e02c}
+#rd-chips #rd-in{background:var(--v-green)}
 
 /* roll call mode chrome */
 body.ui2.rd-on:not(.rd-moved) #recenter,body.ui2.rd-rc #sr-nav,body.ui2.rd-rc #sr-trip,body.ui2.rd-rc #u2-credit{display:none!important}

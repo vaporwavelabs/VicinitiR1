@@ -1,0 +1,32 @@
+/* ===== staggered roll-out (js/waves.js) ===== */
+
+/* lobby line inside the launch card: my wave, and how full each one is */
+.wv-line{display:flex;flex-direction:column;gap:7px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}
+.wv-line b{font:800 12.5px/1.2 'Exo 2',sans-serif;letter-spacing:.12em;color:var(--v-green)}
+.wv-line span{font:600 12.5px/1.3 'Exo 2',sans-serif;color:#d1d1d6}
+.wv-line .wv-chips{display:flex;flex-wrap:wrap;gap:6px}
+.wv-line .wv-chips i{font:800 11.5px/1 'Exo 2',sans-serif;font-style:normal;letter-spacing:.08em;padding:6px 9px;border-radius:999px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1.5px var(--wc);color:#f2f2f2}
+.wv-line .wv-chips i.me{background:var(--wc);color:var(--v-green-ink)}
+
+/* a later wave waiting for its turn */
+#wv-hold{position:fixed;left:72px;right:72px;top:calc(var(--safe-t, env(safe-area-inset-top, 0px)) + 12px);z-index:45;max-width:460px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:16px 16px 18px;border-radius:24px;background:#0b0b0b;color:#fff;box-shadow:0 0 0 2px var(--v-green),0 12px 34px rgba(0,0,0,.35);font-family:'Exo 2',system-ui,sans-serif;text-align:center;pointer-events:none}
+#wv-hold[hidden]{display:none}
+#wv-hold small{font:800 14px/1 'Exo 2',sans-serif;letter-spacing:.18em;color:var(--v-green)}
+#wv-hold b{font:700 58px/1 'Doto','Share Tech Mono',monospace;letter-spacing:.03em;margin:4px 0 2px}
+#wv-hold span{font:700 12.5px/1.3 'Exo 2',sans-serif;letter-spacing:.1em;color:#d1d1d6}
+#wv-hold em{font:800 13px/1 'Exo 2',sans-serif;font-style:normal;letter-spacing:.12em;margin-top:6px;padding:7px 12px;border-radius:999px;background:var(--v-green);color:var(--v-green-ink)}
+#wv-hold em:empty{display:none}
+
+/* host settings on the groups screen */
+#wv-set .wv-h{display:flex;flex-direction:column;gap:4px}
+#wv-set .wv-h b{font:800 13.5px 'Exo 2',sans-serif;letter-spacing:.12em}
+#wv-set .wv-h small{font:500 13px/1.35 'Exo 2',sans-serif;opacity:.75;text-transform:none;letter-spacing:0}
+#wv-set .wv-row{display:flex;align-items:center;gap:10px}
+#wv-set .wv-row span{flex:1;font:800 12.5px 'Exo 2',sans-serif;letter-spacing:.1em}
+#wv-set .wv-row em{min-width:36px;text-align:center;font:800 18px 'JetBrains Mono',monospace;font-style:normal}
+#wv-set .wv-row button{width:42px;height:42px;border-radius:50%;border:1px solid rgba(127,127,127,.35);background:none;color:inherit;font:700 20px 'Exo 2',sans-serif;cursor:pointer}
+#wv-set[hidden]{display:none}
+/* waiting at the meet spot: the turn banner has nothing to say, the hold card takes the top of the screen (SOS stays visible) */
+body.wv-holding #sr-nav,body.wv-holding #rd-cap{display:none!important}
+@media (max-width:380px){#wv-hold b{font-size:48px}}

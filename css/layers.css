@@ -1,4 +1,4 @@
-/* ===== map layers: rail button and panel ===== */
+/* ===== map layers: inside the magnifier panel (LAYERS tab); the floating panel is only a fallback ===== */
 body.ui2 #rail #rl-ly.on{background:#111;color:#fff}
 body.ui2 #ly-pan{position:fixed;left:10px;right:10px;top:calc(var(--safe-t) + 10px);z-index:60;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:24px;background:#0b0b0b;color:#f2f2f2;
   box-shadow:0 14px 40px rgba(0,0,0,.35);font-family:'Exo 2',system-ui,sans-serif;max-height:min(78vh,calc(100vh - var(--safe-t) - 110px));animation:sr-in .22s cubic-bezier(.2,.8,.2,1)}
@@ -15,7 +15,7 @@ body.ui2 #ly-pan[hidden],body.ui2.ui2-auth #ly-pan{display:none}
 #ly-pan .ly-row small{display:block;font:500 12.5px/1.3 'Exo 2',sans-serif;color:#8e8e93;margin-top:2px}
 #ly-pan [role=switch]{flex:none;position:relative;width:52px;height:31px;border-radius:999px;border:0;background:#3a3a3c;cursor:pointer;padding:0}
 #ly-pan [role=switch] i{position:absolute;left:3px;top:3px;width:25px;height:25px;border-radius:50%;background:#fff;transition:transform .2s}
-#ly-pan [role=switch].on{background:#30d158}
+#ly-pan [role=switch].on{background:var(--v-green)}
 #ly-pan [role=switch].on i{transform:translateX(21px)}
 #ly-pan .ly-sec{display:flex;flex-direction:column;gap:8px}
 #ly-pan .ly-sec>b{font:800 12px 'Exo 2',sans-serif;letter-spacing:.14em;color:#8e8e93;padding:0 4px}
@@ -32,3 +32,7 @@ body.ui2 #ly-pan[hidden],body.ui2.ui2-auth #ly-pan{display:none}
 #ly-pan .ly-clr{border:1px solid #2c2c2e;background:none;color:#8e8e93;border-radius:999px;padding:12px;font:700 11.5px 'Exo 2',sans-serif;letter-spacing:.1em;cursor:pointer}
 body.ui2.ly-open #gc-pan{display:none}
 #ly-pan .ly-scroll>*{flex:none}
+
+/* inside the magnifier panel: no frame of its own */
+body.ui2 #ly-pan.ly-in{position:static;z-index:auto;display:flex;flex-direction:column;gap:10px;padding:2px 0 4px;border-radius:0;background:none;box-shadow:none;max-height:none;animation:none;color:#f2f2f2;font-family:'Exo 2',system-ui,sans-serif}
+#ly-pan.ly-in .ly-scroll{overflow:visible;padding:0}
