@@ -34,7 +34,7 @@
     med: { icon: '🏥', label: 'Hospital', q: 'nwr[amenity~"^(hospital|clinic)$"][emergency!=no]' },
     atm: { icon: '🏧', label: 'ATM', q: 'nwr[amenity~"^(atm|bank)$"]' }
   };
-  const X = window.Search = { open: false, mode: 'addr', items: [], marks: [], sel: -1, busy: 0, poi: JSON.parse(localStorage.getItem('srPoi') || '["food","coffee","market","moto"]') };
+  const X = window.Search = { open: false, mode: 'addr', items: [], marks: [], sel: -1, busy: 0, poi: (() => { try { const v = JSON.parse(localStorage.getItem('srPoi') || 'null'); if (Array.isArray(v)) return v.filter((k) => typeof k === 'string'); } catch (_) {} return ['food', 'coffee', 'market', 'moto']; })() };
 
   /* ---------- DOM ---------- */
   const SV = `viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'`;
@@ -66,13 +66,14 @@
 
   /* ---------- nearby places ---------- */
   const origin = () => (S.me && S.me.lat != null ? S.me : (() => { try { const c = S.map.map.getCenter(); return { lat: c.lat, lng: c.lng }; } catch (_) { return null; } })());
+  const tfetch = (url, opts, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, Object.assign({}, opts, { signal: c.signal })).finally(() => clearTimeout(t)); };
   async function overpass(body, o, r) {
     // "out meta" adds each place's last-edit date, which is shown so riders can judge how current it is
     const q = `[out:json][timeout:20];(${body.map((b) => `${b}(around:${Math.round(r)},${o.lat.toFixed(5)},${o.lng.toFixed(5)});`).join('')});out meta center 80;`;
     let err = null;
     for (const url of OVERPASS) {
       try {
-        const res = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+        const res = await tfetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 14000);
         if (!res.ok) throw new Error('places ' + res.status);      // busy (429/504) or down: try the next server rather than hammering this one
         const j = await res.json(); X.source = new URL(url).hostname; return j.elements || [];
       } catch (e) { err = e; }
@@ -134,7 +135,7 @@
     } catch (e) { if (run === X.busy) msg(navigator.onLine === false ? 'You’re offline. Nearby search needs a connection.' : 'Couldn’t load nearby places. Check your signal and try again.'); }
   }
   async function photon(q, o) {
-    const res = await fetch(PHOTON + '?limit=8&lang=en&q=' + encodeURIComponent(q) + (o ? `&lat=${o.lat.toFixed(5)}&lon=${o.lng.toFixed(5)}&zoom=12&location_bias_scale=0.5` : ''));
+    const res = await tfetch(PHOTON + '?limit=8&lang=en&q=' + encodeURIComponent(q) + (o ? `&lat=${o.lat.toFixed(5)}&lon=${o.lng.toFixed(5)}&zoom=12&location_bias_scale=0.5` : ''), {}, 8000);
     if (!res.ok) throw new Error('search ' + res.status);
     return ((await res.json()).features || []).filter((f) => f.geometry && f.geometry.coordinates).map((f) => {
       const p = f.properties || {}, c = f.geometry.coordinates, street = [p.housenumber, p.street].filter(Boolean).join(' '), name = p.name || street || p.city || p.county || 'Place';

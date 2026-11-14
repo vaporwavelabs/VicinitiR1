@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="css/search.css">
 <link rel="stylesheet" href="css/flyer.css">
 <link rel="stylesheet" href="css/group.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 </head>
 <body>
 <div id="device">
@@ -57,6 +57,7 @@
     <div class="panel form">
       <label>EMAIL<input id="li-email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
       <label>PASSWORD<input id="li-pass" type="password" autocomplete="current-password" enterkeyhint="go"></label>
+      <label class="au-rem"><input type="checkbox" id="li-rem" checked><span>Remember me on this phone</span></label>
       <div class="err" id="li-err" role="status" aria-live="polite"></div>
     </div>
     <div class="keys">

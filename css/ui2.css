@@ -148,3 +148,7 @@ body.ui2.u2-live #sr-btn{top:calc(var(--safe-t) + 70px)}
 /* under the turn banner the two step down together */
 body.ui2.sr-navon #u2-sos{top:calc(var(--safe-t) + var(--nav-h,120px) + 18px)}
 body.ui2.sr-navon.u2-live #sr-btn{top:calc(var(--safe-t) + var(--nav-h,120px) + 76px)!important}
+
+/* remember me on the sign-in screen */
+body.ui2 .au-rem{display:flex!important;flex-direction:row!important;align-items:center;gap:12px!important;font:500 16px 'Exo 2',sans-serif!important;letter-spacing:0!important;color:#d1d1d6!important;cursor:pointer;padding:2px 0}
+body.ui2 .au-rem input{width:24px!important;height:24px;flex:none;margin:0;padding:0!important;accent-color:#30d158;border-radius:6px!important;-webkit-appearance:auto!important;appearance:auto!important}

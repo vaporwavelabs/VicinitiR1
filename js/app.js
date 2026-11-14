@@ -3,7 +3,19 @@
   'use strict';
   const SUPABASE_URL = 'https://xzehemmclhwfcisvrdkn.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_9s8VIEQS5c-86NiJvlsTSg_Qnsn4y8b';
-  const sb = window.supabase ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+  /* "Remember me": with it on (the default) the sign-in is kept on this phone until the rider signs out; with it off it
+     lives only for this browser session and is gone when the app or tab is closed. */
+  const rememberOn = () => { try { return localStorage.getItem('rememberMe') !== '0'; } catch (_) { return true; } };
+  const authStore = {
+    getItem: (k) => { try { return sessionStorage.getItem(k) ?? localStorage.getItem(k); } catch (_) { return null; } },
+    setItem: (k, v) => { try { if (rememberOn()) { localStorage.setItem(k, v); sessionStorage.removeItem(k); } else { sessionStorage.setItem(k, v); localStorage.removeItem(k); } } catch (_) {} },
+    removeItem: (k) => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (_) {} }
+  };
+  const sb = window.supabase ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: authStore } }) : null;
+  // stored settings can be damaged or hand-edited; never let a bad value stop the app from starting
+  const lsJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); if (v == null) return d; return Array.isArray(d) === Array.isArray(v) && typeof v === 'object' ? v : d; } catch (_) { return d; } };
+  // colours come from the database and are written into style attributes: accept plain hex only
+  const safeColor = (c) => (/^#[0-9a-f]{3,8}$/i.test(String(c || '')) ? c : '#8a8f9c');
   const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
   const Geo = OfflineMap.Geo;
 
@@ -234,15 +246,19 @@
     const label = b.textContent; b.disabled = true; b.textContent = 'ONE MOMENT…'; setMsg(errSel, '');
     try { await fn(); } catch (err) { console.warn(err); setMsg(errSel, authMsg(err)); } finally { b.disabled = false; b.textContent = label; }
   }; };
+  const remBox = $('#li-rem');
+  if (remBox) { remBox.checked = rememberOn(); try { const le = localStorage.getItem('lastEmail'); if (le && remBox.checked) $('#li-email').value = le; } catch (_) {} }
+  // applied just before any sign-in from this screen, so the session lands in the right kind of storage
+  const applyRemember = (email) => { try { const on = !remBox || remBox.checked; localStorage.setItem('rememberMe', on ? '1' : '0'); if (on && email) localStorage.setItem('lastEmail', email); else localStorage.removeItem('lastEmail'); } catch (_) {} };
   authBtn('#btn-login', '#li-err', async () => {
-    const email = $('#li-email').value.trim(), password = $('#li-pass').value;
+    const email = $('#li-email').value.trim(), password = $('#li-pass').value; applyRemember(email);
     if (!isEmail(email)) return setMsg('#li-err', 'Enter the email for your account.');
     if (!password) return setMsg('#li-err', 'Enter your password, or tap EMAIL ME A LINK to sign in without one.');
     const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) setMsg('#li-err', authMsg(error));
   });
   authBtn('#btn-magic', '#li-err', async () => {
-    const email = $('#li-email').value.trim(); if (!isEmail(email)) return setMsg('#li-err', 'Enter your email first.');
+    const email = $('#li-email').value.trim(); if (!isEmail(email)) return setMsg('#li-err', 'Enter your email first.'); applyRemember(email);
     const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectUrl() } });
     if (error) return setMsg('#li-err', authMsg(error));
     setMsg('#li-err', 'Sign-in link sent to ' + email + '. Open it on this phone. Check spam if it isn’t there in a minute.', true);
@@ -697,7 +713,7 @@
     const { data: pos } = await sb.from('positions').select('*').eq('ride_id', S.ride.id);
     S.positions.clear(); (pos || []).forEach((p) => { if (!isHiddenPos(p)) S.positions.set(p.user_id, p); });
     const { data: gr } = await sb.from('subgroups').select('*').eq('ride_id', S.ride.id).order('created_at');
-    S.groups.clear(); (gr || []).forEach((g) => S.groups.set(g.id, g));
+    S.groups.clear(); (gr || []).forEach((g) => { g.color = safeColor(g.color); S.groups.set(g.id, g); });
   }
   async function loadFeed() {
     const { data } = await sb.from('ride_events').select('*').eq('ride_id', S.ride.id).in('type', ['on_way', 'late', 'cancel', 'message', 'reminder', 'check_in', 'ride_updated']).order('created_at', { ascending: false }).limit(30);
@@ -1450,7 +1466,7 @@
   function saveSoloRide() {
     const secs = S.startedAt ? (Date.now() - S.startedAt) / 1000 : 0;
     const r = { id: Date.now(), at: new Date().toISOString(), meters: Math.round(S.trip), secs: Math.round(secs), topMps: S.top, avgMps: S.speedN ? S.speedSum / S.speedN : 0, track: S.track.map((p) => [+p[0].toFixed(5), +p[1].toFixed(5)]) };
-    const all = JSON.parse(localStorage.getItem('soloRides') || '[]'); all.unshift(r); localStorage.setItem('soloRides', JSON.stringify(all.slice(0, 50))); return r;
+    const all = lsJSON('soloRides', []); all.unshift(r); localStorage.setItem('soloRides', JSON.stringify(all.slice(0, 50))); return r;
   }
   function fmtSecs(secs) { return Math.floor(secs / 3600) + 'h ' + Math.floor((secs % 3600) / 60) + 'm'; }
   async function showSoloStats(r) {
@@ -1466,7 +1482,7 @@
     } catch (e) { wrap.hidden = true; }
   }
   function renderSoloRides(el) {
-    const all = JSON.parse(localStorage.getItem('soloRides') || '[]'); if (!all.length) return;
+    const all = lsJSON('soloRides', []); if (!all.length) return;
     const h = document.createElement('div'); h.className = 'lcd-title'; h.textContent = 'SOLO RIDES'; el.appendChild(h);
     all.forEach((r) => { const b = document.createElement('button'); b.className = 'ride-item'; b.style.width = '100%'; b.style.textAlign = 'left'; b.innerHTML = `<span><b>${new Date(r.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</b><br><small class="dim">${fmtDist(r.meters)} · ${fmtSecs(r.secs)} · top ${fmtSpeed(r.topMps)} ${unit()}</small></span><span class="dim">SOLO</span>`; b.onclick = () => showSoloStats(r); el.appendChild(b); });
   }
@@ -1484,6 +1500,8 @@
     leaveRide(); go('end'); renderRideSummary(st, aw);
   }
   function leaveRide() {
+    // leaving a ride takes your last position with it, so nobody keeps a pin of where you were
+    try { if (S.ride && !S.demo && S.user && sb) blankMyPos(); } catch (_) {}
     stopLobbyGps(); S.startedAt = null; try { clearPois(); S.ro?.disconnect(); } catch (_) {} $('#chat').hidden = true; $('#chat-btn').hidden = true; $('#tbt').hidden = true; S.rcOpen = null; S.camFree = false; S.ovFocus = null; S.camFocus = null; clearInterval(S.launch?.cdTimer); S.launch = freshLaunch(); $('#launch').hidden = true; $('#cd').hidden = true; $('#sim-bar').hidden = true; if (S.sim) { S.sim = null; S.demo = false; } S.form = null; S.elev = null; S.feed = []; S.groups.clear(); S.rollcall = null; S.responses.clear();
     if (S.watch) { navigator.geolocation.clearWatch(S.watch); S.watch = null; } clearInterval(S.tick); S.tick = null; if (S.channel) { sb && sb.removeChannel(S.channel); S.channel = null; }
     document.body.classList.remove('full-map', 'riding', 'mini-hud'); $('#mh').hidden = true; $('#fs-exit').hidden = true; menu(false); S.target = null; S.nav = null; S.navInfo = null; if (S.map) { S.map.remove(); S.map = null; } S.wake && S.wake.release().catch(() => {}); S.ride = null; S.members.clear(); S.positions.clear(); S.startedAt = 0; S.left = false; S.sos = null; hideAlert();
@@ -1749,7 +1767,7 @@
       allChecked: !!S.launch?.allChecked, sim: !!S.sim, at: Date.now(), track: (S.track || []).map((p) => [p[0], p[1]]) };
   }
   function awardRide(st) {
-    const hist = JSON.parse(localStorage.getItem('rideHistory') || '[]'), mi = Geo.metersToMiles(st.meters), prevMax = hist.reduce((a, h) => Math.max(a, h.meters || 0), 0), b = [];
+    const hist = lsJSON('rideHistory', []), mi = Geo.metersToMiles(st.meters), prevMax = hist.reduce((a, h) => Math.max(a, h.meters || 0), 0), b = [];
     if (!hist.length) b.push(['🏁', 'First Ride', 'Completed your first group ride']);
     else if (st.meters > prevMax) b.push(['📏', 'Longest Ride', 'Your longest ride yet']);
     if (st.score >= 90) b.push(['🛡️', 'Tight Formation', 'Formation score ' + st.score]);
@@ -1808,7 +1826,7 @@
   const cardText = (st, aw) => `${st.name}: ${fmtDist(st.meters)} in ${fmtDur(st.secs)}, avg ${fmtSpeed(st.avg)} ${unit()}, ${fmtElev(st.gain)} climbed, formation ${st.score}/100. +${aw.pts} rider points${aw.badges.length ? ' · ' + aw.badges.map((b) => b[1]).join(', ') : ''}. #Viciniti`;
   $('#en-save').onclick = async () => {
     const R = S.lastRide; if (!R) return; fx('tap');
-    const saved = JSON.parse(localStorage.getItem('savedRides') || '[]'); saved.unshift({ ...R.st, track: R.st.track.filter((_, i) => i % 3 === 0), pts: R.aw.pts, badges: R.aw.badges.map((b) => b[1]) }); localStorage.setItem('savedRides', JSON.stringify(saved.slice(0, 50)));
+    const saved = lsJSON('savedRides', []); saved.unshift({ ...R.st, track: R.st.track.filter((_, i) => i % 3 === 0), pts: R.aw.pts, badges: R.aw.badges.map((b) => b[1]) }); localStorage.setItem('savedRides', JSON.stringify(saved.slice(0, 50)));
     const blob = await summaryCard(R.st, R.aw); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'viciniti-ride.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     toast('Ride summary saved');
   };
@@ -1889,7 +1907,7 @@
 
   /* ---------- info panel (replaces the gauges). The dial cycles: 1 formation · 2 next stop & stats · 3 my view ---------- */
   S.view = [1, 2, 3].includes(+localStorage.getItem('view')) ? +localStorage.getItem('view') : 1;
-  const V3 = Object.assign({ riders: true, radius: true, pos: true }, JSON.parse(localStorage.getItem('v3') || '{}'));
+  const V3 = Object.assign({ riders: true, radius: true, pos: true }, lsJSON('v3', {}));
   const rad = () => (S.ride?.radius_ft || 200) / 3.28084;
   // MAP dial: cycles the map colour themes
   $('#skin-dial').onclick = () => { const i = HUD_T.indexOf(S.hudTheme), n = (i + 1) % HUD_T.length; setHudTheme(HUD_T[n], true); $('#skin-dial .dial-knob').style.transform = `rotate(${-135 + n * (270 / (HUD_T.length - 1))}deg)`; $('#skin-name').textContent = (HUD_N[HUD_T[n]] || 'MAP').toUpperCase(); fx('tap'); };
@@ -2018,7 +2036,7 @@
 
   /* ---------- map overlays + nearby places (OpenStreetMap) ---------- */
   const POI_TYPES = { fuel: ['⛽', 'Gas', 'nwr[amenity=fuel]'], food: ['🍔', 'Restaurants', 'nwr[amenity~"^(restaurant|fast_food)$"]'], market: ['🛒', 'Markets', 'nwr[shop~"^(supermarket|convenience|greengrocer)$"]'], coffee: ['☕', 'Coffee', 'nwr[amenity=cafe]'], moto: ['🏍️', 'Moto shops', 'nwr[shop=motorcycle]'] };
-  const OV = Object.assign({ riders: false, ring: true, route: true, trail: true, poi: false, radiusMi: 3 }, JSON.parse(localStorage.getItem('ovCfg') || '{}'));
+  const OV = Object.assign({ riders: false, ring: true, route: true, trail: true, poi: false, radiusMi: 3 }, lsJSON('ovCfg', {}));
   OV.types = Object.assign({ fuel: true, food: true, market: true, coffee: false, moto: false }, OV.types || {});
   function saveOV() { localStorage.setItem('ovCfg', JSON.stringify(OV)); applyOV(); }
   function applyOV() {
