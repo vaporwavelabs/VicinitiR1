@@ -1,6 +1,7 @@
 {
  "version": "1.2-hard-street",
- "voice": "en_US-john-medium",
+ "voice": "en_US-norman-medium",
+ "filter": "highpass=f=80,equalizer=f=2800:t=q:w=1.2:g=3,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=2,loudnorm=I=-18:TP=-1.5:LRA=7,aresample=22050",
  "count": 85,
  "anti_repetition": {
   "description": "Rotation system to avoid saying the same line too many times",

@@ -32,7 +32,7 @@
   const TEMPLATES = ['turn_left', 'turn_right', 'continue_straight', 'lead_distance', 'group_radius', 'drifting'];
   const FT = [100, 250, 300, 500, 1000, 1500, 2500];
   const KEYS = STATIC.concat(...TEMPLATES.map((b) => FT.map((d) => b + '_' + d + 'ft')));
-  const CACHE = 'viciniti-audio-v1';
+  const CACHE = 'viciniti-audio-v2';
   // 4 = SOS / medical / rider down (cuts everything off, the crash countdown too), 3 = crash countdown (js/safety.js),
   // 2 = alert, 1 = everything else, 0 = can wait. 3 and up are emergencies: always heard, MUTE cannot stop them.
   const PRIO = { sos: 4, medical: 4, rider_down: 4, hazard: 2, traffic: 2, roll_call: 2, rider_left: 2, battery_20: 2, battery_10: 2, drifting: 2, out_of_formation: 2, wave_hold: 2, ride_complete_1: 0, ride_complete_2: 0, ride_complete_3: 0 };
@@ -277,7 +277,7 @@
   const PACKS = P.PACKS = {
     standard: { label: 'STANDARD' },
     genz: { label: 'GEN Z (ENGLISH)', name: 'Gen Z', levels: ['mild', 'medium', 'brainrot'], level: 'medium' },
-    gthang: { label: 'G-THANG (ENGLISH)', name: 'G-Thang', levels: ['hard'], explicit: true },
+    gthang: { label: 'G-THANG (ENGLISH)', name: 'G-Thang', levels: ['hard'], explicit: true },   // voice en_US-norman-medium
   };
   const isPack = (id) => id !== 'standard' && !!PACKS[id];
   const PS = {}, ps = P.ps = (id = P.pack) => PS[id] || (PS[id] = { man: null, p: null, hist: {}, used: {} });
