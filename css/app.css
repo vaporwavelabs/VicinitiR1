@@ -750,3 +750,8 @@ body:has(#sim-bar:not([hidden])) .chat,body:has(#sim-bar:not([hidden])) .chat-bt
 .vx-box{width:100%;max-width:420px;background:var(--bg);color:var(--fg);border-radius:22px;padding:20px;box-shadow:7px 7px 14px var(--sd),-6px -6px 12px var(--sl)}
 .vx-h{font:800 18px/1.2 "Exo 2";letter-spacing:.12em;color:var(--bad)}
 .vx-box p{font:600 15px/1.4 "Exo 2";margin:12px 0 18px}
+
+/* navigation arrows (js/navicon.js) in the older turn strip and the ride menu's next-turn row */
+.nvi{display:inline-block;vertical-align:middle}
+.tbt .tb-a .nvi{width:38px;height:38px}.tbt .tb-act{display:block;font:800 11.5px "Exo 2";letter-spacing:.12em;opacity:.8;margin:0 0 1px}
+.vn-turn b .nvi{display:block;width:30px;height:30px}.vn-turn span small{display:block;font:800 11px "Exo 2";letter-spacing:.12em;opacity:.75;margin-bottom:1px}

@@ -100,6 +100,10 @@ stop, and each stop reached offers the next leg. On arrival the voice says "You 
 checkered flags wave over a finish line. Turn prompts: "Prepare to turn left…" at 500 feet, "Turn left now." at the turn
 (`js/nav.js`).
 
+The turn banner draws each maneuver as a bold block arrow and words it as the action in small type over the street name in
+large type ("LEFT TURN ON" / "OLYMPIC PARKWAY"). Both come from `js/navicon.js` (`NavUI.icon(step)`, `NavUI.parts(step)`);
+`NavUI.KEYS` lists the whole set. The spoken prompts are separate and unchanged.
+
 ## Voice pack
 
 `viciniti_piper_multilang.py` makes 64 clips per language. Copy its `viciniti_audio/<language>/*.mp3` into

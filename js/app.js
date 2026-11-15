@@ -2117,7 +2117,7 @@
     const el = $('#tbt'); if (S.cam !== 'tbt' || !S.ride) { el.hidden = true; return; }
     const I = S.navInfo;
     if (!I || !I.step) el.innerHTML = '<span class="tb-a">↑</span><div><b>FOLLOW THE LEADER</b><small>No route yet. Set a destination for turn-by-turn.</small></div>';
-    else { let a = '↑'; try { a = Nav.arrow(I.step); } catch (_) {} el.innerHTML = `<span class="tb-a">${a}</span><div><b>${esc(Nav.instruction(I.step))}</b><small>${fmtDist(I.toNext)}${I.street ? ' · on ' + esc(I.street) : ''} · ${fmtDist(I.remaining)} to go</small></div>`; }
+    else { let a = '↑', p = null; try { if (window.NavUI) { a = NavUI.icon(I.step); p = NavUI.parts(I.step, S.target?.label); } else a = Nav.arrow(I.step); } catch (_) {} el.innerHTML = `<span class="tb-a">${a}</span><div>${p && p.act ? `<small class="tb-act">${esc(p.act)}</small>` : ''}<b>${esc(p ? p.name : Nav.instruction(I.step))}</b><small>${fmtDist(I.toNext)}${I.street ? ' · on ' + esc(I.street) : ''} · ${fmtDist(I.remaining)} to go</small></div>`; }
     el.hidden = false;
   }
   // simulated rides get real turn-by-turn from the simulated route
@@ -2180,7 +2180,7 @@
     if (S.sim && S.sim.phase === 'ride') { const n = nextSimDest(); if (n) { dest = n.label; dist = Math.max(0, n.s - S.sim.s); } }
     const secs = S.startedAt ? (S.sim ? S.sim.t : (Date.now() - S.startedAt) / 1000) : 0, avg = S.speedN ? S.speedSum / S.speedN : 0, pace = Math.max(S.me?.speed || 0, avg, 5);
     let turn = '';
-    if (I && I.step && I.step.type !== 'arrive') { let a = '↑'; try { a = Nav.arrow(I.step); } catch (_) {} turn = `<div class="vn-turn"><b>${a}</b><span>${esc(Nav.instruction(I.step))}</span><em>${fmtDist(I.toNext)}</em></div>`; }
+    if (I && I.step && I.step.type !== 'arrive') { let a = '↑', p = null; try { if (window.NavUI) { a = NavUI.icon(I.step); p = NavUI.parts(I.step, S.target?.label); } else a = Nav.arrow(I.step); } catch (_) {} turn = `<div class="vn-turn"><b>${a}</b><span>${p && p.act ? `<small>${esc(p.act)}</small>` : ''}${esc(p ? p.name : Nav.instruction(I.step))}</span><em>${fmtDist(I.toNext)}</em></div>`; }
     return `<div class="vn-dest"><small>NEXT DESTINATION</small><b>${esc(dest)}</b><div><em>${dist != null ? fmtDist(dist) : '—'}</em>${dist != null ? `<span>ETA ${Math.max(1, Math.round(dist / pace / 60))} min</span>` : ''}</div></div>${turn}
       <div class="vn-stats"><div><small>DISTANCE</small><b>${fmtDist(S.trip || 0)}</b></div><div><small>TIME</small><b>${fmtDur(secs)}</b></div><div><small>SPEED</small><b>${fmtSpeed(S.me?.speed || 0)}</b></div><div><small>AVG</small><b>${fmtSpeed(avg)}</b></div><div><small>TOP</small><b>${fmtSpeed(S.top || 0)}</b></div><div><small>CLIMB</small><b>${fmtElev(S.elev?.gain || 0)}</b></div></div>`;
   }

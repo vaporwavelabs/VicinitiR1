@@ -20,6 +20,35 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   check('exits and roundabouts follow the same pattern; "continue on…" keeps its plain wording', X[1].say === 'Prepare to take the exit on the slight right.' && X[2].say === 'Take the exit on the slight right now.' && RB[1].say === 'At the roundabout, prepare to take exit 2 onto elm ave.' && RB[2].say === 'Take exit 2 now.' && C[1].say === 'In 500 feet, continue on main street.' && C[2].say === 'Continue on main street.', [X[1].say, X[2].say, RB[1].say, RB[2].say, C[1].say, C[2].say]);
 })();
 
+/* ---------- 1b. how each maneuver reads and which arrow it gets (js/navicon.js) ---------- */
+(() => {
+  const w = {}; (new Function('window', fs.readFileSync(path.join(__dirname, '..', 'js', 'navicon.js'), 'utf8') + ';return window;'))(w); const U = w.NavUI;
+  const row = (st) => { const p = U.parts(st, 'Balboa Park'); return (p.act ? p.act + ' / ' : '') + p.name + ' [' + U.key(st) + ']'; };
+  const T = [
+    [{ type: 'turn', mod: 'left', name: 'Olympic Parkway' }, 'LEFT TURN ON / OLYMPIC PARKWAY [turn-left]'],
+    [{ type: 'turn', mod: 'right', name: 'El Prado' }, 'RIGHT TURN ON / EL PRADO [turn-right]'],
+    [{ type: 'turn', mod: 'slight left', name: 'Birch Road' }, 'SLIGHT LEFT ON / BIRCH ROAD [slight-left]'],
+    [{ type: 'turn', mod: 'sharp right', name: 'Main Street' }, 'SHARP RIGHT ON / MAIN STREET [sharp-right]'],
+    [{ type: 'turn', mod: 'uturn', name: 'Main Street' }, 'U-TURN ON / MAIN STREET [uturn]'],
+    [{ type: 'turn', mod: 'straight', name: 'Main Street' }, 'CONTINUE ON / MAIN STREET [straight]'],
+    [{ type: 'turn', mod: 'left', name: '' }, 'LEFT TURN [turn-left]'],
+    [{ type: 'end of road', mod: 'right', name: 'Wueste Road' }, 'RIGHT TURN ON / WUESTE ROAD [tee-right]'],
+    [{ type: 'fork', mod: 'slight left', name: 'CA 125 South' }, 'KEEP LEFT ON / CA 125 SOUTH [fork-left]'],
+    [{ type: 'off ramp', mod: 'slight right', name: '' }, 'EXIT RIGHT [ramp-right]'],
+    [{ type: 'on ramp', mod: 'slight right', name: 'I-805 North' }, 'RAMP RIGHT ON / I-805 NORTH [ramp-right]'],
+    [{ type: 'merge', mod: 'slight left', name: 'I-5 South' }, 'MERGE LEFT ON / I-5 SOUTH [merge-left]'],
+    [{ type: 'roundabout', mod: 'right', exit: 2, name: 'Elm Ave' }, 'ROUNDABOUT EXIT 2 ON / ELM AVE [round-right]'],
+    [{ type: 'new name', mod: 'straight', name: 'Telegraph Canyon Road' }, 'CONTINUE ON / TELEGRAPH CANYON ROAD [straight]'],
+    [{ type: 'continue', mod: 'left', name: 'Otay Lakes Road' }, 'KEEP LEFT ON / OTAY LAKES ROAD [turn-left]'],
+    [{ type: 'depart', mod: '', name: 'Birch Road' }, 'HEAD OUT ON / BIRCH ROAD [straight]'],
+    [{ type: 'arrive', mod: '', name: '' }, 'ARRIVE AT / BALBOA PARK [arrive]'],
+  ];
+  const bad = T.filter(([st, want]) => row(st) !== want).map(([st, want]) => row(st) + '  (wanted ' + want + ')');
+  check('every instruction reads as the action then the street name ("LEFT TURN ON" / "OLYMPIC PARKWAY"); with no street name the action stands alone', bad.length === 0, bad.length ? bad : T.length + ' maneuvers');
+  const draws = U.KEYS.map((k) => { const v = U.svg(k); return [k, /^<svg class='nvi' data-k='/.test(v) && /<polygon|<path fill-rule/.test(v) && !/NaN|undefined/.test(v), /opacity='.3'/.test(v)]; });
+  check('each maneuver has its own block arrow, drawn as you travel; forks, T-junctions, ramps and merges fade the road you do not take', draws.every((d) => d[1]) && U.KEYS.length === 21 && draws.filter((d) => /^(fork-|tee-|ramp-|merge-)/.test(d[0])).every((d) => d[2]) && !draws.find((d) => d[0] === 'turn-left')[2] && U.svg('turn-left').includes('matrix(-1 0 0 1 48 0)') && !U.svg('turn-right').includes('matrix('), draws.filter((d) => !d[1]).map((d) => d[0]));
+})();
+
 const HOOK = () => { window.__said = []; window.__cues = []; const vs = Voice.speak.bind(Voice); Voice.speak = (t, o) => { window.__said.push(String(t)); return vs(t, o); }; if (window.Piper) { const pc = Piper.cue.bind(Piper); Piper.cue = (k, m, o) => { window.__cues.push([k || null, String(m), o && o.cat ? (o.cat.cat || o.cat) : null]); window.__said.push(String(m)); return pc(k, m, o); }; } };
 const RIDE = () => { const S = __V.S, me = S.user.id; S.demo = false; S.sim = null; S.solo = false; localStorage.setItem('crashDetect', '0');
   S.ride = { id: '22222222-2222-4222-8222-222222222222', name: 'Kanto Boys Run', code: 'KNT1', host_id: me, status: 'live', radius_ft: 300, meeting_lat: 32.6401, meeting_lng: -116.9716, meeting_label: 'South Bay Expressway',
@@ -49,6 +78,19 @@ const CARD = () => { const q = (i) => document.getElementById(i), s = q('sr-sum'
   const t2 = await E(CARD);
   check('START begins turn-by-turn to the first stop', !t2.shown && t2.target && t2.target[0] === 'route' && t2.target[1] === 'CHEVRON OLYMPIC PKWY' && t2.banner, t2);
 
+  /* ---------- 2b. the turn banner: block arrow, small action, large street name ---------- */
+  const ban = () => E(() => { const q = (s) => document.querySelector(s), cs = (s) => getComputedStyle(q(s)), r = (s) => { const x = q(s).getBoundingClientRect(); return [Math.round(x.left), Math.round(x.top), Math.round(x.width), Math.round(x.height)]; }; const sv = q('#sr-arrow svg'), tv = q('#sr-then svg');
+    return { icon: sv && sv.dataset.k, iconBox: sv ? r('#sr-arrow svg') : null, ink: sv ? getComputedStyle(sv).color : null, dist: q('#sr-dist').textContent, act: q('#sr-act').hidden ? null : q('#sr-act').textContent, name: q('#sr-name').textContent, actPx: parseFloat(cs('#sr-act').fontSize), namePx: parseFloat(cs('#sr-name').fontSize), actTop: r('#sr-act')[1], nameTop: r('#sr-name')[1], then: q('#sr-then').innerText.replace(/\s+/g, ' ').trim(), thenIcon: tv && tv.dataset.k, thenPx: [parseFloat(cs('#sr-then .st-a') ? cs('#sr-then .st-a').fontSize : 0), parseFloat(cs('#sr-then b').fontSize)], old: /[↑↰↱↖↗↶◎]/.test(q('#sr-nav').textContent) }; });
+  const b1 = await ban();
+  check('the first maneuver of the route (an exit with no street name) shows the exit arrow and EXIT RIGHT in large type', b1.icon === 'ramp-right' && b1.act === null && b1.name === 'EXIT RIGHT' && b1.namePx >= 26 && /MI|FT/.test(b1.dist) && !b1.old, b1);
+  check('the line under it shows the next maneuver the same way: THEN, its arrow, LEFT TURN ON and the street name in larger type', b1.then === 'THEN LEFT TURN ON OLYMPIC PARKWAY' && b1.thenIcon === 'turn-left' && b1.thenPx[1] > b1.thenPx[0] + 3, { then: b1.then, icon: b1.thenIcon, px: b1.thenPx });
+  const real = await E(() => { const S = __V.S, keep = S.nav; const st = { type: 'turn', mod: 'left', name: 'Olympic Parkway' }, nx = { type: 'turn', mod: 'right', name: 'East Palomar Street' }; window.__keepNav = keep; S.nav = { rt: { direct: false, steps: [st, nx] }, i: 0, update: () => ({ step: st, toNext: 1126, remaining: 9000, eta: 700, off: false, prompt: null, phase: null, arrived: false, street: '' }) }; return true; });
+  await fixes(2); await pg.waitForTimeout(600);
+  const b2 = await ban();
+  check('a left turn shows the elbow arrow pointing left, "LEFT TURN ON" in small type and the street name under it in large type', real && b2.icon === 'turn-left' && b2.act === 'LEFT TURN ON' && b2.name === 'OLYMPIC PARKWAY' && b2.namePx >= b2.actPx * 1.7 && b2.nameTop > b2.actTop && b2.iconBox[2] >= 56 && b2.ink === 'rgb(15, 26, 0)' && b2.then === 'THEN RIGHT TURN ON EAST PALOMAR STREET' && b2.thenIcon === 'turn-right', b2);
+  await pg.screenshot({ path: path.join(SHOTS, 'nav-arrows.png') });
+  await E(() => { __V.S.nav = window.__keepNav; }); await fixes(1);
+
   /* ---------- 3. with directions already running the card is for reading only ---------- */
   await E(() => __V.tripCard()); await pg.waitForFunction(() => !document.getElementById('sr-sum').hidden, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(400);
   const t3 = await E(CARD);
@@ -61,9 +103,9 @@ const CARD = () => { const q = (i) => document.getElementById(i), s = q('sr-sum'
   await E(() => { window.__said.length = 0; const S = __V.S, st = { type: 'arrive', mod: '', name: '' }; S.nav.update = () => ({ step: st, toNext: 5, remaining: 5, eta: 2, off: false, prompt: null, phase: null, arrived: true, street: '' }); });
   await fixes(2);
   await pg.waitForFunction(() => !document.getElementById('arr-fx').hidden, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(900);
-  const a = await E(() => { const f = document.getElementById('arr-fx'), r = f.getBoundingClientRect(), q = (s) => f.querySelector(s), top = document.elementFromPoint(195, Math.round(r.top + 40)); return { shown: !f.hidden, text: q('b').innerText.replace(/\s+/g, ' '), where: q('#af-where').textContent, flags: f.querySelectorAll('.af-flag').length, checker: /conic-gradient/.test(getComputedStyle(q('.af-flag i')).backgroundImage) && /conic-gradient/.test(getComputedStyle(q('.af-line')).backgroundImage), waving: getComputedStyle(q('.af-flag.l')).animationName, pe: getComputedStyle(f).pointerEvents, under: top && (top.id || top.className || top.tagName), said: window.__said.slice(), banner: document.getElementById('sr-ins').textContent, reached: !!__V.S.target.reached }; });
+  const a = await E(() => { const f = document.getElementById('arr-fx'), r = f.getBoundingClientRect(), q = (s) => f.querySelector(s), top = document.elementFromPoint(195, Math.round(r.top + 40)); return { shown: !f.hidden, text: q('b').innerText.replace(/\s+/g, ' '), where: q('#af-where').textContent, flags: f.querySelectorAll('.af-flag').length, checker: /conic-gradient/.test(getComputedStyle(q('.af-flag i')).backgroundImage) && /conic-gradient/.test(getComputedStyle(q('.af-line')).backgroundImage), waving: getComputedStyle(q('.af-flag.l')).animationName, pe: getComputedStyle(f).pointerEvents, under: top && (top.id || top.className || top.tagName), said: window.__said.slice(), banner: document.getElementById('sr-act').textContent + ' / ' + document.getElementById('sr-name').textContent, pin: (document.querySelector('#sr-arrow svg') || { dataset: {} }).dataset.k, reached: !!__V.S.target.reached }; });
   check('on arrival the voice says "You have arrived at your destination."', a.reached && a.said.includes('You have arrived at your destination.') && !a.said.some((x) => /Target reached/.test(x)), a.said);
-  check('two checkered flags wave over a checkered finish line, with YOU HAVE ARRIVED AT YOUR DESTINATION and the place name', a.shown && a.text === 'YOU HAVE ARRIVED AT YOUR DESTINATION' && a.where === 'CHEVRON OLYMPIC PKWY' && a.flags === 2 && a.checker && /af-/.test(a.waving) && a.banner === 'ARRIVED', a);
+  check('two checkered flags wave over a checkered finish line, with YOU HAVE ARRIVED AT YOUR DESTINATION and the place name', a.shown && a.text === 'YOU HAVE ARRIVED AT YOUR DESTINATION' && a.where === 'CHEVRON OLYMPIC PKWY' && a.flags === 2 && a.checker && /af-/.test(a.waving) && a.banner === 'ARRIVED AT / CHEVRON OLYMPIC PKWY' && a.pin === 'arrive', a);
   check('the flags never take a tap away from the map or the buttons', a.pe === 'none' && !/arr-fx|af-/.test(String(a.under)), a.under);
   await pg.screenshot({ path: path.join(SHOTS, 'trip-arrived.png') });
   await pg.waitForFunction(() => !document.getElementById('sr-sum').hidden, null, { timeout: 12000 }).catch(() => {}); await pg.waitForTimeout(1500);
