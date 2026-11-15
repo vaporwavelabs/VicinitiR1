@@ -743,3 +743,10 @@ body:has(#sim-bar:not([hidden])) .chat,body:has(#sim-bar:not([hidden])) .chat-bt
 .wl-demo{border:0;background:none;color:#9fe9c6;font:700 15.5px "Exo 2";padding:6px;text-decoration:underline;text-underline-offset:3px}
 .screen.welcome2.active{position:fixed;inset:0;z-index:60;border-radius:0;margin:0}
 .welcome2 .wl-bg{background-position:center top}
+
+/* voice packs (js/piper.js): EXPLICIT badge on a pack button, and the 18+ confirm */
+.vx-badge{display:inline-block;margin-left:6px;padding:2px 5px;border-radius:6px;background:var(--bad);color:#fff;font:800 9.5px "Exo 2";letter-spacing:.08em;vertical-align:middle}
+.vx-ov{position:fixed;inset:0;z-index:2147482000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.6)}
+.vx-box{width:100%;max-width:420px;background:var(--bg);color:var(--fg);border-radius:22px;padding:20px;box-shadow:7px 7px 14px var(--sd),-6px -6px 12px var(--sl)}
+.vx-h{font:800 18px/1.2 "Exo 2";letter-spacing:.12em;color:var(--bad)}
+.vx-box p{font:600 15px/1.4 "Exo 2";margin:12px 0 18px}

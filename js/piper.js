@@ -67,8 +67,19 @@
   function clip(k, l) {
     l = l || P.lang; const id = l + '/' + k;
     if (P.missing.has(id)) return Promise.resolve(null);
-    if (!P.clips.has(id)) P.clips.set(id, fetchClip(url(k, l)).then((r) => r.blob()).then((b) => URL.createObjectURL(b)).catch((e) => { P.missing.add(id); P.clips.delete(id); console.info('[piper] no clip for ' + id + ' (' + (e && e.message || e) + '), using the spoken line'); return null; }));
-    return P.clips.get(id);
+    if (P.clips.has(id)) { const p = P.clips.get(id); P.clips.delete(id); P.clips.set(id, p); return p; }   // most recently used last
+    P.clips.set(id, fetchClip(url(k, l)).then((r) => r.blob()).then((b) => URL.createObjectURL(b)).catch((e) => { P.missing.add(id); P.clips.delete(id); console.info('[piper] no clip for ' + id + ' (' + (e && e.message || e) + '), using the spoken line'); return null; }));
+    trim(); return P.clips.get(id);
+  }
+  // decoded clips are kept in memory as blob: URLs. With the packs that is a few hundred clips, so keep the 48 used most
+  // recently and free the rest (never an emergency clip, and never the one playing); a freed clip reloads from the cache
+  const KEEP = 48, SOS_KEYS = /\/(sos|medical|rider_down)$/;
+  function trim() {
+    if (P.clips.size <= KEEP) return;
+    for (const [id, p] of P.clips) {
+      if (P.clips.size <= KEEP) break; if (SOS_KEYS.test(id)) continue;
+      P.clips.delete(id); p.then((u) => { if (u && el.src !== u) URL.revokeObjectURL(u); else if (u) P.clips.set(id, Promise.resolve(u)); });
+    }
   }
   P.has = (k, l) => clip(k, l).then((u) => !!u);
   addEventListener('online', () => P.missing.clear());
@@ -159,13 +170,14 @@
   P.setLang = (l) => { if (!LANGS[l]) return; P.lang = l; lsSet('voiceLang', l); P.missing.clear(); sync(); warm(); };
   const ORDER = Object.keys(LANGS);
   function sync() {
-    $$('#st-vlang button').forEach((b) => b.classList.toggle('on', b.dataset.l === P.lang));
+    const on = (b, v) => { b.classList.toggle('on', v); b.setAttribute('aria-pressed', v ? 'true' : 'false'); };   // the seg buttons are toggle buttons for screen readers too
+    $$('#st-vlang button').forEach((b) => on(b, b.dataset.l === P.lang));
     const m = $('#st-vmute'); if (m) m.checked = P.muted;
     const k = $('#mn-mute'); if (k) { k.classList.toggle('on', P.muted); k.textContent = P.muted ? 'MUTED' : 'MUTE'; }
     const l = $('#mn-vlang'); if (l) l.textContent = LANGS[P.lang];
     if (!P.PACKS) return;
-    $$('#st-vpack button').forEach((b) => b.classList.toggle('on', b.dataset.p === P.pack));
-    $$('#st-vlevel button').forEach((b) => b.classList.toggle('on', b.dataset.g === P.level));
+    $$('#st-vpack button').forEach((b) => on(b, b.dataset.p === P.pack));
+    $$('#st-vlevel button').forEach((b) => on(b, b.dataset.g === P.level));
     const lr = $('#st-vlevel-row'); if (lr) lr.hidden = P.pack === 'standard' || levels().length < 2;
     const pr = $('#st-vprev-row'); if (pr) pr.hidden = P.pack === 'standard';
   }
@@ -196,7 +208,8 @@
   async function save(c, u) {
     try { if (await c.match(u)) return true; const r = await fetch(u, { cache: 'no-cache' }); if (!okAudio(r)) return false; await c.put(u, r); return true; } catch (_) { return false; }
   }
-  const packFiles = (id) => { const m = P.ps(id).man; return m ? [].concat(...Object.values(m.categories).map((rs) => rs.map((r) => r.file.replace(/\.mp3$/, '')))) : []; };
+  // a pack's clips worth saving: not the ones it never plays (skip), and the 18+ ones only while that switch is on
+  const packFiles = (id) => { const m = P.ps(id).man, x = P.explicitOn(id); return m ? [].concat(...Object.values(m.categories).map((rs) => rs.filter((r) => !r.skip && (x || !(r.explicit || r.intensity === 'explicit'))).map((r) => r.file.replace(/\.mp3$/, '')))) : []; };
   const isPk = (l) => l !== 'standard' && !!(P.PACKS && P.PACKS[l]);
   P.precache = async (langs, onp) => {
     langs = langs || [P.lang];
@@ -223,7 +236,7 @@
   };
   P.saved = async (l) => { if (!window.caches) return 0; const c = await caches.open(CACHE), ks = await c.keys(); const p = '/audio/' + (l || P.lang) + '/'; return ks.filter((r) => new URL(r.url).pathname.includes(p)).length; };
   const note = (t) => { const e = $('#st-vnote'); if (e) e.textContent = t; };
-  async function showSaved() { try { const n = await P.saved(), z = isPk(P.pack) ? await P.saved(P.pack) : -1, zt = isPk(P.pack) ? packFiles(P.pack).length : 0;
+  async function showSaved() { try { const n = Math.min(KEYS.length, await P.saved()), zt0 = isPk(P.pack) ? packFiles(P.pack).length : 0, z = isPk(P.pack) ? Math.min(zt0, await P.saved(P.pack)) : -1, zt = isPk(P.pack) ? packFiles(P.pack).length : 0;
     note(LANGS[P.lang] + ': ' + n + ' of ' + KEYS.length + ' voice clips saved on this phone' + (z >= 0 ? ' · ' + P.PACKS[P.pack].label + ': ' + z + ' of ' + zt : '') + (n < KEYS.length || z < zt ? '. Missing clips are spoken by the phone voice.' : '.')); } catch (_) {} }
   function saveBtn(id, all) {
     const b = $(id); if (!b) return;
@@ -238,17 +251,21 @@
   saveBtn('#st-vsave', false); saveBtn('#st-vsave-all', true);
   // the rider's language is saved quietly in the background; emergency clips are also decoded ahead so they start at once
   function warm() {
-    const go = () => { const ls = isPk(P.pack) ? [...new Set([P.lang, 'english', P.pack])] : [P.lang]; if (navigator.onLine) P.precache(ls).then(showSaved, () => {}); else showSaved(); ['sos', 'medical', 'rider_down'].forEach((k) => clip(k)); };
+    // one background save at a time (language, pack and 18+ changes can each ask for one)
+    const go = () => { const ls = isPk(P.pack) ? [...new Set([P.lang, 'english', P.pack])] : [P.lang]; if (navigator.onLine) warmQ = warmQ.then(() => P.precache(ls)).then(showSaved, () => {}); else showSaved(); ['sos', 'medical', 'rider_down'].forEach((k) => clip(k)); };
     'requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 8000 }) : setTimeout(go, 3000);
   }
+  let warmQ = Promise.resolve();
   setTimeout(warm, 4000);
 
   /* ---------- extra English voice packs (Gen Z; more drop in as data) ---------- */
   // A pack is one line here plus audio/<id>/manifest.json and its clips (made by viciniti_piper_packs.py --pack-id <id>).
   // levels: the pack's intensities, mildest first (one level: no intensity picker). level: the default.
+  // explicit: the pack has 18+ lines (intensity 'explicit', from audio/<id>/explicit.json), off until the rider confirms 18+.
   const PACKS = P.PACKS = {
     standard: { label: 'STANDARD' },
     genz: { label: 'GEN Z (ENGLISH)', name: 'Gen Z', levels: ['mild', 'medium', 'brainrot'], level: 'medium' },
+    gthang: { label: 'G-THANG (ENGLISH)', name: 'G-Thang', levels: ['hard'], explicit: true },
   };
   const isPack = (id) => id !== 'standard' && !!PACKS[id];
   const PS = {}, ps = P.ps = (id = P.pack) => PS[id] || (PS[id] = { man: null, p: null, hist: {}, used: {} });
@@ -257,17 +274,24 @@
   P.levelOf = (id = P.pack) => { const v = lsGet('voiceLevel.' + id), L = levels(id); return L.includes(v) ? v : (PACKS[id] && PACKS[id].level) || L[0]; };
   P.packLoad = (id = P.pack) => { if (!isPack(id)) return Promise.resolve(null); const st = ps(id);
     return st.p || (st.p = fetch(new URL('audio/' + id + '/manifest.json', location.href).href).then((r) => (r.ok ? r.json() : null)).then((m) => (st.man = m && m.categories ? m : null)).catch(() => (st.p = null))); };
+  P.explicitOn = (id = P.pack) => !!(PACKS[id] && PACKS[id].explicit) && lsGet('voiceExplicit.' + id) === '1';
+  P.setExplicit = (v, id = P.pack) => { if (!(PACKS[id] && PACKS[id].explicit)) return; lsSet('voiceExplicit.' + id, v ? '1' : '0');
+    if (v && isPack(id)) warm();
+    else { Q = Q.filter((x) => !x.explicit); if (cur && cur.explicit) { cut(); pump(); } }   // off: an 18+ line already queued or playing goes at once
+    packUI(); sync(); };
   P.packTrip = () => { for (const id in PS) PS[id].used = {}; };   // a new trip: the first line of each kind is the mildest again
   // can this line be said for the real maneuver? Lines that name a direction, a distance or "now" / "soon" must match it.
-  const fits = (r, x) => (!r.dir || r.dir === x.dir) && r.dir !== 'both' &&
+  // skip: a line the app cannot back up (it names a traffic light, or offers a reroute the alert has no button for)
+  const fits = (r, x) => !r.skip && (!r.dir || r.dir === x.dir) && r.dir !== 'both' &&
     (!r.ft || (x.ft != null && Math.abs(x.ft - r.ft) <= Math.max(75, r.ft * 0.3))) &&
     (r.when !== 'now' || (x.ft != null && x.ft <= 600)) && (r.when !== 'soon' || (x.ft != null && x.ft <= 2640));
   // the packs' rotation: filter by intensity and fit, never one of the last 3 of the category (the last 5 when it can),
   // start over when all were heard lately, and the mildest on the first use of a trip (random within the max after that)
   P.packPick = (cat, x = {}, id = P.pack) => {
     const st = ps(id), rows = st.man && st.man.categories[cat]; if (!rows) return null;
-    const L = levels(id), lv = (r) => (r.intensity ? L.indexOf(r.intensity) : 0), max = L.indexOf(P.levelOf(id));
-    const c = rows.filter((r) => lv(r) >= 0 && lv(r) <= max && fits(r, x)); if (!c.length) return null;
+    // explicit lines: only with the 18+ switch on, and never the first line of its kind on a trip
+    const L = levels(id), xo = P.explicitOn(id), lv = (r) => (r.explicit || r.intensity === 'explicit' ? L.length : r.intensity ? L.indexOf(r.intensity) : 0), max = L.indexOf(P.levelOf(id));
+    const c = rows.filter((r) => ((r.explicit || r.intensity === 'explicit') ? xo : lv(r) >= 0 && lv(r) <= max) && fits(r, x)); if (!c.length) return null;
     const h = st.hist[cat] || (st.hist[cat] = []);
     let free = c.filter((r) => !h.slice(-3).includes(r.file));
     if (!free.length) { const last = h[h.length - 1]; h.length = 0; free = c.length > 1 ? c.filter((r) => r.file !== last) : c; }
@@ -293,7 +317,7 @@
     if (typeof g === 'string') g = { cat: g, x: {} };
     if (g.cat === 'start_trip' && !it.o.preview) P.packTrip();
     const r = P.packPick(g.cat, g.x); if (!r) return;   // nothing fits: the standard English clip or line
-    Object.assign(it, { k0: it.k, o0: it.o, k: r.file.replace(/\.mp3$/, ''), l: P.pack, text: r.text, o: Object.assign({}, it.o, { then: it.o.catThen }) });
+    Object.assign(it, { k0: it.k, o0: it.o, k: r.file.replace(/\.mp3$/, ''), l: P.pack, text: r.text, explicit: !!(r.explicit || r.intensity === 'explicit'), o: Object.assign({}, it.o, { then: it.o.catThen }) });
   }
   P.setPack = (p) => { if (!PACKS[p]) return; P.pack = p; lsSet('voicePack', p); if (isPack(p)) { P.packLoad(p); warm(); } packUI(); sync(); };
   P.setLevel = (g) => { if (!levels().includes(g)) return; lsSet('voiceLevel.' + P.pack, g); sync(); };
@@ -305,7 +329,23 @@
     $$('#st-vpack button').forEach((x) => (x.onclick = () => { P.setPack(x.dataset.p); P.packPreview(); }));
     const L = levels(), g = $('#st-vlevel'); if (g && g.dataset.pack !== P.pack) { g.dataset.pack = P.pack; g.innerHTML = L.map((v) => '<button type="button" data-g="' + v + '">' + v.toUpperCase() + '</button>').join(''); $$('button', g).forEach((x) => (x.onclick = () => P.setLevel(x.dataset.g))); }
     const nm = (PACKS[P.pack].name || '').toUpperCase(), t = $('#st-vlevel-name'), pb = $('#st-vprev'); if (t) t.textContent = nm; if (pb) pb.textContent = 'PREVIEW ' + nm;
+    // the 18+ switch (packs with explicit lines) and the EXPLICIT badge on the pack while it is on
+    const xr = $('#st-vexplicit-row'), xc = $('#st-vexplicit'); if (xr) xr.hidden = !(PACKS[P.pack] && PACKS[P.pack].explicit); if (xc) xc.checked = P.explicitOn();
+    $$('#st-vpack button').forEach((x) => { const on = P.explicitOn(x.dataset.p); let bd = $('.vx-badge', x);
+      if (on && !bd) { bd = document.createElement('span'); bd.className = 'vx-badge'; bd.textContent = 'EXPLICIT'; x.appendChild(bd); } else if (!on && bd) bd.remove();
+      x.setAttribute('aria-label', PACKS[x.dataset.p].label + (on ? ', explicit lyrics on' : '')); });
   }
+  // EXPLICIT LYRICS (18+): turning it on asks first (in-app dialog); turning it off is instant
+  const xov = $('#vx-ov'), xcb = $('#st-vexplicit');
+  function xAsk() {
+    if (!xov) return; xov.hidden = false; const no = $('#vx-no'); if (no) no.focus();
+    const done = (yes) => { xov.hidden = true; document.removeEventListener('keydown', esc, true); if (yes) P.setExplicit(true); else packUI(); if (xcb) xcb.focus(); };
+    const esc = (e) => { if (e.key === 'Escape') { e.preventDefault(); done(false); } else if (e.key === 'Tab') { const f = $$('button', xov), i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); } };
+    document.addEventListener('keydown', esc, true);
+    $('#vx-yes').onclick = () => done(true); $('#vx-no').onclick = () => done(false);
+  }
+  P.explicitAsk = xAsk;
+  if (xcb) xcb.addEventListener('change', () => { if (xcb.checked) { xcb.checked = false; xAsk(); } else P.setExplicit(false); });
   Object.defineProperty(P, 'level', { get: () => P.levelOf(), enumerable: true });
   const pb = $('#st-vprev'); if (pb) pb.onclick = () => P.packPreview();
   if (isPack(P.pack)) P.packLoad();

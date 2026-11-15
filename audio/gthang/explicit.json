@@ -1,0 +1,53 @@
+{
+  "_comment": "G-Thang EXPLICIT LYRICS (18+) add-on. Written by the assistant (not the user) per the user's message t511u: 'Add them but add explicit warning and a 18+ toggle version to activate', working in the phrases from the G-Thang brief: Bust a cap, Bust a nut, Smoke that ass, Bust on these fools (Pass that and Sticky icky... o weeee are already in pack.json). Each line still says the real instruction. Only played when the rider turns on EXPLICIT LYRICS (18+) under the G-Thang pack. Never used for SOS, medical, rider down or the crash countdown. Review the wording before release.",
+  "categories": {
+    "start_trip": {
+      "variations": [
+        {"text": "Navigation on. Let's bust on these fools and ride.", "intensity": "explicit"},
+        {"text": "Route locked. Smoke that ass, dawg. We rollin'.", "intensity": "explicit"}
+      ]
+    },
+    "turn_left": {
+      "variations": [
+        {"text": "Turn left. Bust that left like you bust a cap, dawg.", "intensity": "explicit"},
+        {"text": "Make the left and smoke that ass. Left, dawg.", "intensity": "explicit"}
+      ]
+    },
+    "turn_right": {
+      "variations": [
+        {"text": "Turn right. Bust on these fools, homie.", "intensity": "explicit"},
+        {"text": "Hang that right so clean you bust a nut. Turn right.", "intensity": "explicit"}
+      ]
+    },
+    "keep_straight": {
+      "variations": [
+        {"text": "Stay straight and smoke that ass. Keep rollin'.", "intensity": "explicit"},
+        {"text": "Keep it straight, dawg. Bust on these fools in the slow lane.", "intensity": "explicit"}
+      ]
+    },
+    "traffic_alert": {
+      "variations": [
+        {"text": "Traffic ahead, dawg. Can't bust on these fools in this jam.", "intensity": "explicit"},
+        {"text": "Slow traffic ahead. Pass that patience, homie. Sticky icky, o weeee.", "intensity": "explicit"}
+      ]
+    },
+    "reroute": {
+      "variations": [
+        {"text": "New route locked. Bust a cap in the old one.", "intensity": "explicit"},
+        {"text": "Recalculated. We finna smoke that ass on this new route.", "intensity": "explicit"}
+      ]
+    },
+    "arrival": {
+      "variations": [
+        {"text": "You've arrived. Rode so smooth I almost bust a nut. O weeee.", "intensity": "explicit"},
+        {"text": "Destination reached. You smoked that ass, dawg.", "intensity": "explicit"}
+      ]
+    },
+    "highway_exit": {
+      "variations": [
+        {"text": "Take the exit on the right. Bust on these fools and dip off.", "intensity": "explicit"},
+        {"text": "Take this exit, dawg. Bust a cap outta this freeway.", "intensity": "explicit"}
+      ]
+    }
+  }
+}

@@ -103,7 +103,8 @@
     "intensity": "mild",
     "dir": "left",
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "turn_left_02.mp3",
@@ -201,7 +202,8 @@
     "intensity": "mild",
     "dir": "right",
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "turn_right_02.mp3",
@@ -299,7 +301,8 @@
     "intensity": "mild",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "pass_light_02.mp3",
@@ -307,7 +310,8 @@
     "intensity": "mild",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "pass_light_03.mp3",
@@ -315,7 +319,8 @@
     "intensity": "medium",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "pass_light_04.mp3",
@@ -323,7 +328,8 @@
     "intensity": "brainrot",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "pass_light_05.mp3",
@@ -339,7 +345,8 @@
     "intensity": "mild",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "pass_light_07.mp3",
@@ -347,7 +354,8 @@
     "intensity": "medium",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "pass_light_08.mp3",
@@ -355,7 +363,8 @@
     "intensity": "mild",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "pass_light_09.mp3",
@@ -371,7 +380,8 @@
     "intensity": "medium",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "pass_light_11.mp3",
@@ -379,7 +389,8 @@
     "intensity": "brainrot",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "pass_light_12.mp3",
@@ -387,7 +398,8 @@
     "intensity": "medium",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    }
   ],
   "countdown_to_turn": [
@@ -683,7 +695,8 @@
     "intensity": "medium",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "offer"
    },
    {
     "file": "traffic_alert_03.mp3",
@@ -691,7 +704,8 @@
     "intensity": "medium",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "offer"
    },
    {
     "file": "traffic_alert_04.mp3",
@@ -707,7 +721,8 @@
     "intensity": "brainrot",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "offer"
    },
    {
     "file": "traffic_alert_06.mp3",
@@ -715,7 +730,8 @@
     "intensity": "medium",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "offer"
    },
    {
     "file": "traffic_alert_07.mp3",
@@ -723,7 +739,8 @@
     "intensity": "brainrot",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "offer"
    },
    {
     "file": "traffic_alert_08.mp3",
@@ -739,7 +756,8 @@
     "intensity": "medium",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "offer"
    },
    {
     "file": "traffic_alert_10.mp3",
@@ -747,7 +765,8 @@
     "intensity": "mild",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "offer"
    },
    {
     "file": "traffic_alert_11.mp3",
@@ -763,7 +782,8 @@
     "intensity": "medium",
     "dir": null,
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "offer"
    }
   ],
   "reroute": [
@@ -953,7 +973,8 @@
     "intensity": "mild",
     "dir": "left",
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "combo_lines_02.mp3",
@@ -961,7 +982,8 @@
     "intensity": "mild",
     "dir": "right",
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "combo_lines_03.mp3",
@@ -977,7 +999,8 @@
     "intensity": "brainrot",
     "dir": "left",
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "combo_lines_05.mp3",
@@ -993,7 +1016,8 @@
     "intensity": "medium",
     "dir": "right",
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "combo_lines_07.mp3",
@@ -1001,7 +1025,8 @@
     "intensity": "mild",
     "dir": "left",
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "combo_lines_08.mp3",
@@ -1009,7 +1034,8 @@
     "intensity": "medium",
     "dir": "left",
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    },
    {
     "file": "combo_lines_09.mp3",
@@ -1025,7 +1051,8 @@
     "intensity": "brainrot",
     "dir": "left",
     "ft": null,
-    "when": null
+    "when": null,
+    "skip": "light"
    }
   ]
  }

@@ -27,7 +27,7 @@ keeps the saved copy). After you replace any clips, bump `CACHE` in `js/piper.js
 (e.g. to `viciniti-audio-v2`): the service worker then drops the old cache and phones download the new clips.
 `npm run test:voice` checks that the two names match.
 
-## Extra English voice packs (Gen Z)
+## Extra English voice packs (Gen Z, G-Thang)
 
 Optional packs the rider picks in Settings under VOICE PACK. The standard clips above stay the default.
 
@@ -35,7 +35,18 @@ Optional packs the rider picks in Settings under VOICE PACK. The standard clips 
 audio/genz/pack.json            the pack's lines, word for word as written (navigation_voice v2.0)
 audio/genz/manifest.json        category -> [{file, text, intensity, dir, ft, when}], read by js/piper.js
 audio/genz/<category>_<NN>.mp3  one clip per line, 124 in all (64k mono), voice en_US-kusal-medium
+audio/gthang/pack.json          G-Thang (90s West Coast), word for word as written; one level, "hard" (69 lines)
+audio/gthang/explicit.json      the EXPLICIT LYRICS (18+) add-on: 16 lines written by the assistant, intensity "explicit"
+audio/gthang/<category>_<NN>.mp3 and <category>_x<NN>.mp3   85 clips (69 + 16), voice en_US-john-medium
 ```
+
+The 18+ lines only enter the rotation while EXPLICIT LYRICS (18+) is on under G-Thang. It is off by default and asks for
+confirmation (a warning dialog) before turning on; turning it off is instant. They are never the first line of a kind on
+a trip, and SAVE VOICES OFFLINE only fetches them while the switch is on.
+
+Lines the app cannot back up get `skip` in the manifest and never play: any line naming a traffic light (`skip: "light"`;
+the route data has no traffic lights) and traffic lines offering a reroute (`skip: "offer"`; the traffic alert has no
+reroute button). That leaves Gen Z 4 traffic lines and G-Thang 1 (plus 2 at 18+).
 
 `viciniti_piper_packs.py --voices-dir ./piper-voices` writes the clips and the manifest from `pack.json`. Only the text
 sent to Piper is respelled, following the pack's pronunciation_guide (the brainrot names go in as raw phonemes).

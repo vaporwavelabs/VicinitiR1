@@ -8,14 +8,21 @@ const fs = require('fs'), path = require('path'), os = require('os'), http = req
 const ROOT = path.join(__dirname, '..'), M = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio/manifest.json'), 'utf8'));
 const GZ = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio/genz/manifest.json'), 'utf8')), GZP = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio/genz/pack.json'), 'utf8')).navigation_voice;
 const GZF = [].concat(...Object.values(GZ.categories).map((r) => r.map((x) => x.file)));
+const PK = {}; for (const id of ['genz', 'gthang']) { const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio', id, 'manifest.json'), 'utf8')); PK[id] = { man, rows: [].concat(...Object.values(man.categories)), pack: JSON.parse(fs.readFileSync(path.join(ROOT, 'audio', id, 'pack.json'), 'utf8')).navigation_voice }; }
+const GTN = PK.gthang.rows.filter((r) => !r.skip && !r.explicit).length, GTX = PK.gthang.rows.filter((r) => !r.skip && r.explicit).length, GZN = PK.genz.rows.filter((r) => !r.skip).length;
 const results = []; const ok = (name, pass, info) => { results.push(!!pass); console.log((pass ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); };
 
 if (process.argv.includes('--check')) {
   ok('manifest has 64 keys', M.keys.length === 64 && M.count === 64);
   for (const l of Object.keys(M.languages)) { const miss = M.keys.filter((k) => !fs.existsSync(path.join(ROOT, 'audio', l, 'viciniti_' + k + '.mp3'))); ok(l + ' clips present', !miss.length, miss.length ? miss.length + ' missing, e.g. ' + miss.slice(0, 3).join(', ') : undefined); }
-  const same = Object.keys(GZP.categories).every((c) => JSON.stringify(GZP.categories[c].variations.map((v) => [v.text, v.intensity])) === JSON.stringify((GZ.categories[c] || []).map((x) => [x.text, x.intensity])));
-  ok('genz manifest has every line of pack.json, word for word (' + GZF.length + ')', same && GZF.length === GZ.count && Object.keys(GZ.categories).length === Object.keys(GZP.categories).length);
-  const gm = GZF.filter((f) => !fs.existsSync(path.join(ROOT, 'audio/genz', f))); ok('genz clips present', !gm.length, gm.length ? gm.length + ' missing, e.g. ' + gm.slice(0, 3).join(', ') : undefined);
+  for (const id of Object.keys(PK)) {
+    const { man, rows, pack } = PK[id], xf = path.join(ROOT, 'audio', id, 'explicit.json'), X = fs.existsSync(xf) ? JSON.parse(fs.readFileSync(xf, 'utf8')).categories : {};
+    const same = Object.keys(pack.categories).every((c) => JSON.stringify(pack.categories[c].variations.map((v) => [v.text, v.intensity])) === JSON.stringify((man.categories[c] || []).filter((x) => !x.explicit).map((x) => [x.text, x.intensity])));
+    const sameX = Object.keys(X).every((c) => JSON.stringify(X[c].variations.map((v) => [v.text, v.intensity])) === JSON.stringify((man.categories[c] || []).filter((x) => x.explicit).map((x) => [x.text, x.intensity])));
+    const nx = Object.values(X).reduce((t, c) => t + c.variations.length, 0);
+    ok(id + ' manifest has every line of pack.json word for word' + (nx ? ', and the ' + nx + ' lines of explicit.json' : '') + ' (' + rows.length + ')', same && sameX && rows.length === man.count && Object.keys(man.categories).length === Object.keys(pack.categories).length);
+    const gm = rows.filter((r) => !fs.existsSync(path.join(ROOT, 'audio', id, r.file))); ok(id + ' clips present', !gm.length, gm.length ? gm.length + ' missing, e.g. ' + gm.slice(0, 3).map((r) => r.file).join(', ') : undefined);
+  }
   process.exit(results.includes(false) ? 1 : 0);
 }
 
@@ -30,8 +37,7 @@ const { chromium } = require('playwright');
     execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-q:a', '9', long]);
     for (const k of M.keys) fs.copyFileSync(k === 'turn_left_500ft' ? long : short, path.join(FIX, l, 'viciniti_' + k + '.mp3'));
   }
-  fs.mkdirSync(path.join(FIX, 'genz'));
-  for (const f of GZF) fs.copyFileSync(path.join(FIX, 'filipino', /^keep_straight/.test(f) ? '_long.mp3' : '_short.mp3'), path.join(FIX, 'genz', f));
+  for (const id of Object.keys(PK)) { fs.mkdirSync(path.join(FIX, id)); for (const r of PK[id].rows) fs.copyFileSync(path.join(FIX, 'filipino', /^keep_straight/.test(r.file) ? '_long.mp3' : '_short.mp3'), path.join(FIX, id, r.file)); }
   const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', json: 'application/json', webmanifest: 'application/manifest+json', bin: 'application/octet-stream', mp3: 'audio/mpeg' };
   const srv = http.createServer((q, r) => {
     const p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
@@ -194,7 +200,7 @@ const { chromium } = require('playwright');
   ok('genz: intensity filter (mild = mild only, medium = no brainrot, brainrot = all three)', lv.mild === 'mild' && lv.medium === 'medium,mild' && lv.brainrot === 'brainrot,medium,mild', lv);
   const rep = await E(() => { Piper.setLevel('brainrot'); const res = { firstMild: true, rep3: 0, nul: 0, hist: true, alt: true };
     for (const c of Object.keys(Piper.ps().man.categories)) { Piper.ps().hist = {}; Piper.packTrip(); const seq = [];
-      for (let i = 0; i < 80; i++) { const r = Piper.packPick(c, { dir: c === 'turn_right' ? 'right' : 'left', ft: 1300 }); if (!r) { res.nul++; continue; } if (i === 0 && r.intensity !== 'mild') res.firstMild = false; seq.push(r.file); }
+      for (let i = 0; i < 80; i++) { const r = Piper.packPick(c, { dir: c === 'turn_right' ? 'right' : 'left', ft: 1300 }); if (!r) { res.nul++; continue; } if (i === 0 && r.intensity !== 'mild' && !['pass_light', 'combo_lines'].includes(c)) res.firstMild = false; /* those two: every mild line names a light, so it is skipped */ seq.push(r.file); }
       const n = new Set(seq).size; seq.forEach((f, i) => { if (seq.slice(Math.max(0, i - (n > 3 ? 3 : 1)), i).includes(f)) res.rep3++; });   // fewer than 4 lines fit: the history resets, still never twice in a row
       if (Piper.ps().hist[c].length > 5) res.hist = false; }
     // only two lines fit (mild, right turn ~500 ft): history resets when both were heard lately, and they take turns
@@ -206,7 +212,7 @@ const { chromium } = require('playwright');
   const gzPlay = async (fn, re, ms = 6000) => { await E(() => { Piper.stop(); Piper.log.length = 0; __said.length = 0; }); await E(fn); return pg.waitForFunction((r) => Piper.log.some((k) => new RegExp(r).test(k)), re, { timeout: ms }).then(() => E(() => Piper.log.slice()), () => E(() => ({ log: Piper.log.slice(), q: Piper.queue(), said: __said.slice() }))); };
   await E(() => Piper.setLevel('medium'));
   let r1 = await gzPlay(() => __V.cue(Piper.navKey({ type: 'turn', mod: 'right' }, 90), 'In 300 feet, turn right.', { pre: 'turn', cat: Piper.packNav({ type: 'turn', mod: 'right' }, 90) }), '^genz/countdown_to_turn_');
-  ok('genz: turn countdown plays a pack clip that fits a right turn at 300 ft', Array.isArray(r1) && await E((f) => { const r = Piper.ps().man.categories.countdown_to_turn.find((x) => 'genz/' + x.file.replace('.mp3', '') === f); return r && r.dir !== 'left' && (!r.ft || Math.abs(r.ft - 295) <= 90); }, (r1 || []).find((k) => /^genz/.test(k))), r1);
+  ok('genz: turn countdown plays a pack clip that fits a right turn at 300 ft', Array.isArray(r1) && await E((f) => { const r = Piper.ps().man.categories.countdown_to_turn.find((x) => 'genz/' + x.file.replace('.mp3', '') === f); return r && r.dir !== 'left' && (!r.ft || Math.abs(r.ft - 295) <= Math.max(75, r.ft * 0.3)); }, (r1 || []).find((k) => /^genz/.test(k))), r1);
   r1 = await gzPlay(() => __V.cue(null, 'Route recalculated.', { pre: 'reroute', cat: 'reroute' }), '^genz/reroute_'); ok('genz: reroute -> reroute line', Array.isArray(r1), r1);
   r1 = await gzPlay(() => __V.cue('traffic', 'Collision reported ahead'), '^genz/traffic_alert_'); ok('genz: traffic alert -> traffic_alert line', Array.isArray(r1), r1);
   r1 = await gzPlay(() => __V.cue(null, 'Target reached.', { pre: 'arrive', cat: 'arrival' }), '^genz/arrival_'); ok('genz: arrival -> arrival line', Array.isArray(r1), r1);
@@ -239,13 +245,57 @@ const { chromium } = require('playwright');
   ok('standard pack: pack categories are ignored', !Array.isArray(r1) && await E(() => __said.includes('Route recalculated.')), r1);
   ok('standard pack: nav prompt plays the standard clip in the rider language', Array.isArray(await gzPlay(() => __V.cue(Piper.navKey({ type: 'turn', mod: 'left' }, 150), 'In 500 feet, turn left.', { cat: Piper.packNav({ type: 'turn', mod: 'left' }, 150) }), '^turn_left_500ft$')));
   await E(() => { Piper.stop(); Piper.setPack('genz'); });
+  /* ---------- G-Thang pack and its EXPLICIT LYRICS (18+) add-on ---------- */
+  await E(() => { Piper.stop(); Piper.setMuted(false); Piper.setLang('filipino'); localStorage.removeItem('voiceExplicit.gthang'); });
+  await E(() => document.querySelector('#st-vpack [data-p="gthang"]').click());
+  await pg.waitForFunction(() => Piper.ps('gthang').man, null, { timeout: 8000 }).catch(() => {});
+  ok('gthang: one level, so no intensity picker; the 18+ switch is shown, off', await E(() => Piper.pack === 'gthang' && Piper.level === 'hard' && document.querySelector('#st-vlevel-row').hidden && !document.querySelector('#st-vexplicit-row').hidden && !document.querySelector('#st-vexplicit').checked && !Piper.explicitOn() && !document.querySelector('#st-vpack .vx-badge')));
+  const xs = await E(() => { const C = Piper.ps().man.categories, bad = []; for (const c of Object.keys(C)) for (let i = 0; i < 60; i++) { const r = Piper.packPick(c, { dir: c === 'turn_right' ? 'right' : 'left', ft: 1300 }); if (r && (r.explicit || r.intensity === 'explicit')) bad.push(r.file); } return bad; });
+  ok('gthang: 18+ off: no explicit line ever picked', !xs.length, xs.slice(0, 3));
+  // the switch asks first; cancel keeps it off
+  await E(() => { const x = document.querySelector('#st-vexplicit'); x.checked = true; x.dispatchEvent(new Event('change')); });
+  ok('gthang: turning 18+ on opens the warning (focus on CANCEL), still off until confirmed', await E(() => { const o = document.querySelector('#vx-ov'); return !o.hidden && o.getAttribute('role') === 'alertdialog' && /18/.test(o.textContent) && /explicit language/i.test(o.textContent) && /sexual and violent/i.test(o.textContent) && /nearby/i.test(o.textContent) && document.activeElement && document.activeElement.id === 'vx-no' && !Piper.explicitOn() && !document.querySelector('#st-vexplicit').checked; }));
+  await pg.keyboard.press('Escape');
+  ok('gthang: Escape / CANCEL keeps 18+ off', await E(() => document.querySelector('#vx-ov').hidden && !Piper.explicitOn() && localStorage.getItem('voiceExplicit.gthang') !== '1'));
+  await E(() => { const x = document.querySelector('#st-vexplicit'); x.checked = true; x.dispatchEvent(new Event('change')); }); await E(() => document.querySelector('#vx-yes').click());
+  ok("gthang: I'M 18+, TURN ON: on, kept on the phone, EXPLICIT badge on the pack", await E(() => Piper.explicitOn() && localStorage.getItem('voiceExplicit.gthang') === '1' && document.querySelector('#st-vexplicit').checked && document.querySelector('#vx-ov').hidden && /EXPLICIT/.test(document.querySelector('#st-vpack [data-p="gthang"]').textContent)));
+  const xo = await E(() => { const seen = new Set(), bad = []; Piper.packTrip(); Piper.ps().hist = {};
+    for (let i = 0; i < 400; i++) { const dir = i % 2 ? 'left' : 'right', c = ['turn_' + dir, 'keep_straight', 'reroute', 'arrival', 'start_trip', 'highway_exit', 'traffic_alert'][i % 7], r = Piper.packPick(c, { dir, ft: c === 'highway_exit' ? 300 : 100 });
+      if (!r) continue; if (r.explicit) seen.add(r.file); if (r.dir && r.dir !== dir) bad.push(r.file); if (r.skip) bad.push(r.file); }
+    return { n: seen.size, bad }; });
+  ok('gthang: 18+ on: explicit lines join the rotation, still direction-correct, never a skipped line', xo.n >= 8 && !xo.bad.length, xo);
+  ok('gthang: the first line of each kind on a trip is never an explicit one', await E(() => { let bad = 0; for (let i = 0; i < 40; i++) { Piper.packTrip(); Piper.ps().hist = {}; if (Piper.packPick('arrival').explicit) bad++; } return bad === 0; }));
+  // SAFETY: emergencies never take a pack line, explicit or not
+  await E(() => { Piper.stop(); Piper.log.length = 0; Piper.setMuted(true); const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change'));
+    __V.cue('sos', 'S O S from Kai', { then: 'Kai', cat: 'arrival' }); __V.cue('medical', 'Medical emergency', { cat: 'start_trip' }); __V.cue('rider_down', 'Possible crash', { cat: 'reroute' }); }); await sleep(3500);
+  ok('gthang + 18+ SAFETY: SOS, medical, rider down play the standard Filipino clips, muted and VOICE off', await E(() => Piper.log.join() === 'sos,medical,rider_down' && Piper.clips.has('filipino/sos') && Piper.clips.has('filipino/medical') && Piper.clips.has('filipino/rider_down')), await E(() => Piper.log));
+  await E(() => { Piper.stop(); __said.length = 0; __V.say('Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.', { prio: 3, cat: 'arrival' }); }); await sleep(600);
+  ok('gthang + 18+ SAFETY: crash countdown is the standard spoken line', await E(() => __said.includes('Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.') && !Piper.log.some((k) => /^gthang\//.test(k))), await E(() => [__said, Piper.log]));
+  await E(() => { Piper.stop(); Piper.setMuted(false); const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); });
+  // turning 18+ off is instant: no dialog, and a queued or playing explicit line goes
+  await E(() => { Piper.stop(); const r = Piper.ps().man.categories.keep_straight.find((x) => x.explicit); window.__xr = r.file; const p0 = Piper.packPick; Piper.packPick = (c, x, id) => (c === 'keep_straight' ? r : p0(c, x, id));
+    __V.cue(null, 'Stay straight.', { cat: { cat: 'keep_straight', x: {} } }); __V.cue(null, 'Route recalculated.', { cat: 'reroute' }); Piper.packPick = p0; }); await sleep(600);
+  const xq = await E(() => Piper.queue());
+  await E(() => { const x = document.querySelector('#st-vexplicit'); x.checked = false; x.dispatchEvent(new Event('change')); }); await sleep(200);
+  ok('gthang: 18+ off is instant (no dialog), the explicit line playing stops, the badge goes', await E((q0) => q0[0] === window.__xr.replace('.mp3', '') && !Piper.explicitOn() && document.querySelector('#vx-ov').hidden && !Piper.queue().includes(q0[0]) && !document.querySelector('#st-vpack .vx-badge'), xq), [xq, await E(() => Piper.queue())]);
+  r1 = await gzPlay(() => __V.cue('traffic', 'Collision reported ahead'), '^gthang/traffic_alert_');
+  ok('gthang: traffic plays only a line that does not offer a reroute', Array.isArray(r1) && await E((f) => { const r = Piper.ps().man.categories.traffic_alert.find((x) => 'gthang/' + x.file.replace('.mp3', '') === f); return r && !r.skip && !r.explicit; }, (r1 || []).find((k) => /^gthang/.test(k))), r1);
+  ok('packs: lines naming a traffic light, or offering a reroute, never play (no light data, no reroute button)', await E(() => { let bad = 0; for (const id of ['genz', 'gthang']) { const was = Piper.pack; Piper.pack = id; for (let i = 0; i < 200; i++) for (const c of ['turn_left', 'turn_right', 'traffic_alert']) { const r = Piper.packPick(c, { dir: c === 'turn_right' ? 'right' : 'left', ft: 50 }); if (r && (r.skip || /\blight\b|reroute|new route/i.test(r.text))) bad++; } Piper.pack = was; } return bad === 0; }));
+  ok('packs: a right turn far out with no fitting countdown line falls back (standard English clip)', await E(() => { const was = Piper.pack; Piper.pack = 'genz'; const r = Piper.packPick('countdown_to_turn', { dir: 'right', ft: 3900 }); Piper.pack = was; return r === null; }));
+  { const pz2 = await E(() => Piper.precache(['gthang'])); ok('save offline: G-Thang without the 18+ clips while that is off (' + GTN + ')', pz2.ok === GTN && !pz2.miss, pz2); }
+  await E(() => Piper.setExplicit(true)); { const pz3 = await E(() => Piper.precache(['gthang'])); ok('save offline: with 18+ on, its clips too (' + (GTN + GTX) + ')', pz3.total === GTN + GTX && !pz3.miss, pz3); }
+  await E(() => { Piper.setExplicit(false); Piper.stop(); Piper.setPack('genz'); });
+  // memory: decoded clips are capped, emergency clips are kept
+  ok('memory: decoded clips are capped at 48, SOS / medical / rider down kept', await E(async () => { const ks = Piper.ps('genz').man.categories; const all = [].concat(...Object.values(ks).map((r) => r.map((x) => x.file.replace('.mp3', ''))));
+    for (const k of all.slice(0, 90)) await Piper.has(k, 'genz'); return Piper.clips.size <= 48 && Piper.clips.has('filipino/sos') && Piper.clips.has('filipino/medical'); }), await E(() => Piper.clips.size));
+  ok('a11y: pack, intensity and language buttons say which one is on (aria-pressed)', await E(() => document.querySelector('#st-vpack [data-p="genz"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#st-vpack [data-p="gthang"]').getAttribute('aria-pressed') === 'false' && document.querySelector('#st-vlang [data-l="filipino"]').getAttribute('aria-pressed') === 'true'));
   // offline: the service worker serves saved clips with no network
   const ctl = await pg.evaluate(async () => { await navigator.serviceWorker.ready; return !!navigator.serviceWorker.controller; });
   if (!ctl) { await pg.reload(); await pg.waitForFunction(() => window.Piper && navigator.serviceWorker.controller, null, { timeout: 20000 }); }
   const pre = await E(() => Piper.precache(['filipino', 'english']));
   ok('save offline: Filipino saved, English skipped after one probe', pre.ok === 64 && pre.miss === 64, pre);
   const pz = await E(() => Piper.precache(['genz']));
-  ok('save offline: every Gen Z clip saved (' + GZF.length + ')', pz.ok === GZF.length && !pz.miss, pz);
+  ok('save offline: every Gen Z clip it can play saved (' + GZN + ', not the never-played ones)', pz.ok === GZN && !pz.miss, pz);
   // no signal: the site itself goes away (Playwright's offline switch does not reach service-worker fetches)
   await new Promise((r) => { srv.close(r); socks.forEach((c) => c.destroy()); });
   const off = await E(async () => { const r = await fetch('audio/filipino/viciniti_ride_paused.mp3'); const r2 = await fetch('audio/english/viciniti_sos.mp3'); const r3 = await fetch('audio/genz/arrival_03.mp3'); window.__gzOff = [r3.status, r3.headers.get('content-type')]; Piper.clips.clear(); Piper.missing.clear(); Piper.setLang('filipino'); return [r.status, r.headers.get('content-type'), r2.status, await Piper.has('rider_left')]; });

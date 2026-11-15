@@ -589,11 +589,13 @@
         <div class="seg" id="st-vlang"><button data-l="filipino" class="on">FILIPINO</button><button data-l="spanish">ESPAÑOL</button><button data-l="english">ENGLISH</button></div>
       </label>
       <label>VOICE PACK
-        <div class="seg" id="st-vpack"><button type="button" data-p="standard" class="on">STANDARD</button><button type="button" data-p="genz">GEN Z (ENGLISH)</button></div>
+        <div class="seg" id="st-vpack"><button type="button" data-p="standard" class="on">STANDARD</button><button type="button" data-p="genz">GEN Z (ENGLISH)</button><button type="button" data-p="gthang">G-THANG (ENGLISH)</button></div>
       </label>
       <label id="st-vlevel-row" hidden><span id="st-vlevel-name">GEN Z</span> INTENSITY
         <div class="seg" id="st-vlevel"><button type="button" data-g="mild">MILD</button><button type="button" data-g="medium" class="on">MEDIUM</button><button type="button" data-g="brainrot">BRAINROT</button></div>
       </label>
+      <label class="check" id="st-vexplicit-row" hidden><input id="st-vexplicit" type="checkbox" aria-describedby="st-vexplicit-note"> EXPLICIT LYRICS (18+)</label>
+      <p class="dim" id="st-vexplicit-note">Off by default. Adds lines with explicit language. Adults only.</p>
       <div class="keys" id="st-vprev-row" hidden><button class="key wide" id="st-vprev" type="button">PREVIEW GEN Z</button></div>
       <p class="dim" id="st-vpnote">SOS, medical, rider down and the crash countdown always use the standard voice in your language.</p>
       <label class="check"><input id="st-vmute" type="checkbox"> MUTE VOICE ANNOUNCEMENTS (SOS ALWAYS PLAYS)</label>
@@ -603,6 +605,13 @@
     <div class="keys"><button class="key wide ghost" data-back>BACK</button></div>
   </section>
 
+  <div id="vx-ov" class="vx-ov" role="alertdialog" aria-modal="true" aria-labelledby="vx-h" aria-describedby="vx-msg" hidden>
+    <div class="vx-box">
+      <div class="vx-h" id="vx-h">⚠ EXPLICIT LYRICS · 18+</div>
+      <p id="vx-msg">The G-Thang explicit lines use explicit language and sexual and violent slang. For adults 18 and over only. If they play through the phone speaker, passengers and people nearby can hear them. SOS, medical, rider down and the crash countdown never use these lines.</p>
+      <div class="keys grid2"><button class="key ghost" id="vx-no" type="button">CANCEL</button><button class="key primary" id="vx-yes" type="button">I'M 18+, TURN ON</button></div>
+    </div>
+  </div>
   <div id="toast" class="toast" hidden></div>
   <div id="print-flyer" aria-hidden="true"></div>
 </div>
