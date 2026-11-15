@@ -1,0 +1,143 @@
+{
+  "navigation_voice": {
+    "version": "1.2-hard-street",
+    "theme": "90s West Coast Gangsta Rap - Hard / Street Attitude",
+    "tts_engine": "Piper",
+    "anti_repetition": {
+      "description": "Rotation system to avoid saying the same line too many times",
+      "method": "per_category_history",
+      "history_size": 5,
+      "rules": [
+        "Track the last 5 lines spoken in each category",
+        "Never select a line that was used in the last 3 turns of the same category",
+        "If all lines were recently used, reset history for that category"
+      ]
+    },
+    "pronunciation_guide": {
+      "words": {
+        "aight": "ayt",
+        "fo real": "foh REEL",
+        "dawg": "dawg",
+        "homie": "HOH-mee",
+        "sticky icky": "STIK-ee IK-ee",
+        "loud": "lowd",
+        "fall back": "fawl bak"
+      }
+    },
+    "categories": {
+      "start_trip": {
+        "variations": [
+          {"text": "Straight up, we rollin'. I ain't playing with you, dawg. Route locked.", "intensity": "hard"},
+          {"text": "Aight, put in some work. Navigation on.", "intensity": "hard"},
+          {"text": "Fo' real, we out. This the route. Stay sharp.", "intensity": "hard"},
+          {"text": "Check it. Route ready. No slippin'.", "intensity": "hard"},
+          {"text": "On the real, we moving. Don't waste my time.", "intensity": "hard"},
+          {"text": "Ain't no fun if the homies can't get some... but we navigating. Let's ride.", "intensity": "hard"},
+          {"text": "No games. Navigation start. Handle it.", "intensity": "hard"},
+          {"text": "Dawg, we locked in. Route's live.", "intensity": "hard"}
+        ]
+      },
+      "turn_left": {
+        "variations": [
+          {"text": "Straight up, turn left. I ain't playing with you, dawg.", "intensity": "hard"},
+          {"text": "Aight, hang that left. Put in some work.", "intensity": "hard"},
+          {"text": "Fo' real, left turn. Handle your business.", "intensity": "hard"},
+          {"text": "Fall back and make that left. Clean.", "intensity": "hard"},
+          {"text": "On the real, make the left. Stay focused.", "intensity": "hard"},
+          {"text": "Dip left. Don't play with it.", "intensity": "hard"},
+          {"text": "Left turn, dawg. Lock it in.", "intensity": "hard"},
+          {"text": "No doubt, left. Do it clean.", "intensity": "hard"}
+        ]
+      },
+      "turn_right": {
+        "variations": [
+          {"text": "Straight up, turn right. I ain't playing with you.", "intensity": "hard"},
+          {"text": "Aight, hang that right. Put in that work.", "intensity": "hard"},
+          {"text": "Fo' real, right turn. Handle it.", "intensity": "hard"},
+          {"text": "Fall back and take the right.", "intensity": "hard"},
+          {"text": "On the real, make the right. Stay locked.", "intensity": "hard"},
+          {"text": "Dip right. Don't hesitate.", "intensity": "hard"},
+          {"text": "Right turn, dawg. Do it.", "intensity": "hard"}
+        ]
+      },
+      "pass_light": {
+        "variations": [
+          {"text": "Straight up, roll through this light. Don't turn.", "intensity": "hard"},
+          {"text": "Aight, pass that light. Keep moving.", "intensity": "hard"},
+          {"text": "Fo' real, through the light. No stopping.", "intensity": "hard"},
+          {"text": "Fall back and ride through. Stay straight.", "intensity": "hard"},
+          {"text": "On the real, cruise past. Don't dip.", "intensity": "hard"},
+          {"text": "Pass that. Keep it moving, dawg.", "intensity": "hard"},
+          {"text": "Don't turn. Ride through. Now.", "intensity": "hard"}
+        ]
+      },
+      "countdown_to_turn": {
+        "variations": [
+          {"text": "Straight up, turn in five hundred. Get ready. I ain't playing.", "intensity": "hard"},
+          {"text": "Aight, left turn coming. Put in some work.", "intensity": "hard"},
+          {"text": "Fo' real, prepare to turn. Stay sharp.", "intensity": "hard"},
+          {"text": "Fall back. Turn ahead. Lock in.", "intensity": "hard"},
+          {"text": "On the real, turn in two hundred. Handle it.", "intensity": "hard"}
+        ]
+      },
+      "highway_exit": {
+        "variations": [
+          {"text": "Straight up, take the exit. Right side. No games.", "intensity": "hard"},
+          {"text": "Aight, exit now. Put in that work.", "intensity": "hard"},
+          {"text": "Fo' real, bounce off at this exit.", "intensity": "hard"},
+          {"text": "Fall back and take the exit. Clean.", "intensity": "hard"},
+          {"text": "On the real, dip off the freeway. Now.", "intensity": "hard"},
+          {"text": "Call in for some backup... nah, just take the exit.", "intensity": "hard"}
+        ]
+      },
+      "keep_straight": {
+        "variations": [
+          {"text": "Straight up, stay straight. Don't turn.", "intensity": "hard"},
+          {"text": "Aight, keep rollin'. No dips.", "intensity": "hard"},
+          {"text": "Fo' real, stay in your lane.", "intensity": "hard"},
+          {"text": "Fall back and ride straight.", "intensity": "hard"},
+          {"text": "On the real, keep it moving straight.", "intensity": "hard"},
+          {"text": "Don't bounce. Stay straight, dawg.", "intensity": "hard"}
+        ]
+      },
+      "traffic_alert": {
+        "variations": [
+          {"text": "Straight up, traffic ahead. It's thick. Fall back?", "intensity": "hard"},
+          {"text": "Aight, jammed up. Want a new route or what?", "intensity": "hard"},
+          {"text": "Fo' real, this traffic is bogus. Reroute?", "intensity": "hard"},
+          {"text": "Y'all smell that? That's some loud traffic, homie. Reroute available.", "intensity": "hard"},
+          {"text": "On the real, we stuck. Bounce to another path?", "intensity": "hard"},
+          {"text": "Sticky icky slowdown ahead. Your call.", "intensity": "hard"}
+        ]
+      },
+      "reroute": {
+        "variations": [
+          {"text": "Straight up, new route. Locked. I ain't playing.", "intensity": "hard"},
+          {"text": "Aight, switching paths. Put in the work.", "intensity": "hard"},
+          {"text": "Fo' real, better route. We on it.", "intensity": "hard"},
+          {"text": "Fall back. Recalculated. Handle the new path.", "intensity": "hard"},
+          {"text": "On the real, old route cooked. New one ready.", "intensity": "hard"}
+        ]
+      },
+      "arrival": {
+        "variations": [
+          {"text": "Straight up, you made it. Arrived. Put in that work.", "intensity": "hard"},
+          {"text": "Aight, you're here. Handled it, dawg.", "intensity": "hard"},
+          {"text": "Fo' real, destination reached. Clean.", "intensity": "hard"},
+          {"text": "Ain't no fun if the homies can't get some... but you arrived solo. We here.", "intensity": "hard"},
+          {"text": "On the real, you rolled through. Arrived.", "intensity": "hard"},
+          {"text": "Sticky icky smooth ride. You're here, homie.", "intensity": "hard"}
+        ]
+      },
+      "combo_lines": {
+        "variations": [
+          {"text": "Straight up, pass that light then hang left. I ain't playing with you, dawg.", "intensity": "hard"},
+          {"text": "Aight, through the light, then right. Put in some work.", "intensity": "hard"},
+          {"text": "Fo' real, straight past this one. Next left. Don't miss.", "intensity": "hard"},
+          {"text": "Fall back, roll through, then dip left.", "intensity": "hard"},
+          {"text": "Pass that, then take the exit. No games.", "intensity": "hard"}
+        ]
+      }
+    }
+  }
+}

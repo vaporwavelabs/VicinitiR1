@@ -1490,8 +1490,8 @@
     S.navBusy = false; if (S.target !== t) return;
     S.nav = Nav.Session(rt, S.units); S.map?.setRoute && S.map.setRoute(rt.geometry);
     const I = S.navInfo = S.nav.update(S.me.lat, S.me.lng, S.me.speed || 0);
-    if (why === 'acquired') { const min = Math.max(1, Math.round(I.eta / 60)); say(`Target acquired. ${Nav.spoken(I.remaining, S.units)}. Arrival in ${min} minute${min === 1 ? '' : 's'}.`); if (!rt.direct && rt.steps[1] && rt.steps[1].type !== 'arrive') say('First, ' + Nav.instruction(rt.steps[1]).toLowerCase() + '.'); }
-    else if (why === 'reroute') say('Route recalculated.', { pre: 'reroute' });
+    if (why === 'acquired') { const min = Math.max(1, Math.round(I.eta / 60)), eta = `${Nav.spoken(I.remaining, S.units)}. Arrival in ${min} minute${min === 1 ? '' : 's'}.`; cue(null, 'Target acquired. ' + eta, { cat: 'start_trip', catThen: eta }); if (!rt.direct && rt.steps[1] && rt.steps[1].type !== 'arrive') say('First, ' + Nav.instruction(rt.steps[1]).toLowerCase() + '.'); }
+    else if (why === 'reroute') cue(null, 'Route recalculated.', { pre: 'reroute', cat: 'reroute' });   // cat: an English voice pack's line for it (js/piper.js)
     renderNavNote();
   }
   function navUpdate() {
@@ -1499,8 +1499,9 @@
     if (T.kind === 'leader') { const lp = S.positions.get(leaderId()); if (lp) { T.lat = lp.lat; T.lng = lp.lng; S.map?.setTarget && S.map.setTarget(lp.lat, lp.lng, 'LEADER'); } if (!S.nav || Date.now() - S.navLast > 3000) { S.navLast = Date.now(); const rt = Nav.direct(S.me, T); S.nav = Nav.Session(rt, S.units); S.map?.setRoute && S.map.setRoute(rt.geometry); } }
     if (!S.nav) { if (!S.navBusy && Date.now() - S.navLast > 8000) navRoute(); return; }
     const I = S.navInfo = S.nav.update(S.me.lat, S.me.lng, S.me.speed || 0);
-    // the recorded voice pack only has the far call-out ("in 1000 feet, turn left"); "Prepare to turn" and "Turn now" are spoken lines
-    if (I.prompt) cue(I.phase === 'far' && window.Piper ? Piper.navKey(I.step, I.toNext) : null, I.prompt, { pre: 'turn' });
+    // Standard voice: the recorded clips only cover the far call-out ("in 1000 feet, turn left"); "Prepare to turn" and
+    // "Turn now" are spoken lines. cat: an English voice pack's own line for this maneuver, when a pack is on and a line fits.
+    if (I.prompt) cue(I.phase === 'far' && window.Piper ? Piper.navKey(I.step, I.toNext) : null, I.prompt, { pre: 'turn', cat: window.Piper && Piper.packNav ? Piper.packNav(I.step, I.toNext, I.phase) : null });
     if (I.arrived && !T.reached && T.kind !== 'leader') { T.reached = true; arrivedAt(T); }
     if (!navigator.onLine || S.navBusy || T.kind === 'leader' || T.kind === 'sim') return;
     if (I.off && Date.now() - S.navLast > 15000) navRoute('reroute');
@@ -1508,7 +1509,7 @@
   }
   // arrival: the line is spoken, the finish-line flags wave (js/search.js draws them), and a planned ride offers its next leg
   function arrivedAt(T) {
-    say('You have arrived at your destination.', { pre: 'arrive' });
+    cue(null, 'You have arrived at your destination.', { pre: 'arrive', cat: 'arrival' });   // cat: a voice pack's arrival line when one is on
     try { window.dispatchEvent(new CustomEvent('viciniti:arrived', { detail: { label: T.label || T.addr || '', kind: T.kind, lat: T.lat, lng: T.lng } })); } catch (_) {}
     tripNext(T);
   }

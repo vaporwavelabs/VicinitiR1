@@ -9,12 +9,15 @@ const GROUP = () => { const S = __V.S, me = S.user.id; S.demo = false; S.sim = n
   S.ride = { id: '22222222-2222-4222-8222-222222222222', name: 'Kanto Boys Run', code: 'KNT1', host_id: me, status: 'live', radius_ft: 300, meeting_lat: 32.6401, meeting_lng: -116.9716, meeting_label: 'South Bay Expressway' };
   S.members.clear(); S.members.set(me, { user_id: me, role: 'host', status: 'synced', profile: S.profile }); S.members.set('r2', { user_id: 'r2', role: 'rider', status: 'synced', profile: { display_name: 'Rico Vega' } });
   S.positions.set('r2', { user_id: 'r2', lat: 32.6450, lng: -116.9716, speed: 0, heading: 0 }); __V.startRideUI(); };
+let SLIDE, LIFT;
 (async () => {
   let { b, pg, errs, db } = await H.open();
   const E = (f, a) => pg.evaluate(f, a);
   const rect = (s) => E((q) => { const e = document.querySelector(q); if (!e || e.hidden) return null; const x = e.getBoundingClientRect(); return [Math.round(x.left), Math.round(x.top), Math.round(x.width), Math.round(x.height)]; }, s);
-  const slide = async (frac) => { const k = await E(() => { const r = document.getElementById('so-knob').getBoundingClientRect(), t = document.getElementById('so-track').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, t.width - r.width]; });
-    await pg.mouse.move(k[0], k[1]); await pg.mouse.down(); await pg.mouse.move(k[0] + k[2] * frac * 0.5, k[1], { steps: 4 }); await pg.mouse.move(k[0] + k[2] * frac + (frac >= 1 ? 30 : 0), k[1], { steps: 6 }); return k; };
+  SLIDE = (f) => { const k = document.getElementById('so-knob'), t = document.getElementById('so-track'), r = k.getBoundingClientRect(), w = t.clientWidth - k.offsetWidth, x = r.left + r.width / 2, y = r.top + r.height / 2, o = { bubbles: true, pointerId: 7, isPrimary: true, pointerType: 'touch', clientY: y };
+    k.dispatchEvent(new PointerEvent('pointerdown', Object.assign({ clientX: x }, o))); for (const m of [0.3, 0.7, 1]) k.dispatchEvent(new PointerEvent('pointermove', Object.assign({ clientX: x + w * f * m + (f >= 1 && m === 1 ? 20 : 0) }, o))); };
+  LIFT = () => document.getElementById('so-knob').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, isPrimary: true, pointerType: 'touch' }));
+  const slide = (frac) => E(SLIDE, frac), lift = () => E(LIFT);
   const events = () => db.writes.filter((w) => w.t === 'ride_events').map((w) => (Array.isArray(w.body) ? w.body[0] : w.body));
   await E(HOOK); await E(GROUP); await pg.waitForTimeout(3000);
 
@@ -49,10 +52,10 @@ const GROUP = () => { const S = __V.S, me = S.user.id; S.demo = false; S.sim = n
   await pg.tap('#u2-sosw'); await pg.waitForTimeout(400);
   await slide(0.45); await pg.waitForTimeout(200);
   const half = await E(() => ({ out: window.__out.length, sos: !!__V.S.sos, x: Math.round(document.getElementById('so-knob').getBoundingClientRect().left) }));
-  await pg.mouse.up(); await pg.waitForTimeout(500);
+  await lift(); await pg.waitForFunction((x) => Math.round(document.getElementById('so-knob').getBoundingClientRect().left) === x, m.knob[0], { timeout: 6000 }).catch(() => {});   // it eases back; wait for it rather than a fixed time
   const back = await E(() => ({ out: window.__out.length, sos: !!__V.S.sos, x: Math.round(document.getElementById('so-knob').getBoundingClientRect().left), open: !document.getElementById('sos-menu').hidden }));
   check('a short slide calls nobody and the knob springs back', half.out === 0 && !half.sos && half.x > m.knob[0] + 60 && back.out === 0 && !back.sos && back.x === m.knob[0] && back.open, { start: m.knob[0], half, back });
-  await slide(1); await pg.mouse.up(); await pg.waitForTimeout(1500);
+  await slide(1); await lift(); await pg.waitForTimeout(1500);
   const c = await E(() => { const q = (s) => document.querySelector(s); return { out: window.__out.slice(), menu: !q('#sos-menu').hidden, card: !q('#sos-card').hidden, title: q('#sc-title').textContent, sub: q('#sc-sub').textContent, name: q('#sc-name').textContent, phone: q('#sc-phone').textContent, loc: q('#sc-loc').textContent, addr: q('#sc-addr').textContent, what: q('#sc-what').textContent, sos: __V.S.sos && { uid: __V.S.sos.user_id === __V.S.user.id, payload: __V.S.sos.payload, lat: __V.S.sos.lat }, scr: UI2.screen, me: __V.S.members.get(__V.S.user.id).status, said: window.__said.slice() }; });
   check('sliding all the way places the call: the phone is asked to dial 911, exactly once', c.out.length === 1 && c.out[0] === 'tel:911' && !c.menu, c.out);
   check('a card comes up with what to tell the dispatcher: the caller’s name, phone number and GPS position (with the nearest address), and what the emergency is', c.card && c.title === 'CALLING 911' && c.name === 'Tess Rider' && c.phone === '619-555-0142' && /^32\.64010, -116\.97160/.test(c.loc) && /Birch Road/.test(c.addr) && /Motorcycle rider needs help/.test(c.what) && /riders have been alerted/.test(c.sub), { name: c.name, phone: c.phone, loc: c.loc, addr: c.addr, what: c.what });
@@ -130,7 +133,7 @@ const GROUP = () => { const S = __V.S, me = S.user.id; S.demo = false; S.sim = n
   const sl = decodeURIComponent((await pg.evaluate(() => window.__out[0])) || '');
   check('I’M LOST (solo) writes a text to the contact with a map link to where the rider is', /^sms:6195550199[?&]body=/.test(sl) && /Tess Rider/.test(sl) && /lost/.test(sl) && /maps\.google\.com\/\?q=32\.6/.test(sl), sl);
   await pg.tap('#u2-sosw'); await pg.waitForTimeout(400);
-  { const k = await pg.evaluate(() => { const r = document.getElementById('so-knob').getBoundingClientRect(), t = document.getElementById('so-track').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, t.width]; }); await pg.mouse.move(k[0], k[1]); await pg.mouse.down(); await pg.mouse.move(k[0] + 100, k[1], { steps: 4 }); await pg.mouse.move(k[0] + k[2], k[1], { steps: 6 }); await pg.mouse.up(); }
+  await pg.evaluate(SLIDE, 1); await pg.evaluate(LIFT);
   await pg.waitForTimeout(1200);
   const s9 = await pg.evaluate(() => ({ out: window.__out.slice(1), card: !document.getElementById('sos-card').hidden, phone: document.getElementById('sc-phone').innerText, sub: document.getElementById('sc-sub').textContent, clear: !document.getElementById('sc-clear').hidden }));
   check('the 911 slide (solo) dials 911 and shows the card; with no phone number saved the card offers to add it', s9.out.length === 1 && s9.out[0] === 'tel:911' && s9.card && /ADD YOUR NUMBER/.test(s9.phone) && !/riders/.test(s9.sub) && s9.clear && db.writes.filter((w) => w.t === 'ride_events').length === 0, s9);
@@ -144,7 +147,7 @@ const GROUP = () => { const S = __V.S, me = S.user.id; S.demo = false; S.sim = n
   await pg.waitForFunction(() => document.getElementById('u2-sosw') && __V.S.demo && __V.S.me, null, { timeout: 20000 }); await pg.waitForTimeout(1500);
   await pg.tap('#u2-sosw'); await pg.waitForTimeout(500);
   const pnote = await pg.evaluate(() => document.getElementById('so-note').textContent);
-  { const k = await pg.evaluate(() => { const r = document.getElementById('so-knob').getBoundingClientRect(), t = document.getElementById('so-track').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, t.width]; }); await pg.mouse.move(k[0], k[1]); await pg.mouse.down(); await pg.mouse.move(k[0] + 100, k[1], { steps: 4 }); await pg.mouse.move(k[0] + k[2], k[1], { steps: 6 }); await pg.mouse.up(); }
+  await pg.evaluate(SLIDE, 1); await pg.evaluate(LIFT);
   await pg.waitForTimeout(1200);
   const pr = await pg.evaluate(() => ({ out: window.__out.slice(), card: !document.getElementById('sos-card').hidden, title: document.getElementById('sc-title').textContent, sub: document.getElementById('sc-sub').textContent }));
   check('in a practice run or the demo the slide does NOT dial 911: the menu says so beforehand and the card says so after', /NOT be called/.test(pnote) && pr.out.length === 0 && pr.card && /PRACTICE RUN · 911 NOT CALLED/.test(pr.title), { pnote, pr });

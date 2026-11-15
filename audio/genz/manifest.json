@@ -1,0 +1,1059 @@
+{
+ "version": "2.0",
+ "voice": "en_US-kusal-medium",
+ "count": 124,
+ "anti_repetition": {
+  "description": "Rotation system to avoid saying the same line too many times",
+  "method": "per_category_history",
+  "history_size": 5,
+  "rules": [
+   "Track the last 5 lines spoken in each category",
+   "Never select a line that was used in the last 3 turns of the same category",
+   "If all lines were recently used, reset history for that category",
+   "Prefer lower intensity on first use of a trip, escalate randomly after"
+  ]
+ },
+ "categories": {
+  "start_trip": [
+   {
+    "file": "start_trip_01.mp3",
+    "text": "Bruh. Lock in. Route's ready.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_02.mp3",
+    "text": "Say less. Bruh, we're navigating.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_03.mp3",
+    "text": "No cap, this route is pure brainrot but it's the fastest. Starting now.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_04.mp3",
+    "text": "Aura farming mode on. Bruh, let's go.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_05.mp3",
+    "text": "Six-seven… actually just starting the route. Bruh.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_06.mp3",
+    "text": "Tralalero Tralala levels of speed. Locked in.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_07.mp3",
+    "text": "Bet. Locked in. Here's the route.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_08.mp3",
+    "text": "It's giving main character energy. Starting navigation.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_09.mp3",
+    "text": "Tung Tung Tung Sahur energy. Route locked in. Bruh.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_10.mp3",
+    "text": "Sigma mode engaged. Navigating now.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   }
+  ],
+  "turn_left": [
+   {
+    "file": "turn_left_01.mp3",
+    "text": "Bruh, turn left at the next light.",
+    "intensity": "mild",
+    "dir": "left",
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "turn_left_02.mp3",
+    "text": "Say less — left turn. Don't get cooked.",
+    "intensity": "mild",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_03.mp3",
+    "text": "It's giving left. Bruh, take it.",
+    "intensity": "medium",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_04.mp3",
+    "text": "Sigma left turn incoming. Lock in.",
+    "intensity": "medium",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_05.mp3",
+    "text": "Ballerina Cappuccina energy — spin that left.",
+    "intensity": "brainrot",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_06.mp3",
+    "text": "Ohio levels of obvious. Turn left, bruh.",
+    "intensity": "medium",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_07.mp3",
+    "text": "Skibidi left turn. Do it.",
+    "intensity": "brainrot",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_08.mp3",
+    "text": "No cap, next left is the move.",
+    "intensity": "mild",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_09.mp3",
+    "text": "Aura check — turn left now.",
+    "intensity": "medium",
+    "dir": "left",
+    "ft": null,
+    "when": "now"
+   },
+   {
+    "file": "turn_left_10.mp3",
+    "text": "Mogging this intersection. Left turn.",
+    "intensity": "medium",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_11.mp3",
+    "text": "Chimpanzini Bananini left turn. Lock in.",
+    "intensity": "brainrot",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_12.mp3",
+    "text": "Cappuccino Assassino precision. Turn left.",
+    "intensity": "brainrot",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   }
+  ],
+  "turn_right": [
+   {
+    "file": "turn_right_01.mp3",
+    "text": "Bruh, turn right at the light.",
+    "intensity": "mild",
+    "dir": "right",
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "turn_right_02.mp3",
+    "text": "Say less — hang a right up here.",
+    "intensity": "mild",
+    "dir": "right",
+    "ft": null,
+    "when": "now"
+   },
+   {
+    "file": "turn_right_03.mp3",
+    "text": "It's giving right turn. Bruh, take it.",
+    "intensity": "medium",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_04.mp3",
+    "text": "Sigma right turn coming up.",
+    "intensity": "medium",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_05.mp3",
+    "text": "Bombardiro Crocodilo right turn. Lock in.",
+    "intensity": "brainrot",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_06.mp3",
+    "text": "No cap, next right is the move.",
+    "intensity": "mild",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_07.mp3",
+    "text": "Aura farming — turn right now.",
+    "intensity": "medium",
+    "dir": "right",
+    "ft": null,
+    "when": "now"
+   },
+   {
+    "file": "turn_right_08.mp3",
+    "text": "Don't get cooked. Right turn ahead.",
+    "intensity": "mild",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_09.mp3",
+    "text": "Six-seven… nah, actually turn right.",
+    "intensity": "brainrot",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_10.mp3",
+    "text": "Slay that right turn.",
+    "intensity": "medium",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_11.mp3",
+    "text": "Brr Brr Patapim right turn energy. Bruh.",
+    "intensity": "brainrot",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_12.mp3",
+    "text": "Lirili Larila levels of right. Take it.",
+    "intensity": "brainrot",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   }
+  ],
+  "pass_light": [
+   {
+    "file": "pass_light_01.mp3",
+    "text": "Bruh, pass this light. Don't turn.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "pass_light_02.mp3",
+    "text": "Say less, ride through the stop light.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "pass_light_03.mp3",
+    "text": "This light is mid. Bruh, just go straight.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "pass_light_04.mp3",
+    "text": "Six-seven on the light. Pass it.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "pass_light_05.mp3",
+    "text": "Aura check — cruise through. Bruh.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "pass_light_06.mp3",
+    "text": "Don't crash out. Pass the light and keep it moving.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "pass_light_07.mp3",
+    "text": "No cap, blow past this light. Straight.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "pass_light_08.mp3",
+    "text": "Lock in and go through the light.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "pass_light_09.mp3",
+    "text": "Skibidi straight through this one.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "pass_light_10.mp3",
+    "text": "Ohio traffic light. Ignore it and keep going.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "pass_light_11.mp3",
+    "text": "Tralalero Tralala speed. Through the light.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "pass_light_12.mp3",
+    "text": "NPC light. Pass it, bruh.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   }
+  ],
+  "countdown_to_turn": [
+   {
+    "file": "countdown_to_turn_01.mp3",
+    "text": "Bruh, turn coming up in about five hundred feet.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": 500,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_02.mp3",
+    "text": "Say less — left turn in a quarter mile.",
+    "intensity": "mild",
+    "dir": "left",
+    "ft": 1320,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_03.mp3",
+    "text": "Lock in. Right turn in three hundred feet.",
+    "intensity": "mild",
+    "dir": "right",
+    "ft": 300,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_04.mp3",
+    "text": "Aura check. Turn ahead in two hundred feet.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": 200,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_05.mp3",
+    "text": "Six-seven… turn in one hundred feet. Bruh.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": 100,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_06.mp3",
+    "text": "Sigma countdown. Left turn soon.",
+    "intensity": "medium",
+    "dir": "left",
+    "ft": null,
+    "when": "soon"
+   },
+   {
+    "file": "countdown_to_turn_07.mp3",
+    "text": "Don't get cooked. Turn in about four hundred feet.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": 400,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_08.mp3",
+    "text": "It's giving imminent left turn. Bruh.",
+    "intensity": "medium",
+    "dir": "left",
+    "ft": null,
+    "when": "now"
+   },
+   {
+    "file": "countdown_to_turn_09.mp3",
+    "text": "Ballerina Cappuccina timing. Turn in two hundred feet.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": 200,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_10.mp3",
+    "text": "No cap, prepare to turn left.",
+    "intensity": "mild",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   }
+  ],
+  "highway_exit": [
+   {
+    "file": "highway_exit_01.mp3",
+    "text": "Bruh, take the next exit on the right.",
+    "intensity": "mild",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_02.mp3",
+    "text": "Say less — exit right coming up.",
+    "intensity": "mild",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_03.mp3",
+    "text": "Lock in on the exit. It's a left.",
+    "intensity": "mild",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_04.mp3",
+    "text": "Aura farming — take this exit.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": "now"
+   },
+   {
+    "file": "highway_exit_05.mp3",
+    "text": "Mogging the slow lane. Exit right now.",
+    "intensity": "medium",
+    "dir": "right",
+    "ft": null,
+    "when": "now"
+   },
+   {
+    "file": "highway_exit_06.mp3",
+    "text": "No cap, next exit is yours.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_07.mp3",
+    "text": "Sigma exit. Right side.",
+    "intensity": "medium",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_08.mp3",
+    "text": "Bombardiro Crocodilo exit energy. Take it.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_09.mp3",
+    "text": "Don't crash out — exit is next right.",
+    "intensity": "mild",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_10.mp3",
+    "text": "Six-seven… actually take the exit. Bruh.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_11.mp3",
+    "text": "Tung Tung Tung Sahur exit. Lock in.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_12.mp3",
+    "text": "It's giving exit left. Go.",
+    "intensity": "medium",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   }
+  ],
+  "keep_straight": [
+   {
+    "file": "keep_straight_01.mp3",
+    "text": "Bruh, just stay straight.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_02.mp3",
+    "text": "Say less. Ride straight for now.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_03.mp3",
+    "text": "This stretch is skibidi smooth. Keep going.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_04.mp3",
+    "text": "Aura maxxed if you stay in lane.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_05.mp3",
+    "text": "NPC drivers everywhere. Bruh, stay straight.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_06.mp3",
+    "text": "Brainrot free for a bit. Continue.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_07.mp3",
+    "text": "Unc behavior to turn here. Keep straight, bruh.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_08.mp3",
+    "text": "No cap, just ride straight.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_09.mp3",
+    "text": "It's giving clear road. Continue.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_10.mp3",
+    "text": "Lock in and stay straight.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_11.mp3",
+    "text": "Tralalero Tralala straight line. Keep it.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_12.mp3",
+    "text": "Chimpanzini Bananini focus. Stay straight.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   }
+  ],
+  "traffic_alert": [
+   {
+    "file": "traffic_alert_01.mp3",
+    "text": "Bruh. Sus traffic ahead.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "traffic_alert_02.mp3",
+    "text": "You're about to get cooked. Bruh, want a new route?",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "offer"
+   },
+   {
+    "file": "traffic_alert_03.mp3",
+    "text": "This jam is pure Ohio. Rerouting?",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "offer"
+   },
+   {
+    "file": "traffic_alert_04.mp3",
+    "text": "Crash out incoming if we stay here. Bruh.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "traffic_alert_05.mp3",
+    "text": "Six-seven levels of slow. New path available.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "offer"
+   },
+   {
+    "file": "traffic_alert_06.mp3",
+    "text": "Aura points dropping. Bruh, alternate route?",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "offer"
+   },
+   {
+    "file": "traffic_alert_07.mp3",
+    "text": "This stretch is pure brainrot. Want a different way?",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "offer"
+   },
+   {
+    "file": "traffic_alert_08.mp3",
+    "text": "No cap, this traffic is mid. Still rolling.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "traffic_alert_09.mp3",
+    "text": "Cooked by this jam. Reroute?",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "offer"
+   },
+   {
+    "file": "traffic_alert_10.mp3",
+    "text": "Sus delay ahead. Lock in or reroute.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "offer"
+   },
+   {
+    "file": "traffic_alert_11.mp3",
+    "text": "Ballerina Cappuccina traffic. Stuck. Bruh.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "traffic_alert_12.mp3",
+    "text": "NPC pileup ahead. Consider rerouting.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "skip": "offer"
+   }
+  ],
+  "reroute": [
+   {
+    "file": "reroute_01.mp3",
+    "text": "Bet, new route locked in.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_02.mp3",
+    "text": "Say less, switching paths. Bruh.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_03.mp3",
+    "text": "Mogging the old route. Fresh path ready.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_04.mp3",
+    "text": "Lock in on the new one. Recalculated.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_05.mp3",
+    "text": "No cap, this way is better. Rerouted.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_06.mp3",
+    "text": "Aura restored. New route ready.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_07.mp3",
+    "text": "Skibidi recalculation complete.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_08.mp3",
+    "text": "Cooked the old path. New one locked in.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_09.mp3",
+    "text": "Tung Tung Tung Sahur reroute. Bruh.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_10.mp3",
+    "text": "Sigma path updated. Locked in.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   }
+  ],
+  "arrival": [
+   {
+    "file": "arrival_01.mp3",
+    "text": "Bruh. You ate that drive. You've arrived.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_02.mp3",
+    "text": "Say less — you're here.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_03.mp3",
+    "text": "Aura maxxed. Destination reached.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_04.mp3",
+    "text": "No cap, you slayed the route. Bruh.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_05.mp3",
+    "text": "Tralalero Tralala levels of arrival. You're there.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_06.mp3",
+    "text": "Lock in complete. You've arrived.",
+    "intensity": "mild",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_07.mp3",
+    "text": "It's giving successful navigation. You're here.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_08.mp3",
+    "text": "Sigma arrival. Destination reached.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_09.mp3",
+    "text": "Ate and left no crumbs. You've arrived.",
+    "intensity": "medium",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_10.mp3",
+    "text": "Brainrot free zone. You're here, bruh.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_11.mp3",
+    "text": "Ballerina Cappuccina landing. You've arrived.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_12.mp3",
+    "text": "Cappuccino Assassino precision arrival. Done.",
+    "intensity": "brainrot",
+    "dir": null,
+    "ft": null,
+    "when": null
+   }
+  ],
+  "combo_lines": [
+   {
+    "file": "combo_lines_01.mp3",
+    "text": "Bruh, pass this light then lock in for the left.",
+    "intensity": "mild",
+    "dir": "left",
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "combo_lines_02.mp3",
+    "text": "Say less — through the light, right on the next. Bruh.",
+    "intensity": "mild",
+    "dir": "right",
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "combo_lines_03.mp3",
+    "text": "No cap, straight past this one. Next left is the move.",
+    "intensity": "medium",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "combo_lines_04.mp3",
+    "text": "Ride through the light like Ballerina Cappuccina, then turn left. Bruh.",
+    "intensity": "brainrot",
+    "dir": "left",
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "combo_lines_05.mp3",
+    "text": "Skibidi straight, then sigma left. Bruh.",
+    "intensity": "brainrot",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "combo_lines_06.mp3",
+    "text": "Pass this light, then aura check for the right turn.",
+    "intensity": "medium",
+    "dir": "right",
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "combo_lines_07.mp3",
+    "text": "Through the light, next one's the left. Say less.",
+    "intensity": "mild",
+    "dir": "left",
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "combo_lines_08.mp3",
+    "text": "Cooked if you turn here. Pass the light, then left. Bruh.",
+    "intensity": "medium",
+    "dir": "left",
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   },
+   {
+    "file": "combo_lines_09.mp3",
+    "text": "Bombardiro Crocodilo straight, then exit right. Lock in.",
+    "intensity": "brainrot",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "combo_lines_10.mp3",
+    "text": "Six-seven on the light, then turn left. Bruh.",
+    "intensity": "brainrot",
+    "dir": "left",
+    "ft": null,
+    "when": null,
+    "skip": "light"
+   }
+  ]
+ }
+}

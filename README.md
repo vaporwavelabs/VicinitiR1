@@ -16,7 +16,7 @@ deploys it from `main` on every push.
 | `js/offline-map.js` | Map module (MapLibre + PMTiles offline maps, map themes incl. `mono`) |
 | `js/nav.js` | Routing and place search (OSRM, Nominatim) |
 | `js/voice.js`, `js/voice-tts.js`, `js/westcoast.js` | Sounds, spoken alerts and voice styles |
-| `js/piper.js`, `audio/` | Voice pack: recorded Piper announcements in Filipino (default), Spanish and English, one priority queue for every spoken line (an SOS is never talked over), language and mute settings (mute and VOICE off never silence SOS, medical, rider down or the crash-detection countdown), clips saved for offline. See `audio/README.md` |
+| `js/piper.js`, `audio/` | Voice pack: recorded Piper announcements in Filipino (default), Spanish and English, one priority queue for every spoken line (an SOS is never talked over), language and mute settings (mute and VOICE off never silence SOS, medical, rider down or the crash-detection countdown), clips saved for offline, and optional English packs (Gen Z in `audio/genz/`, G-Thang in `audio/gthang/` with an 18+ switch) that never replace the emergency voice. See `audio/README.md` |
 | `js/gauges.js` | Speedometer skins |
 | `js/app.js` | The app: auth, rides, lobby, live ride, roll call, SOS (Supabase backend) |
 | `js/ui2.js` | Map-first shell layered on the app through `window.__V` |
@@ -105,6 +105,8 @@ checkered flags wave over a finish line. Turn prompts: "Prepare to turn left…"
 `viciniti_piper_multilang.py` makes 64 clips per language. Copy its `viciniti_audio/<language>/*.mp3` into
 `audio/<language>/` and run `npm run check:voice`. A clip that is not there yet is spoken by the phone voice instead.
 `npm run test:voice` checks the player (needs `ffmpeg` to make test beeps).
+The optional English packs live in `audio/genz/` (124 clips) and `audio/gthang/` (85 clips, 16 of them 18+ only), each with a `manifest.json` made by `viciniti_piper_packs.py`.
+Riders choose it under Settings → VOICE PACK.
 
 ## Deploy
 

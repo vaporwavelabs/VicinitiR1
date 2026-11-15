@@ -87,7 +87,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   await pg.waitForTimeout(500);
   const h1 = await pg.evaluate(() => ({ hold: !document.getElementById('wv-hold').hidden, k: document.getElementById('wv-k').textContent, t: document.getElementById('wv-t').textContent, l: document.getElementById('wv-l').textContent, s: document.getElementById('wv-s').textContent, cd: !document.getElementById('cd').hidden, cued: __cued.map((c) => c.k) }));
   check('a wave-2 rider sees a hold card: WAVE 2 OF 3, time to roll out, their wave leader; no countdown yet', h1.hold && h1.k === 'WAVE 2 OF 3' && /^0:2\d$/.test(h1.t) && h1.l === 'LEADER · MO' && h1.s === 'GET READY' && !h1.cd, h1);   // under a minute to go (the test uses a 15 s gap)
-  check('and hears that wave 1 is rolling and to wait for their turn, then "one minute to roll out"', h1.cued.join() === 'wave_hold,One minute to roll out.', h1.cued);
+  check('and hears that wave 1 is rolling and to wait for their turn, then "one minute to roll out"', h1.cued.filter((x) => !/arrived at your destination/.test(x)).join() === 'wave_hold,One minute to roll out.', h1.cued);   // the arrival line at the meet spot is not part of this
   await pg.screenshot({ path: path.join(__dirname, 'shots', 'waves-hold.png') });
   await pg.evaluate(([at, plan]) => { __V.onEvent({ type: 'countdown', user_id: 'u0', payload: { at, waves: plan } }); }, [at, plan]);   // the same start echoed back
   await pg.waitForTimeout(300);

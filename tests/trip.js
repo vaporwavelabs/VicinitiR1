@@ -20,7 +20,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   check('exits and roundabouts follow the same pattern; "continue on…" keeps its plain wording', X[1].say === 'Prepare to take the exit on the slight right.' && X[2].say === 'Take the exit on the slight right now.' && RB[1].say === 'At the roundabout, prepare to take exit 2 onto elm ave.' && RB[2].say === 'Take exit 2 now.' && C[1].say === 'In 500 feet, continue on main street.' && C[2].say === 'Continue on main street.', [X[1].say, X[2].say, RB[1].say, RB[2].say, C[1].say, C[2].say]);
 })();
 
-const HOOK = () => { window.__said = []; window.__cues = []; const vs = Voice.speak.bind(Voice); Voice.speak = (t, o) => { window.__said.push(String(t)); return vs(t, o); }; if (window.Piper) { const pc = Piper.cue.bind(Piper); Piper.cue = (k, m, o) => { window.__cues.push([k || null, String(m)]); window.__said.push(String(m)); return pc(k, m, o); }; } };
+const HOOK = () => { window.__said = []; window.__cues = []; const vs = Voice.speak.bind(Voice); Voice.speak = (t, o) => { window.__said.push(String(t)); return vs(t, o); }; if (window.Piper) { const pc = Piper.cue.bind(Piper); Piper.cue = (k, m, o) => { window.__cues.push([k || null, String(m), o && o.cat ? (o.cat.cat || o.cat) : null]); window.__said.push(String(m)); return pc(k, m, o); }; } };
 const RIDE = () => { const S = __V.S, me = S.user.id; S.demo = false; S.sim = null; S.solo = false; localStorage.setItem('crashDetect', '0');
   S.ride = { id: '22222222-2222-4222-8222-222222222222', name: 'Kanto Boys Run', code: 'KNT1', host_id: me, status: 'live', radius_ft: 300, meeting_lat: 32.6401, meeting_lng: -116.9716, meeting_label: 'South Bay Expressway',
     route_stops: [{ lat: 32.6341, lng: -116.9690, label: 'Chevron Olympic Pkwy', kind: 'gas' }], end_lat: 32.6235, end_lng: -116.9665, end_label: 'Otay Ranch Town Center' };
@@ -91,6 +91,13 @@ const CARD = () => { const q = (i) => document.getElementById(i), s = q('sr-sum'
   await fixes(5); await pg.waitForFunction(() => window.__cues.length >= 3, null, { timeout: 6000 }).catch(() => {});
   const cues = await E(() => window.__cues.slice(0, 3));
   check('the early call-out still uses the recorded voice pack; "Prepare to turn" and "Turn now" are spoken lines (the pack has no recording of them yet)', cues.length === 3 && cues[0][0] === 'turn_left_1000ft' && cues[1][0] === null && cues[1][1] === 'Prepare to turn left onto olympic parkway.' && cues[2][0] === null && cues[2][1] === 'Turn left now.', cues);
+  // the extra English voice packs (Gen Z, G-Thang) get told which prompt it is
+  const pk = await E(() => { const st = { type: 'turn', mod: 'left' }; return [Piper.packNav(st, 70, 'now').cat, Piper.packNav(st, 150, 'prepare').cat, Piper.packNav(st, 300, 'far').cat, Piper.packNav(st, 40).cat, Piper.packNav(st, 70).cat]; });
+  check('with a voice pack on, "Turn now" uses the pack’s own turn line even when it comes early at speed; the earlier prompts use its countdown lines', pk.join() === 'turn_left,countdown_to_turn,countdown_to_turn,turn_left,countdown_to_turn' && cues[0][2] === 'countdown_to_turn' && cues[1][2] === 'countdown_to_turn' && cues[2][2] === 'turn_left', { pk, cats: cues.map((c) => c[2]) });
+  await E(() => { window.__cues.length = 0; const S = __V.S; S.target = { lat: 32.70, lng: -116.97, label: 'TEST', kind: 'search' }; S.nav = { rt: { direct: false, steps: [] }, i: 0, update: () => ({ step: { type: 'arrive' }, toNext: 3, remaining: 3, eta: 1, off: false, prompt: null, phase: null, arrived: true, street: '' }) }; });
+  await fixes(2);
+  const arrCue = await E(() => window.__cues.find((c) => /arrived/.test(c[1])) || null);
+  check('the arrival line is offered to the voice pack as its arrival line', !!arrCue && arrCue[1] === 'You have arrived at your destination.' && arrCue[2] === 'arrival', arrCue);
   check('no page errors', errs.length === 0, errs); await b.close();
   if (results.includes(false)) process.exit(1);
 })().catch((e) => { console.log('FATAL', e.message.slice(0, 900)); process.exit(1); });

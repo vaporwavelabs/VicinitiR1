@@ -37,7 +37,7 @@
   const NOTE = {
     off: 'If your phone senses a crash while you ride, your group gets an SOS with your location unless you cancel within 30 seconds.',
     on: 'ON. Works while Viciniti is open on screen. Cancel a false alarm with I’M OK.',
-    denied: 'Motion access was refused. Allow “Motion & Orientation” for this site in your browser settings, then switch this on again.',
+    denied: 'Motion access was refused. Allow motion sensors (“Motion & Orientation” on iPhone) for this site in your browser settings, then switch this on again.',
     nosensor: 'This phone or browser gives no motion data, so crashes can’t be sensed here.',
     tap: 'Tap the switch once to re-arm (your phone asks again each time the app is opened).'
   };
@@ -63,13 +63,20 @@
   }
   function listen() { if (D.armed) return; D.armed = true; window.addEventListener('devicemotion', onMotion); setTimeout(() => { if (D.on && D.sensor !== true && D.state === 'on') { D.sensor = false; D.state = 'nosensor'; paint(); } }, 4000); }
   function unlisten() { D.armed = false; window.removeEventListener('devicemotion', onMotion); D.impact = null; }
-  // iPhones ask for motion access, and only from a tap; everything else just works
+  // iPhones ask for motion access, and only from a tap; Android can have it blocked for the site (Permissions API)
   async function arm(fromTap) {
     const DM = window.DeviceMotionEvent;
     if (!DM) { D.state = 'nosensor'; paint(); return false; }
     if (typeof DM.requestPermission === 'function') {
       try { const r = await DM.requestPermission(); if (r !== 'granted') { D.state = 'denied'; listen(); paint(); return false; } }
       catch (_) { D.state = fromTap ? 'denied' : 'tap'; listen(); paint(); return false; }
+    }
+    // Android / Chrome: no prompt, but the site's motion permission can be blocked. Ask the Permissions API where it exists,
+    // so a blocked sensor shows "refused" instead of ON (if data still arrives, onMotion flips it back to on)
+    else if (navigator.permissions && navigator.permissions.query) {
+      let st = null; try { st = await navigator.permissions.query({ name: 'accelerometer' }); } catch (_) {}
+      if (st && !D.permWatch) { D.permWatch = true; st.onchange = () => { if (D.on) arm(false); }; }
+      if (st && st.state === 'denied') { D.state = 'denied'; listen(); paint(); return false; }
     }
     D.state = D.sensor === false ? 'nosensor' : 'on'; listen(); paint(); return true;
   }
