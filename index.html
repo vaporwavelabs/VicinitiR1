@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="css/auth.css">
 <link rel="stylesheet" href="css/overwatch.css">
 <link rel="stylesheet" href="css/create.css">
+<link rel="stylesheet" href="css/sos.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <!-- if the first CDN is unreachable, load the same file (same hash) from a second CDN before the app starts -->
 <script src="js/sb-fallback.js"></script>
@@ -573,6 +574,7 @@
       <label>VEHICLE
         <div class="seg" id="pf-vehicle"><button data-v="ebike">E-BIKE</button><button data-v="emoto">E-MOTO</button><button data-v="motorbike" class="on">MOTO</button><button data-v="auto">AUTO</button></div>
       </label>
+      <label>YOUR PHONE NUMBER (given to 911 with your name and location; kept on this phone only)<input id="pf-phone" type="tel" inputmode="tel" autocomplete="tel"></label>
       <label>EMERGENCY CONTACT NAME<input id="pf-ecn"></label>
       <label>EMERGENCY CONTACT PHONE<input id="pf-ecp" type="tel" inputmode="tel"></label>
       <label>MEDICAL NOTES (shown to riders only during SOS)<textarea id="pf-med" rows="3"></textarea></label>
@@ -635,5 +637,6 @@
 <script src="js/layers.js"></script>
 <script src="js/safety.js"></script>
 <script src="js/waves.js"></script>
+<script src="js/sos.js"></script>
 </body>
 </html>

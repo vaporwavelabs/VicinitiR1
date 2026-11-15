@@ -102,3 +102,50 @@ body.ui2.sr-sumon #sr-btn,body.ui2.sr-sumon .u2-prof{display:none!important}
   font:900 18px/1 'Exo 2',sans-serif;display:grid;place-items:center;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #sr-nav #sr-stop:active{background:rgba(15,26,0,.18)}
 #sr-nav .sr-now{padding-right:62px}
+
+/* ===== trip summary: the ride's plan under the leg ===== */
+#sr-sum #sm-kick{color:var(--v-green)}
+#sr-sum #sm-ride{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding-top:10px;border-top:1px solid #262626}
+#sr-sum #sm-ride[hidden]{display:none}
+#sr-sum #sm-ride em{font:700 14px 'Exo 2',sans-serif;font-style:normal;letter-spacing:.08em;color:#d1d1d6}
+#sr-sum #sm-ride ol{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:132px;overflow:auto}
+#sr-sum #sm-ride li{display:flex;align-items:center;gap:10px;font:600 14.5px/1.2 'Exo 2',sans-serif;color:#e8e8e8;min-width:0}
+#sr-sum #sm-ride li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sr-sum #sm-ride li i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:800 11.5px/1 'Exo 2',sans-serif;font-style:normal;background:#f0a020;color:#111}
+#sr-sum #sm-ride li.k-s i{background:var(--v-green);color:var(--v-green-ink)}
+#sr-sum #sm-ride li.k-e i{background:#fff;color:#111}
+#sr-sum #sm-ride li.on span{color:var(--v-green);font-weight:800}
+#sr-sum.sm-info .sm-keys{grid-template-columns:1fr}
+#sr-sum #sm-cancel[hidden]{display:none}
+
+/* ===== arrival: checkered flags over a finish line ===== */
+#arr-fx{position:fixed;left:0;right:0;top:calc(var(--safe-t) + var(--nav-h,0px) + 112px);z-index:40;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;
+  font-family:'Exo 2',system-ui,sans-serif;text-align:center;padding:0 16px}
+#arr-fx[hidden]{display:none}
+#arr-fx .af-line{position:absolute;left:0;right:0;top:92px;height:26px;background:conic-gradient(#0b0b0b 25%,#fff 0 50%,#0b0b0b 0 75%,#fff 0) 0 0/26px 26px;box-shadow:0 4px 14px rgba(0,0,0,.45);transform:scaleX(0);transform-origin:0 50%}
+#arr-fx .af-flags{position:relative;display:flex;gap:74px;height:92px;align-items:flex-end;z-index:1}
+#arr-fx .af-flag{position:relative;width:5px;height:92px;border-radius:3px;background:#f2f2f2;box-shadow:0 2px 6px rgba(0,0,0,.5);transform-origin:50% 100%}
+#arr-fx .af-flag i{position:absolute;top:2px;width:66px;height:44px;border-radius:2px;background:conic-gradient(#0b0b0b 25%,#fff 0 50%,#0b0b0b 0 75%,#fff 0) 0 0/22px 22px;box-shadow:0 3px 10px rgba(0,0,0,.45)}
+#arr-fx .af-flag.l{transform:rotate(-16deg)}#arr-fx .af-flag.l i{right:5px;transform-origin:100% 50%}
+#arr-fx .af-flag.r{transform:rotate(16deg)}#arr-fx .af-flag.r i{left:5px;transform-origin:0 50%}
+#arr-fx b{position:relative;z-index:1;margin-top:34px;padding:10px 18px;border-radius:14px;background:var(--v-green);color:var(--v-green-ink);font:900 22px/1.1 'Exo 2',sans-serif;letter-spacing:.08em;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#arr-fx small{position:relative;z-index:1;max-width:100%;padding:6px 12px;border-radius:999px;background:rgba(11,11,11,.86);color:#fff;font:700 13px/1.2 'Exo 2',sans-serif;letter-spacing:.1em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#arr-fx small:empty{display:none}
+#arr-fx b em{display:block;margin-top:4px;font:800 12.5px/1 'Exo 2',sans-serif;font-style:normal;letter-spacing:.2em}
+#arr-fx.go{animation:af-out .5s ease 4.7s both}
+#arr-fx.go .af-line{animation:af-line .7s cubic-bezier(.2,.8,.2,1) both}
+#arr-fx.go .af-flag.l{animation:af-up-l .6s cubic-bezier(.2,1.4,.4,1) .15s both,af-wave-l 1s ease-in-out .8s 4 alternate}
+#arr-fx.go .af-flag.r{animation:af-up-r .6s cubic-bezier(.2,1.4,.4,1) .25s both,af-wave-r 1s ease-in-out .8s 4 alternate}
+#arr-fx.go .af-flag i{animation:af-flap .5s ease-in-out .5s 8 alternate}
+#arr-fx.go b{animation:af-pop .5s cubic-bezier(.2,1.4,.4,1) .45s both}
+#arr-fx.go small{animation:af-pop .5s cubic-bezier(.2,1.4,.4,1) .6s both}
+@keyframes af-line{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes af-up-l{from{transform:rotate(-16deg) scaleY(0)}to{transform:rotate(-16deg) scaleY(1)}}
+@keyframes af-up-r{from{transform:rotate(16deg) scaleY(0)}to{transform:rotate(16deg) scaleY(1)}}
+@keyframes af-wave-l{from{transform:rotate(-16deg)}to{transform:rotate(-28deg)}}
+@keyframes af-wave-r{from{transform:rotate(16deg)}to{transform:rotate(28deg)}}
+@keyframes af-flap{from{transform:skewY(-7deg)}to{transform:skewY(7deg)}}
+@keyframes af-pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+@keyframes af-out{to{opacity:0}}
+body.ui2.u2-tall #arr-fx,body.sr-open #arr-fx,body.sr-sumon #arr-fx{display:none!important}
+@media (prefers-reduced-motion:reduce){#arr-fx.go .af-flag.l,#arr-fx.go .af-flag.r,#arr-fx.go .af-flag i{animation:none}#arr-fx.go .af-line{animation:none;transform:none}}

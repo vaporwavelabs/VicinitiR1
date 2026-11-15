@@ -292,7 +292,7 @@
     try { V.toast(to === 'meet' ? 'ROUTE TO THE MEET SPOT' : 'ROUTE TO THE LEADER', 1600); } catch (_) {}
   };
   // either chip opens the roll call list in the sheet
-  const openList = () => { tap(); const g = document.getElementById('u2-go'); if (g && U.state === 'peek') g.click(); };
+  const openList = () => { tap(); if (U.state === 'peek') { if (U.setState) U.setState('open'); else { const g = document.getElementById('u2-go'); if (g) g.click(); } } };
   $('#rd-in').onclick = $('#rd-out').onclick = openList;
   new MutationObserver(sync).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', () => { if (R.on) layout(); });

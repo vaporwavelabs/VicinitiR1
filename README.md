@@ -79,6 +79,27 @@ Satellite: LAYERS → SATELLITE uses Esri World Imagery (credited on the map, ne
 commercial launch, register a free ArcGIS Location Platform account and confirm the terms, or swap `SAT.url` in
 `js/layers.js` for a keyed provider.
 
+## SOS and the 911 slide
+
+During a ride the black bar has an SOS switch (`js/sos.js`, `css/sos.css`). Switching it on opens the SOS menu:
+slide to call 911, and under it I'M LOST, WAIT FOR ME, MECHANICAL ISSUE and CALL EMERGENCY CONTACT.
+
+- The slide alerts every rider (an `sos` ride event with `payload.call911`), shows a card with the caller's name, phone
+  number and GPS position to read to the dispatcher, and asks the phone to dial 911 (`tel:911`).
+- A web page cannot hand data to a 911 centre. The call itself carries the number and location through the phone
+  network; the card can also write the same details into a text to 911 (`sms:911`), where that service exists.
+- The rider's own phone number is kept in `localStorage` (`myPhone`) on that phone only.
+- In a practice run or the demo nothing is sent and 911 is not dialled.
+- `Sos.out(href)` is the only place that leaves the app for the dialler or messages app; tests replace it.
+
+## Trip summary and arrival
+
+Every navigation the rider starts shows a summary first (`Search.preview`): time, distance, arrival time, the route on
+the map and the ride's plan. At roll-out the whole ride is shown (`Search.trip`); START begins turn-by-turn to the first
+stop, and each stop reached offers the next leg. On arrival the voice says "You have arrived at your destination" and
+checkered flags wave over a finish line. Turn prompts: "Prepare to turn left…" at 500 feet, "Turn left now." at the turn
+(`js/nav.js`).
+
 ## Voice pack
 
 `viciniti_piper_multilang.py` makes 64 clips per language. Copy its `viciniti_audio/<language>/*.mp3` into

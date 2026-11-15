@@ -21,7 +21,10 @@
     stop: { icon: '🅿️', label: 'PULLING OVER', say: 'is pulling over', color: '#f08a24' },
     hazard: { icon: '⚠️', label: 'HAZARD AHEAD', say: 'reports a hazard ahead', color: '#ef4444' },
     slow: { icon: '🐢', label: 'SLOW DOWN', say: 'says slow down', color: '#f08a24' },
-    wait: { icon: '✋', label: 'WAIT UP', say: 'says wait up', color: '#f08a24' },
+    wait: { icon: '✋', label: 'WAIT FOR ME', say: 'says wait for me', color: '#f08a24' },
+    // sent from the SOS menu (not listed in the chat's own row of alerts)
+    lost: { icon: '🧭', label: 'I’M LOST', say: 'is lost', color: '#ef4444', sos: true },
+    mech: { icon: '🔧', label: 'MECHANICAL ISSUE', say: 'has a mechanical issue', color: '#f08a24', sos: true },
     ok: { icon: '👍', label: 'ALL GOOD', say: 'is all good', color: '#b6d64a' }
   };
   const G = window.Group = { open: false, seen: new Set(), rideId: null, members: null, lastRead: 0, drawn: false };
@@ -33,7 +36,7 @@
   const pan = document.createElement('div'); pan.id = 'gc-pan'; pan.hidden = true;
   pan.innerHTML = `<div class='gc-h'><b id='gc-title'>RIDE CHAT</b><button type='button' id='gc-x' aria-label='Close chat'>✕</button></div>
 <div class='gc-vis'><div><b>MY LOCATION</b><small id='gc-vis-t'></small></div><button type='button' id='gc-vis-b' role='switch' aria-checked='true' aria-label='Share my location with this ride'><i></i></button></div>
-<div class='gc-alerts' role='group' aria-label='Send an alert to the group'>${Object.entries(ALERTS).map(([k, a]) => `<button type='button' data-al='${k}'><span>${a.icon}</span>${a.label}</button>`).join('')}</div>
+<div class='gc-alerts' role='group' aria-label='Send an alert to the group'>${Object.entries(ALERTS).filter(([, a]) => !a.sos).map(([k, a]) => `<button type='button' data-al='${k}'><span>${a.icon}</span>${a.label}</button>`).join('')}</div>
 <div class='gc-list' id='gc-list' role='log' aria-live='polite'></div>
 <div class='gc-in'><input id='gc-text' maxlength='240' autocomplete='off' enterkeyhint='send' placeholder='Message the group' aria-label='Message the group'><button type='button' id='gc-send'>SEND</button></div>`;
   const ban = document.createElement('div'); ban.id = 'gc-ban'; ban.hidden = true; ban.setAttribute('role', 'alert');
@@ -64,6 +67,7 @@
     try { const { error } = await V.event('message', payload); if (error) throw error; }
     catch (e) { console.warn('send', e); toast(navigator.onLine === false ? 'No signal. Message not sent.' : 'Couldn’t send. Try again.', 3000); }
   }
+  G.alert = (k) => { const a = ALERTS[k]; if (!a || !inGroup() || !meId()) return false; send({ text: a.icon + ' ' + a.label, alert: k }); return true; };
   const sendText = () => { const t = TXT.value.trim().slice(0, 240); if (!t) return; TXT.value = ''; tap(); send({ text: t }); };
   $('#gc-send').onclick = sendText;
   TXT.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendText(); } });
@@ -203,7 +207,7 @@
       // turn-by-turn runs in the ride view, so open it first if the rider is still in the lobby
       if (!S.tick && V.startRideUI) { const last = S.me && S.me.lat != null ? Object.assign({}, S.me) : null; await V.startRideUI(); if (last && !(S.me && S.me.lat != null)) S.me = last; }
       if (!(await until(() => S.me && S.me.lat != null && S.map, 15000))) return toast('No GPS fix yet. Try again in a moment.', 3000);
-      await V.setTarget(t); S.camFree = false; try { V.applyCam(true); } catch (_) {}
+      if (V.navTo && t.kind !== 'leader') { V.navTo(t); return; } await V.setTarget(t); S.camFree = false; try { V.applyCam(true); } catch (_) {}
       toast(atMeet ? 'ROUTE TO THE MEET SPOT' : 'ROUTE TO THE LEADER', 2200);
     } catch (e) { console.warn('navigate to group', e); toast('Couldn’t start the route. Try again.', 3000); }
     finally { navb.disabled = false; gateUI(); }

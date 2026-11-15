@@ -143,12 +143,12 @@ body.ui2 #sos-slider #sos-cancel{flex:none;background:#fff;color:#0b0b0b;border:
 /* ===== SOS: top left, above the search button, while a ride is running ===== */
 body.ui2 #u2-sos{position:fixed;left:12px;top:calc(var(--safe-t) + 12px);z-index:25;width:48px;height:48px;border-radius:50%;border:0;padding:0;display:none;place-items:center;
   background:#e5342c;color:#fff;font:900 14px/1 'Exo 2',sans-serif;letter-spacing:.06em;box-shadow:0 4px 16px rgba(0,0,0,.28),0 0 0 3px rgba(229,52,44,.25);cursor:pointer}
-body.ui2.u2-live #u2-sos{display:grid}
+body.ui2 #u2-sos{display:none!important}
 body.ui2.ui2-auth #u2-sos,body.ui2.u2-tall #u2-sos,body.ui2.sr-sumon #u2-sos{display:none!important}
-body.ui2.u2-live #sr-btn{top:calc(var(--safe-t) + 70px)}
+
 /* under the turn banner the two step down together */
 body.ui2.sr-navon #u2-sos{top:calc(var(--safe-t) + var(--nav-h,120px) + 18px)}
-body.ui2.sr-navon.u2-live #sr-btn{top:calc(var(--safe-t) + var(--nav-h,120px) + 76px)!important}
+
 
 /* remember me on the sign-in screen */
 body.ui2 .au-rem{display:flex!important;flex-direction:row!important;align-items:center;gap:12px!important;font:500 16px 'Exo 2',sans-serif!important;letter-spacing:0!important;color:#d1d1d6!important;cursor:pointer;padding:2px 0}

@@ -58,7 +58,11 @@
   // (stop is the round ✕ in the banner's corner; time and distance left show in the sheet header: X.eta, read by js/ui2.js)
   // route summary shown before anything starts
   const sum = document.createElement('div'); sum.id = 'sr-sum'; sum.hidden = true;
-  sum.innerHTML = `<small>DIRECTIONS TO</small><b id='sm-name'></b><span id='sm-addr'></span><div class='sm-stats'><strong id='sm-time'>--</strong><em id='sm-dist'></em></div><span id='sm-via'></span><div class='sm-keys'><button type='button' id='sm-cancel'>CANCEL</button><button type='button' id='sm-start'>START</button></div>`;
+  sum.innerHTML = `<small id='sm-kick'>DIRECTIONS TO</small><b id='sm-name'></b><span id='sm-addr'></span><div class='sm-stats'><strong id='sm-time'>--</strong><em id='sm-dist'></em></div><span id='sm-via'></span><div id='sm-ride' hidden></div><div class='sm-keys'><button type='button' id='sm-cancel'>CANCEL</button><button type='button' id='sm-start'>START</button></div>`;
+  // arrival: checkered flags over a finish line, for a few seconds (it never takes a tap away from the map or the buttons)
+  const arr = document.createElement('div'); arr.id = 'arr-fx'; arr.hidden = true; arr.setAttribute('role', 'status');
+  arr.innerHTML = `<div class='af-line'></div><div class='af-flags'><span class='af-flag l'><i></i></span><span class='af-flag r'><i></i></span></div><b>YOU HAVE ARRIVED<em>AT YOUR DESTINATION</em></b><small id='af-where'></small>`;
+  dev.appendChild(arr);
   const credit = document.createElement('div'); credit.id = 'u2-credit'; credit.textContent = '© OpenStreetMap · OpenFreeMap';
   dev.append(btn, pan, nav, sum, credit);
   const Q = $('#sr-q'), RES = $('#sr-res');
@@ -365,9 +369,21 @@
   function restoreMapRoute() {
     try { const T = S.target; if (T && S.nav) { S.map.setRoute(S.nav.rt.geometry); S.map.setTarget(T.lat, T.lng, String(T.label || 'TARGET').toUpperCase().slice(0, 24)); } else { S.map.setTarget(null); S.map.setRoute((S.ride && S.ride.route_geojson && S.ride.route_geojson.geometry) || null); } } catch (_) {}
   }
+  /* the ride's own plan under the leg: start, stops and finish, with the whole trip's distance and time */
+  const DOT = { s: 'S', e: 'E' };
+  function rideBlock(t, cur) {
+    const box = $('#sm-ride'); if (!t) { box.hidden = true; box.innerHTML = ''; return; }
+    const stops = t.pts.filter((p) => p.k === 'p').length; let n = 0;
+    box.innerHTML = `<small>THE RIDE · ${esc(String(t.name).toUpperCase())}</small><em>${fmt(t.distance)} · ${mins(t.duration)}${stops ? ' · ' + stops + (stops === 1 ? ' STOP' : ' STOPS') : ''}</em><ol>` +
+      t.pts.map((p) => `<li class='k-${p.k}${cur && Math.abs(cur.lat - p.lat) < 1e-5 && Math.abs(cur.lng - p.lng) < 1e-5 ? ' on' : ''}'><i>${DOT[p.k] || ++n}</i><span>${esc(p.label)}</span></li>`).join('') + '</ol>';
+    box.hidden = false;
+  }
+  const sumMode = (o) => { sum.classList.toggle('sm-info', !!(o && o.info)); $('#sm-start').textContent = o && o.info ? 'GO' : 'START'; $('#sm-cancel').textContent = o && o.trip ? 'NOT NOW' : 'CANCEL'; $('#sm-cancel').hidden = !!(o && o.info); clearTimeout(X.sumT); };
   async function go(it) {
     tap(); show(false); clearMarks(); X.items = []; RES.innerHTML = ''; setMode('addr'); Q.value = '';
-    X.pending = it; sum.hidden = false; document.body.classList.add('sr-sumon');
+    X.pending = it; sum.hidden = false; document.body.classList.add('sr-sumon'); sumMode(null);
+    $('#sm-kick').textContent = it.kicker || 'DIRECTIONS TO'; rideBlock(null);
+    if (V.rideTrip) V.rideTrip().then((t) => { if (X.pending === it) rideBlock(t, it); }).catch(() => {});
     $('#sm-name').textContent = it.name; $('#sm-addr').textContent = it.sub || ''; $('#sm-time').textContent = '…'; $('#sm-dist').textContent = 'FINDING THE ROUTE'; $('#sm-via').textContent = '';
     const o = origin(); if (!o) { $('#sm-time').textContent = '--'; $('#sm-dist').textContent = 'WAITING FOR GPS'; return; }
     let rt = null; try { rt = await window.Nav.route({ lat: o.lat, lng: o.lng }, it); } catch (_) {}
@@ -382,11 +398,36 @@
       S.map.map.fitBounds(b, { padding: { top: sum.offsetHeight + 60, bottom: 150, left: 50, right: 70 }, duration: 800, maxZoom: 16, pitch: 0, bearing: 0 });
     } catch (_) {}
   }
-  function closeSum(restore) { X.pending = null; sum.hidden = true; document.body.classList.remove('sr-sumon'); if (restore) { restoreMapRoute(); S.camFree = false; try { V.applyCam(true); } catch (_) {} } }
+  function closeSum(restore) { clearTimeout(X.sumT); X.pending = null; sum.hidden = true; document.body.classList.remove('sr-sumon'); if (restore) { restoreMapRoute(); S.camFree = false; try { V.applyCam(true); } catch (_) {} } }
   $('#sm-cancel').onclick = () => { tap(); closeSum(true); };
+  /* The whole ride at roll-out: name, distance, time, stops. START begins turn-by-turn to the first stop. When directions
+     are already running (a practice run drives itself) it is for reading only and goes away by itself. */
+  X.trip = (t, o) => {
+    o = o || {}; if (!t || !t.pts || t.pts.length < 2) return false;
+    if (X.open) show(false);
+    const it = { trip: t, o }, nx = o.next || t.pts[1], stops = t.pts.filter((p) => p.k === 'p').length;
+    X.pending = it; sum.hidden = false; document.body.classList.add('sr-sumon'); sumMode({ trip: true, info: o.info });
+    $('#sm-kick').textContent = 'RIDE TRIP'; $('#sm-name').textContent = t.name; $('#sm-addr').textContent = t.pts[0].label + ' → ' + t.pts[t.pts.length - 1].label;
+    $('#sm-time').textContent = mins(t.duration); $('#sm-dist').textContent = fmt(t.distance) + ' · ' + (stops ? stops + (stops === 1 ? ' STOP' : ' STOPS') : 'NO STOPS');
+    $('#sm-via').textContent = o.info ? 'Directions are running.' : 'First leg: ' + nx.label; rideBlock(t, o.info ? null : nx);
+    if (o.info) X.sumT = setTimeout(() => { if (X.pending === it) closeSum(false); }, 9000);
+    else { try { S.map.setRoute({ type: 'LineString', coordinates: t.coords }); const b = new maplibregl.LngLatBounds(); t.coords.forEach((c) => b.extend(c)); S.camFree = true; S.map.map.fitBounds(b, { padding: { top: sum.offsetHeight + 60, bottom: 150, left: 50, right: 70 }, duration: 800, maxZoom: 16, pitch: 0, bearing: 0 }); } catch (_) {} }
+    return true;
+  };
+  X.preview = (it) => go(it);
+  // arrival flags
+  let arrT = 0;
+  X.arrived = (label) => { clearTimeout(arrT); $('#af-where').textContent = String(label || '').toUpperCase(); arr.hidden = false; arr.classList.remove('go'); void arr.offsetWidth; arr.classList.add('go'); arrT = setTimeout(() => { arr.hidden = true; arr.classList.remove('go'); }, 5200); };
+  window.addEventListener('viciniti:arrived', (e) => X.arrived(e.detail && e.detail.label));
   $('#sm-start').onclick = async () => {
     const it = X.pending; if (!it) return; tap(); closeSum(false);
-    const t = { lat: it.lat, lng: it.lng, label: it.name, kind: it.kind === 'poi' ? 'poi' : 'search' };
+    if (it.trip) {   // the ride's first leg
+      if (it.o.info) return;
+      const nx = it.o.next || it.trip.pts[1];
+      try { await V.setTarget({ lat: nx.lat, lng: nx.lng, label: String(nx.label).toUpperCase(), kind: 'route' }); } catch (e) { console.warn('trip', e); return toast('Couldn’t start directions. Try again.'); }
+      S.camFree = false; try { V.applyCam(true); } catch (_) {} tick(); return;
+    }
+    const t = it.t || { lat: it.lat, lng: it.lng, label: it.name, kind: it.kind === 'poi' ? 'poi' : 'search' };
     if (!inRide()) {
       // directions run inside a ride session, so start a solo one
       const jr = document.getElementById('btn-just-ride'); if (!jr) return toast('Start a ride to get directions');
@@ -396,11 +437,13 @@
       if (last && !(S.me && S.me.lat != null)) S.me = last; else toast('GETTING YOUR POSITION…', 2500);
       if (!(await until(() => S.me && S.me.lat != null && S.map, 20000))) return toast('No GPS fix yet. Open search and try again once you’re located.', 4000);
     }
-    try { await V.setTarget(t, { share: true }); } catch (e) { console.warn('directions', e); return toast('Couldn’t start directions. Try again.'); }
+    try { await V.setTarget(t, it.t ? (it.o || {}) : { share: true }); } catch (e) { console.warn('directions', e); return toast('Couldn’t start directions. Try again.'); }
     S.camFree = false; try { V.applyCam(true); } catch (_) {}
     tick();
   };
   function tick() {
+    // the roll-out trip card closes by itself once the rider is clearly moving (it must never sit over the map on the road)
+    if (X.pending && X.pending.trip && !X.pending.o.info) { X.mv = S.me && S.me.speed > 4 ? (X.mv || 0) + 1 : 0; if (X.mv >= 6) { X.mv = 0; closeSum(true); toast('TRIP SUMMARY CLOSED', 2000); } } else X.mv = 0;
     const T = S.target, on = !!T && inRide() && !document.body.classList.contains('rd-rc');
     nav.hidden = !on; document.body.classList.toggle('sr-navon', on);
     if (!on) { X.eta = null; document.documentElement.style.removeProperty('--nav-h'); return; }

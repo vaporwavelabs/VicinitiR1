@@ -122,9 +122,9 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   // ---------- F. Just Ride ----------
   await pg.evaluate(() => document.getElementById('btn-just-ride').click()); await pg.waitForTimeout(5000);
   const jr = { s: await st(pg), head: await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' ')), cluster: await box(pg, '#cluster-wrap'), canv: await pg.evaluate(() => document.querySelectorAll('#map canvas').length) };
-  check('Just Ride starts on the same map with the ride header', jr.s.scr === 'ride' && jr.s.state === 'peek' && /JUST RIDE/.test(jr.head) && /TRIP/.test(jr.head) && /MENU/.test(jr.head) && jr.canv === 1, jr.head);
-  const sosPos = { sos: await box(pg, '#u2-sos'), sr: await box(pg, '#sr-btn') };
-  check('SOS sits top left, directly above the search button', sosPos.sos.shown && sosPos.sr.shown && sosPos.sos.x === sosPos.sr.x && sosPos.sos.y < 30 && sosPos.sr.y >= sosPos.sos.y + sosPos.sos.h + 6, sosPos);
+  check('Just Ride starts on the same map with the ride header', jr.s.scr === 'ride' && jr.s.state === 'peek' && /JUST RIDE/.test(jr.head) && /TRIP/.test(jr.head) && /SOS/.test(jr.head) && !/MENU/.test(jr.head) && jr.canv === 1, jr.head);
+  const sosPos = { sw: await box(pg, '#u2-sosw'), sr: await box(pg, '#sr-btn') };
+  check('the SOS switch is in the black bar on the right; search has the top left corner', sosPos.sw.shown && sosPos.sr.shown && sosPos.sw.x > VP.width / 2 && sosPos.sw.h >= 44 && sosPos.sr.y < 30, sosPos);
   check('old gauge cluster is gone', !jr.cluster || !jr.cluster.shown);
   await pg.click('#sh-grip'); await pg.waitForTimeout(900);
   const menu = { nav: await box(pg, '#nav-q'), sheet: await box(pg, '#sheet') };
@@ -140,7 +140,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   ({ ctx, pg, errs, bad } = await open(browser, VP));
   await pg.click('#btn-demo'); await pg.waitForTimeout(8000);
   const demo = { s: await st(pg), riders: await pg.evaluate(() => __V.S.members.size), head: await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' ')), markers: await pg.evaluate(() => document.querySelectorAll('#map .maplibregl-marker').length) };
-  check('demo ride: header shows speed, ride name, riders, trip; SOS button is up', demo.s.scr === 'ride' && /\d+ (MPH|KM\/H)/.test(demo.head) && /5 RIDERS/.test(demo.head) && /TRIP/.test(demo.head) && (await box(pg, '#u2-sos')).shown, demo.head);
+  check('demo ride: header shows speed, ride name, riders, trip; SOS button is up', demo.s.scr === 'ride' && /\d+ (MPH|KM\/H)/.test(demo.head) && /5 RIDERS/.test(demo.head) && /TRIP/.test(demo.head) && (await box(pg, '#u2-sosw')).shown, demo.head);
   check('demo ride: rider markers on the map', demo.markers >= 5, { markers: demo.markers });
   const sp1 = await pg.evaluate(() => [document.getElementById('u2-spd').textContent, __V.S.trip]); await pg.waitForTimeout(4000);
   const sp2 = await pg.evaluate(() => [document.getElementById('u2-spd').textContent, __V.S.trip]);
@@ -156,10 +156,13 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   await pg.click('#rl-rc'); await pg.waitForTimeout(1800);
   const rc2 = { s: await st(pg), on: await pg.evaluate(() => Radial.on), free: await pg.evaluate(() => __V.S.camFree) };
   check('roll call button again returns to the ride', rc2.s.scr === 'ride' && !rc2.on && !rc2.free && rc2.s.state === 'peek', rc2);
-  await pg.click('#u2-sos'); await pg.waitForTimeout(700);
-  check('SOS opens the slide-to-confirm control', (await box(pg, '#sos-slider')).shown, await box(pg, '#sos-slider'));
+  await pg.evaluate(() => { window.__out = []; Sos.out = (h) => window.__out.push(h); });   // nothing in this walk-through can dial
+  await pg.click('#u2-sosw'); await pg.waitForTimeout(700);
+  const sm = await pg.evaluate(() => ({ menu: !document.getElementById('sos-menu').hidden, slide: document.querySelector('#so-track span').textContent, opts: Array.from(document.querySelectorAll('#sos-menu [data-so]')).map((x) => x.dataset.so).join(), on: document.getElementById('u2-sosw').getAttribute('aria-checked') }));
+  check('the SOS switch opens the SOS menu: slide to call 911, then I’M LOST, WAIT FOR ME, MECHANICAL ISSUE, CALL EMERGENCY CONTACT', sm.menu && sm.slide === 'SLIDE TO CALL 911' && sm.opts === 'lost,wait,mech,contact' && sm.on === 'true', sm);
   await pg.screenshot({ path: SHOTS + '/full-sos.png' });
-  await pg.evaluate(() => { document.getElementById('sos-slider').hidden = true; });
+  await pg.click('#u2-sosw'); await pg.waitForTimeout(500);
+  check('switching it off closes the menu and nothing was called', await pg.evaluate(() => document.getElementById('sos-menu').hidden && window.__out.length === 0 && !__V.S.sos));
   await pg.click('#sh-grip'); await pg.waitForTimeout(900);
   const dm = await pg.evaluate(() => ['#btn-stop', '#btn-riders', '#btn-rollcall', '#nav-q'].map((q) => { const e = document.querySelector(q); const r = e && e.getBoundingClientRect(); return !!r && r.width > 0 && !e.disabled; }));
   check('demo ride: expanded sheet has riders, roll call, navigate, Stop/Leave', dm.every(Boolean), dm);

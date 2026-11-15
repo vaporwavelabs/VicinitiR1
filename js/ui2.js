@@ -51,10 +51,6 @@
     sl.addEventListener('click', (e) => { if (e.target === sl) { const c = $('#sos-cancel'); if (c) c.click(); } });
   })();
 
-  /* SOS button: top left, above the search button, whenever a ride is running */
-  const sosb = document.createElement('button'); sosb.type = 'button'; sosb.id = 'u2-sos'; sosb.textContent = 'SOS'; sosb.setAttribute('aria-label', 'Send SOS');
-  sosb.onclick = () => { tap(); const b = $('#btn-sos'); if (b) b.click(); };
-  dev.appendChild(sosb);
 
   /* units + header */
   const unit = () => (S.units === 'kmh' ? 'KM/H' : 'MPH');
@@ -64,8 +60,10 @@
   const rcMode = (n) => n === 'rollcall' && !!S.ride && !S.solo;
   function head(n) {
     if (n === 'home' || n === 'ride' || rcMode(n)) {
-      H.innerHTML = `<div class='u2h'><b class='u2spd' id='u2-spd'>--</b><span class='u2u' id='u2-u'>${unit()}</span><div class='u2meta'><b id='u2-t'></b><small id='u2-s'></small></div>` + `<button type='button' class='u2pill' id='u2-go'>${n === 'ride' ? 'MENU' : 'RIDE'}</button></div>`;
+      H.innerHTML = `<div class='u2h'><b class='u2spd' id='u2-spd'>--</b><span class='u2u' id='u2-u'>${unit()}</span><div class='u2meta'><b id='u2-t'></b><small id='u2-s'></small></div>` + (n === 'home' ? `<button type='button' class='u2pill' id='u2-go'>RIDE</button>` : `<button type='button' class='u2sos' id='u2-sosw' role='switch' aria-checked='false' aria-label='SOS menu'><span>SOS</span><i></i></button>`) + `</div>`;
+      // home: RIDE opens the menu. In a ride the button is the SOS switch; the menu opens by pulling the bar up or tapping it.
       const g = $('#u2-go'); if (g) g.onclick = () => toggle();
+      const sw = $('#u2-sosw'); if (sw) { sw.onclick = () => { tap(); if (window.Sos) window.Sos.toggle(); else { const b = $('#btn-sos'); if (b) b.click(); } }; if (window.Sos) window.Sos.paint(); }
     } else {
       H.innerHTML = `<div class='u2h u2g'><b class='u2ttl'>${TTL[n] || String(n).toUpperCase()}</b><button type='button' class='u2x' id='u2-x' aria-label='Close'>✕</button></div>`;
       $('#u2-x').onclick = () => { tap(); V.go(S.startedAt && (S.ride || S.solo) ? 'ride' : 'home'); };
@@ -140,6 +138,7 @@
     applyH(h, anim !== false);
   }
   function toggle() { tap(); setState(U.state === 'peek' ? 'open' : 'peek'); }
+  U.toggle = toggle; U.setState = (st, anim) => setState(st, anim);
   function refreshMenu() { try { const b = $('#btn-menu'); if (b) b.click(); } catch (_) {} }
   let drag = null;
   const down = (e) => { if (e.target.closest('button,input,a,select,textarea,label')) return; drag = { y: e.clientY, h: sh.offsetHeight, t: Date.now(), moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} };

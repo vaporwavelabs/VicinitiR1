@@ -124,7 +124,7 @@ const path = require('path');
   check('WHITE 3D look: gray ground, white 3D buildings, solid thick lime route', clay.join() === '#c8c8c6,#b6d64a,24,,#fbfbfa', clay);
   await shot('look-clay');
   await pg.click('#sr-stop'); await pg.waitForTimeout(1500);
-  check('the ✕ ends directions and the banner and buttons go back', await pg.evaluate(() => !__V.S.target && document.getElementById('sr-nav').hidden && !window.Search.eta && Math.round(document.querySelector('#u2-sos').getBoundingClientRect().top) === 12 && Math.round(document.querySelector('#sr-btn').getBoundingClientRect().top) === 70));
+  check('the ✕ ends directions and the banner and buttons go back', await pg.evaluate(() => !__V.S.target && document.getElementById('sr-nav').hidden && !window.Search.eta && !document.querySelector('#u2-sos') && Math.round(document.querySelector('#sr-btn').getBoundingClientRect().top) === 12));
   check('no page errors', errs.length === 0, errs);
   await b.close();
   if (results.includes(false)) process.exit(1);

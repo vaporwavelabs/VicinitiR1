@@ -873,7 +873,7 @@
   function rideRow(n) { if (!S.ride || !n || n.id !== S.ride.id) return; const was = S.ride.status; S.ride = n; syncDest(); if ($('.screen.active')?.dataset.screen === 'lobby') renderLobby(); if (n.status === 'cancelled') { toast('This ride was cancelled by the host', 5000); say('Ride cancelled'); } if (was !== 'live' && n.status === 'live') { fx('start'); startRideUI(); if (!(window.Waves && Waves.holding())) rideStartedCue(); } if (n.status === 'ended') showEnd(); }
   function onEvent(e) {
     const who = nameOf(e.user_id);
-    if (e.type === 'sos') { S.sos = e; $('#led-sos').classList.add('bad'); const k = e.payload?.crash || e.payload?.kind === 'crash' ? 'rider_down' : e.payload?.kind === 'medical' ? 'medical' : 'sos'; cue(k, e.payload?.crash ? 'Possible crash. ' + who + ' may be down' : 'S O S from ' + who, { then: who }); showEmergency(e); }
+    if (e.type === 'sos') { S.sos = e; $('#led-sos').classList.add('bad'); const own911 = e.user_id === S.user?.id && e.payload?.call911; if (!own911) { const k = e.payload?.crash || e.payload?.kind === 'crash' ? 'rider_down' : e.payload?.kind === 'medical' ? 'medical' : 'sos'; cue(k, e.payload?.crash ? 'Possible crash. ' + who + ' may be down' : e.payload?.call911 ? 'Emergency. ' + who + ' is calling 9 1 1' : 'S O S from ' + who, { then: who }); showEmergency(e); } }
     if (e.type === 'sos_cleared') { S.sos = null; $('#led-sos').classList.remove('bad'); toast('SOS cleared'); if ($('.screen.active')?.dataset.screen === 'emergency') go('ride'); }
     if (e.type === 'roll_call') { S.rollcall = e; S.responses.clear(); if (e.user_id !== S.user?.id) { cue('roll_call', 'Roll call'); go('rollcall'); } renderRollcall(); }
     if (e.type === 'ride_ready') { S.launch.leaderReady = true; if (e.user_id !== S.user?.id) { say('Leader is ready'); toast('Leader is ready. Tap READY', 4000); if ($('.screen.active')?.dataset.screen !== 'ride') startRideUI(); } launchTick(); }
@@ -1499,11 +1499,61 @@
     if (T.kind === 'leader') { const lp = S.positions.get(leaderId()); if (lp) { T.lat = lp.lat; T.lng = lp.lng; S.map?.setTarget && S.map.setTarget(lp.lat, lp.lng, 'LEADER'); } if (!S.nav || Date.now() - S.navLast > 3000) { S.navLast = Date.now(); const rt = Nav.direct(S.me, T); S.nav = Nav.Session(rt, S.units); S.map?.setRoute && S.map.setRoute(rt.geometry); } }
     if (!S.nav) { if (!S.navBusy && Date.now() - S.navLast > 8000) navRoute(); return; }
     const I = S.navInfo = S.nav.update(S.me.lat, S.me.lng, S.me.speed || 0);
-    if (I.prompt) cue(window.Piper ? Piper.navKey(I.step, I.toNext) : null, I.prompt, { pre: 'turn' });
-    if (I.arrived && !T.reached && T.kind !== 'leader') { T.reached = true; say('Target reached.', { pre: 'arrive' }); }
+    // the recorded voice pack only has the far call-out ("in 1000 feet, turn left"); "Prepare to turn" and "Turn now" are spoken lines
+    if (I.prompt) cue(I.phase === 'far' && window.Piper ? Piper.navKey(I.step, I.toNext) : null, I.prompt, { pre: 'turn' });
+    if (I.arrived && !T.reached && T.kind !== 'leader') { T.reached = true; arrivedAt(T); }
     if (!navigator.onLine || S.navBusy || T.kind === 'leader' || T.kind === 'sim') return;
     if (I.off && Date.now() - S.navLast > 15000) navRoute('reroute');
     else if (S.nav.rt.direct && Date.now() - S.navLast > 30000) navRoute();
+  }
+  // arrival: the line is spoken, the finish-line flags wave (js/search.js draws them), and a planned ride offers its next leg
+  function arrivedAt(T) {
+    say('You have arrived at your destination.', { pre: 'arrive' });
+    try { window.dispatchEvent(new CustomEvent('viciniti:arrived', { detail: { label: T.label || T.addr || '', kind: T.kind, lat: T.lat, lng: T.lng } })); } catch (_) {}
+    tripNext(T);
+  }
+  /* ---------- the ride's planned trip: start, stops, finish, with distance, time and the road line ---------- */
+  const TRIP = { key: '', val: null };
+  function ridePts(r) {
+    r = r || S.ride; const pts = []; if (!r) return pts;
+    if (r.meeting_lat != null) pts.push({ k: 's', lat: r.meeting_lat, lng: r.meeting_lng, label: r.meeting_label || 'Meet spot' });
+    (r.route_stops || []).forEach((s, i) => { if (s && s.lat != null) pts.push({ k: 'p', lat: s.lat, lng: s.lng, label: s.label || s.name || 'Stop ' + (i + 1) }); });
+    if (r.end_lat != null) pts.push({ k: 'e', lat: r.end_lat, lng: r.end_lng, label: r.end_label || 'Finish' });
+    return pts;
+  }
+  async function rideTrip() {
+    if (!S.ride || S.solo) return null;
+    const pts = ridePts(); if (pts.length < 2 || (pts.length === 2 && Geo.distanceMeters(pts[0].lat, pts[0].lng, pts[1].lat, pts[1].lng) < 30)) return null;
+    const key = (S.ride.id || '') + '|' + pts.map((p) => p.lat.toFixed(5) + ',' + p.lng.toFixed(5)).join(';');
+    if (TRIP.key === key && TRIP.val) return TRIP.val;
+    let r = null;
+    if (navigator.onLine !== false) { try {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+      const j = await (await fetch('https://router.project-osrm.org/route/v1/driving/' + pts.map((p) => p.lng.toFixed(5) + ',' + p.lat.toFixed(5)).join(';') + '?overview=full&geometries=geojson', { signal: ctl.signal })).json(); clearTimeout(to);
+      const g = j && j.routes && j.routes[0]; if (g && g.geometry && g.geometry.coordinates.length > 1) r = { coords: g.geometry.coordinates, distance: g.distance, duration: g.duration, road: true };
+    } catch (_) {} }
+    if (!r) { let d = 0; for (let i = 1; i < pts.length; i++) d += Geo.distanceMeters(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng); r = { coords: pts.map((p) => [p.lng, p.lat]), distance: d, duration: d / 13.4, road: false }; }
+    const v = { name: S.ride.name || 'Group Ride', pts, distance: r.distance, duration: r.duration, coords: r.coords, road: r.road };
+    if (r.road) { TRIP.key = key; TRIP.val = v; }
+    return v;
+  }
+  // Every navigation the rider starts shows the trip summary first (time, distance, arrival, the route on the map, and the
+  // ride's plan). Nothing starts until START. Following the leader is a live line, not a trip, so it starts at once.
+  function navTo(t, o) {
+    if (!window.Search || !Search.preview || t.kind === 'leader') return setTarget(t, o);
+    return Search.preview({ lat: t.lat, lng: t.lng, name: t.label || 'DESTINATION', sub: t.sub || '', t, o: o || {}, kicker: t.kind === 'meet' ? 'TRIP TO THE MEET SPOT' : t.kind === 'route' ? 'RIDE TRIP · NEXT LEG TO' : 'DIRECTIONS TO' });
+  }
+  // at roll-out: the whole ride on one card. With directions already running it is for reading only.
+  function tripCard() {
+    if (!S.ride || S.solo || (S.demo && !S.sim) || !window.Search || !Search.trip) return;   // the plain demo has no plan; a practice run does
+    rideTrip().then((t) => { if (!t || !S.ride || S.ride.status !== 'live') return; S.tripAt = 0; Search.trip(t, { info: !!S.target || !!S.sim, next: t.pts[1] }); }).catch(() => {});
+  }
+  // reached a point of the plan: remember it and, after the flags, offer the next leg
+  function tripNext(T) {
+    if (!S.ride || S.solo || !T || T.kind !== 'route') return;
+    const pts = ridePts(), i = pts.findIndex((p) => Math.abs(p.lat - T.lat) < 1e-5 && Math.abs(p.lng - T.lng) < 1e-5); if (i < 0) return;
+    S.tripAt = i; const nx = pts[i + 1]; if (!nx) return;
+    setTimeout(() => { if (S.ride && S.target === T && S.ride.status === 'live') navTo({ lat: nx.lat, lng: nx.lng, label: String(nx.label).toUpperCase(), kind: 'route' }); }, 6000);
   }
   function shareDest(t) {
     const g = { type: 'Feature', properties: { dest: { lat: t.lat, lng: t.lng, label: t.label || t.addr || 'Destination' } }, geometry: { type: 'LineString', coordinates: [] } };
@@ -1525,12 +1575,12 @@
   const navSearch = async () => {
     const q = $('#nav-q').value.trim(); if (!q) return; const box = $('#nav-res'); box.innerHTML = '<div class="dim">Searching…</div>';
     try { const res = await Nav.search(q, S.me); box.innerHTML = res.length ? '' : '<div class="dim">No places found. Try a street address or a business name.</div>';
-      res.forEach((r) => { const b = document.createElement('button'); b.className = 'mn-hit'; b.innerHTML = `<b>${esc(r.short)}</b><small>${esc(r.name)}</small>`; b.onclick = () => { box.innerHTML = ''; $('#nav-q').value = ''; menu(false); setTarget({ lat: r.lat, lng: r.lng, label: r.short, kind: 'search' }, { share: true }); S.map?.showBoth && S.map.showBoth(r.lat, r.lng); }; box.appendChild(b); });
+      res.forEach((r) => { const b = document.createElement('button'); b.className = 'mn-hit'; b.innerHTML = `<b>${esc(r.short)}</b><small>${esc(r.name)}</small>`; b.onclick = () => { box.innerHTML = ''; $('#nav-q').value = ''; menu(false); navTo({ lat: r.lat, lng: r.lng, label: r.short, kind: 'search' }, { share: true }); S.map?.showBoth && S.map.showBoth(r.lat, r.lng); }; box.appendChild(b); });
     } catch (e) { box.innerHTML = '<div class="dim">Search needs a connection. Check your signal and try again.</div>'; }
   };
   $('#nav-go').onclick = navSearch;
   $('#nav-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); navSearch(); } });
-  $('#nav-meet').onclick = () => { menu(false); setTarget({ lat: S.ride.meeting_lat, lng: S.ride.meeting_lng, label: S.ride.meeting_label || 'MEET SPOT', kind: 'meet' }); };
+  $('#nav-meet').onclick = () => { menu(false); navTo({ lat: S.ride.meeting_lat, lng: S.ride.meeting_lng, label: S.ride.meeting_label || 'MEET SPOT', kind: 'meet' }); };
   $('#nav-lead').onclick = () => { const lp = S.positions.get(leaderId()); if (!lp) { toast('Leader position not available yet'); return; } menu(false); setTarget({ lat: lp.lat, lng: lp.lng, label: 'LEADER', kind: 'leader' }); cue('following', 'Tracking leader.'); };
   $('#nav-clear').onclick = () => { const host = S.ride && S.ride.host_id === S.user?.id && S.ride.route_geojson?.properties?.dest; setTarget(null); if (host && !S.demo) { S.ride.route_geojson = null; sb.from('rides').update({ route_geojson: null }).eq('id', S.ride.id).then(() => {}, () => {}); } say('Target cleared.'); };
   // menu sheet
@@ -1539,7 +1589,7 @@
     const w = $('#nav-route'), r = S.ride; if (!w) return; const pts = [];
     if (r) { (r.route_stops || []).forEach((s, i) => { if (s.lat != null) pts.push({ lat: s.lat, lng: s.lng, label: s.label || s.name || 'Stop ' + (i + 1), btn: `${i + 1} ${kindIcon(s.kind)} ${s.label || s.name || 'Stop'}` }); }); if (r.end_lat != null) pts.push({ lat: r.end_lat, lng: r.end_lng, label: r.end_label || 'RIDE END', btn: '🏁 ' + (r.end_label || 'RIDE END') }); }
     w.hidden = !pts.length; w.innerHTML = pts.length ? '<small>PLANNED ROUTE</small>' + pts.map((p, i) => `<button class="key small" data-rt="${i}">${escH(p.btn)}</button>`).join('') : '';
-    w.querySelectorAll('[data-rt]').forEach((b) => (b.onclick = () => { const p = pts[+b.dataset.rt]; menu(false); setTarget({ lat: p.lat, lng: p.lng, label: p.label.toUpperCase(), kind: 'route' }); }));
+    w.querySelectorAll('[data-rt]').forEach((b) => (b.onclick = () => { const p = pts[+b.dataset.rt]; menu(false); navTo({ lat: p.lat, lng: p.lng, label: p.label.toUpperCase(), kind: 'route' }); }));
   }
   $('#btn-menu').onclick = () => { renderNavNote(); renderNavRoute(); $('#nav-meet').hidden = !S.ride || S.ride.meeting_lat == null; $('#nav-lead').hidden = !S.ride || S.solo || leaderId() === S.user?.id; $('#btn-stop').textContent = S.solo ? 'STOP & SAVE RIDE' : S.ride?.host_id === S.user?.id ? 'STOP / END RIDE' : 'LEAVE RIDE'; menu(true); fx('tap'); };
   $('#mn-close').onclick = $('#menu-bg').onclick = () => menu(false);
@@ -1600,28 +1650,31 @@
   function renderRiders() { const el = $('#rd-list'); if (!el) return; el.innerHTML = ''; let t = 0; for (const m of S.members.values()) { if (m.status === 'left') continue; t++; el.appendChild(memberRow(m, false)); } $('#rd-count').textContent = t + ' riders'; }
 
   /* SOS slider */
-  $('#btn-sos').onclick = () => { if (S.solo) return go('emergency'); $('#sos-slider').hidden = false; };
+  $('#btn-sos').onclick = () => { if (window.Sos) return window.Sos.show(); if (S.solo) return go('emergency'); $('#sos-slider').hidden = false; };
   $('#sos-cancel').onclick = () => { $('#sos-slider').hidden = true; $('#sos-knob').style.left = '4px'; };
   (() => { const k = $('#sos-knob'); let x0 = null; k.addEventListener('pointerdown', (e) => { x0 = e.clientX; k.setPointerCapture(e.pointerId); });
     k.addEventListener('pointermove', (e) => { if (x0 == null) return; const w = k.parentElement.clientWidth - k.offsetWidth - 8; const dx = Math.max(0, Math.min(w, e.clientX - x0)); k.style.left = 4 + dx + 'px'; if (dx >= w - 4) { x0 = null; sendSOS(); } });
     k.addEventListener('pointerup', () => { x0 = null; k.style.left = '4px'; }); })();
   async function sendSOS(pl) {
-    const payload = pl && pl.crash ? { crash: true, g: pl.g || null } : {};
+    const payload = pl && pl.crash ? { crash: true, g: pl.g || null } : pl && pl.call911 ? { call911: true } : {};
     $('#sos-slider').hidden = true; $('#sos-knob').style.left = '4px'; $('#led-sos').classList.add('bad');
     const e = { ride_id: S.ride?.id, user_id: S.user?.id, type: 'sos', lat: S.me?.lat, lng: S.me?.lng, payload }; S.sos = e;
-    if (!S.demo) { await event('sos', payload); await setStatus('distress'); }
-    navigator.vibrate && navigator.vibrate([200, 100, 200]); showEmergency(e);
+    navigator.vibrate && navigator.vibrate([200, 100, 200]);
+    if (!(pl && pl.card)) showEmergency(e);      // a 911 call shows its own card (js/sos.js)
+    // the riders are told (a solo ride has no one to tell; a practice run sends nothing)
+    if (!S.demo && S.ride && !S.solo) { try { await event('sos', payload); await setStatus('distress'); } catch (er) { console.warn('sos', er); } }
+    return e;
   }
   function showEmergency(e) {
     const m = S.members.get(e.user_id); const p = m?.profile || (e.user_id === S.user?.id ? S.profile : null);
-    const ttl = $('[data-screen=emergency] .lcd-title'); if (ttl) ttl.textContent = e.payload?.crash ? 'CRASH ALERT' : 'SOS';
+    const ttl = $('[data-screen=emergency] .lcd-title'); if (ttl) ttl.textContent = e.payload?.crash ? 'CRASH ALERT' : e.payload?.call911 ? 'SOS · 911 CALLED' : 'SOS';
     go('emergency'); $('#em-who').textContent = (nameOf(e.user_id) + (e.user_id === S.user?.id ? ' (you)' : '')).toUpperCase();
     $('#em-dist').textContent = S.me && e.lat ? fmtDist(Geo.distanceMeters(S.me.lat, S.me.lng, e.lat, e.lng)) : '—';
     $('#em-contact').textContent = p?.emergency_contact_name ? p.emergency_contact_name + ' ' + (p.emergency_contact_phone || '') : '—'; $('#em-med').textContent = p?.medical_notes || '—';
     $('#btn-navigate').onclick = () => e.lat && window.open(`https://maps.apple.com/?daddr=${e.lat},${e.lng}`, '_blank'); $('#btn-call911').onclick = () => (location.href = 'tel:911');
     $('#btn-sos-clear').hidden = !(e.user_id === S.user?.id || S.ride?.host_id === S.user?.id);
   }
-  $('#btn-sos-clear').onclick = async () => { S.sos = null; $('#led-sos').classList.remove('bad'); if (!S.demo) { await event('sos_cleared'); await setStatus('synced'); } go('ride'); };
+  $('#btn-sos-clear').onclick = async () => { S.sos = null; $('#led-sos').classList.remove('bad'); if (!S.demo && S.ride && !S.solo) { try { await event('sos_cleared'); await setStatus('synced'); } catch (er) { console.warn('sos clear', er); } } go('ride'); };
 
 
   /* ---------- JUST RIDE (solo: record + stats, no group) ---------- */
@@ -1679,10 +1732,11 @@
   }
 
   /* ---------- profile ---------- */
-  function fillProfile() { const p = S.profile || {}; S.pfAv = p.avatar ?? null; $('#pf-av').setAttribute('style', avStyle(S.pfAv)); avatarGrid($('#pf-avatars'), S.pfAv, (i) => { S.pfAv = i; $('#pf-av').setAttribute('style', avStyle(i)); }); updatePushUI(S.pushOn); $('#pf-name').value = p.display_name || ''; $('#pf-ecn').value = p.emergency_contact_name || ''; $('#pf-ecp').value = p.emergency_contact_phone || ''; $('#pf-med').value = p.medical_notes || ''; $$('#pf-vehicle button').forEach((b) => b.classList.toggle('on', b.dataset.v === (p.vehicle_class || 'motorbike'))); }
+  function fillProfile() { const p = S.profile || {}; S.pfAv = p.avatar ?? null; $('#pf-av').setAttribute('style', avStyle(S.pfAv)); avatarGrid($('#pf-avatars'), S.pfAv, (i) => { S.pfAv = i; $('#pf-av').setAttribute('style', avStyle(i)); }); updatePushUI(S.pushOn); $('#pf-name').value = p.display_name || ''; { let ph = ''; try { ph = localStorage.getItem('myPhone') || ''; } catch (_) {} $('#pf-phone').value = ph; } $('#pf-ecn').value = p.emergency_contact_name || ''; $('#pf-ecp').value = p.emergency_contact_phone || ''; $('#pf-med').value = p.medical_notes || ''; $$('#pf-vehicle button').forEach((b) => b.classList.toggle('on', b.dataset.v === (p.vehicle_class || 'motorbike'))); }
   $$('#pf-vehicle button').forEach((b) => (b.onclick = () => $$('#pf-vehicle button').forEach((x) => x.classList.toggle('on', x === b))));
   $('#btn-save-profile').onclick = async () => {
     const row = { id: S.user.id, display_name: $('#pf-name').value.trim() || 'Rider', vehicle_class: $('#pf-vehicle .on').dataset.v, emergency_contact_name: $('#pf-ecn').value.trim() || null, emergency_contact_phone: $('#pf-ecp').value.trim() || null, medical_notes: $('#pf-med').value.trim() || null, avatar: S.pfAv, onboarded: true, updated_at: new Date().toISOString() };
+    try { localStorage.setItem('myPhone', $('#pf-phone').value.trim()); } catch (_) {}   // own number: kept on this phone only, for the 911 details
     const { error } = await sb.from('profiles').upsert(row); $('#pf-err').textContent = error ? error.message : ''; if (!error) { S.profile = row; setTopAvatar(); fx('done'); toast('Profile saved'); const t = S.backTo; S.backTo = null; go(t && (S.ride || S.solo) ? t : 'home'); }
   };
 
@@ -1787,7 +1841,7 @@
     }, 100);
   }
   // ride rolling: "ride started", then the group radius the riders have to keep
-  function rideStartedCue() { if (S.launch.cued) return; S.launch.cued = true; cue('ride_started', 'Ride started'); const ft = S.ride?.radius_ft || 200; cue(window.Piper ? Piper.keyFt('group_radius', ft) : null, 'Group radius ' + ft + ' feet'); }
+  function rideStartedCue() { if (S.launch.cued) return; S.launch.cued = true; setTimeout(tripCard, 2200); cue('ride_started', 'Ride started'); const ft = S.ride?.radius_ft || 200; cue(window.Piper ? Piper.keyFt('group_radius', ft) : null, 'Group radius ' + ft + ' feet'); }
   async function goLive() {   // no second ride-started call when realtime already made the ride live (rideStartedCue ran there)
     const was = S.ride.status; S.launch.allChecked = S.launch.checked.size >= riderList().length;
     S.ride.status = 'live'; S.startedAt = Date.now(); rideStartedCue(); S.trip = 0; S.top = 0; S.speedSum = 0; S.speedN = 0; S.track = []; S.elev = null; S.form = { n: 0, ok: 0 };
@@ -2255,7 +2309,7 @@
         const lat = el.lat ?? el.center?.lat, lng = el.lon ?? el.center?.lon; if (lat == null) continue;
         const tg = el.tags || {}, k = poiKind(tg), nm = tg.name || POI_TYPES[k][1], div = document.createElement('div');
         div.className = 'poi'; div.textContent = POI_TYPES[k][0]; div.title = nm;
-        div.onclick = (ev) => { ev.stopPropagation(); const d = S.me ? Geo.distanceMeters(S.me.lat, S.me.lng, lat, lng) : 0; if (confirm(`${nm}\n${fmtDist(d)} away\n\nNavigate here?`)) setTarget({ kind: 'poi', lat, lng, label: nm }); };
+        div.onclick = (ev) => { ev.stopPropagation(); const d = S.me ? Geo.distanceMeters(S.me.lat, S.me.lng, lat, lng) : 0; navTo({ kind: 'poi', lat, lng, label: nm }); };
         poiMarks.push(new maplibregl.Marker({ element: div }).setLngLat([lng, lat]).addTo(m));
       }
       if (force) toast((j.elements || []).length + ' places within ' + OV.radiusMi + ' mi');
@@ -2268,7 +2322,7 @@
   if (qs.get('ride')) S.openRide = qs.get('ride');
   const pm = location.pathname.match(/^\/i\/([A-Za-z0-9]{3,8})/); if (pm) { localStorage.setItem('pendingJoin', pm[1].toUpperCase()); history.replaceState(null, '', '/'); }
   if (qs.get('join') || qs.get('ride')) history.replaceState(null, '', location.pathname + location.hash);
-  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
+  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
   boot();
 })();
 ;
