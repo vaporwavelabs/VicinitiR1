@@ -32,7 +32,7 @@
   const TEMPLATES = ['turn_left', 'turn_right', 'continue_straight', 'lead_distance', 'group_radius', 'drifting'];
   const FT = [100, 250, 300, 500, 1000, 1500, 2500];
   const KEYS = STATIC.concat(...TEMPLATES.map((b) => FT.map((d) => b + '_' + d + 'ft')));
-  const CACHE = 'viciniti-audio-v2';
+  const CACHE = 'viciniti-audio-v3';
   // 4 = SOS / medical / rider down (cuts everything off, the crash countdown too), 3 = crash countdown (js/safety.js),
   // 2 = alert, 1 = everything else, 0 = can wait. 3 and up are emergencies: always heard, MUTE cannot stop them.
   const PRIO = { sos: 4, medical: 4, rider_down: 4, hazard: 2, traffic: 2, roll_call: 2, rider_left: 2, battery_20: 2, battery_10: 2, drifting: 2, out_of_formation: 2, wave_hold: 2, ride_complete_1: 0, ride_complete_2: 0, ride_complete_3: 0 };
@@ -57,11 +57,34 @@
 
   /* ---------- loading clips (Cache API first, then the network; a 404 is remembered until we are back online) ---------- */
   const okAudio = (r) => r && r.ok && !/text\/html/i.test(r.headers.get('content-type') || '');
+  /* OLD RECORDINGS MUST NOT SURVIVE AN UPDATE.
+     New recordings get a new cache name (CACHE here, AUDIO in sw.js). But the page and the offline worker do not change at
+     the same instant: on the first load after an update this page is already new while the PREVIOUS worker still answers
+     its requests, from its own cache of the old recordings. Those answers used to be saved under the new cache name (the
+     background save runs a few seconds after start), so riders kept hearing the previous voice for good.
+     Now nothing is kept unless the worker answering this page says it serves the same recordings (it replies with its
+     cache name; an older worker does not answer). When the new worker takes over, whatever was loaded in the meantime is
+     thrown away and loaded again through it. */
+  const SWC = navigator.serviceWorker || null;
+  let swGen = 0, freshP = null;
+  const askWorker = () => new Promise((res) => {
+    const w = SWC && SWC.controller; if (!w) return res(true);                    // no worker in between: requests go to the site itself
+    let done = false; const fin = (v) => { if (!done) { done = true; res(v); } }, t = setTimeout(() => fin(false), 1500);
+    try { const ch = new MessageChannel(); ch.port1.onmessage = (e) => { clearTimeout(t); fin(e.data === CACHE); }; w.postMessage({ viciniti: 'audio?' }, [ch.port2]); } catch (_) { clearTimeout(t); fin(false); }
+  });
+  const isFresh = P.fresh = () => freshP || (freshP = askWorker());
+  if (SWC && SWC.addEventListener) SWC.addEventListener('controllerchange', () => {
+    swGen++; freshP = null;
+    // clips held in memory may be the old recordings: let go of them (never the one playing) and fetch again when needed
+    for (const [id, p] of P.clips) { P.clips.delete(id); p.then((u) => { if (u && el.src !== u) URL.revokeObjectURL(u); }); }
+    P.missing.clear();
+    try { warm(); } catch (_) {}                                                   // and save the rider's voices again, through the new worker
+  });
   async function fetchClip(u) {
-    let c = null; try { c = window.caches ? await caches.open(CACHE) : null; } catch (_) {}
+    const g = swGen; let c = null; try { c = window.caches ? await caches.open(CACHE) : null; } catch (_) {}
     const hit = c && await c.match(u); if (hit) return hit;
     const r = await fetch(u); if (!okAudio(r)) throw new Error('HTTP ' + r.status);
-    if (c) { try { await c.put(u, r.clone()); } catch (_) {} }
+    if (c && (await isFresh()) && g === swGen) { try { await c.put(u, r.clone()); } catch (_) {} }
     return r;
   }
   function clip(k, l) {
@@ -218,7 +241,8 @@
 
   /* ---------- offline: save the pack in the Cache API ---------- */
   async function save(c, u) {
-    try { if (await c.match(u)) return true; const r = await fetch(u, { cache: 'no-cache' }); if (!okAudio(r)) return false; await c.put(u, r); return true; } catch (_) { return false; }
+    // (never kept while the previous version's worker is still answering: see fetchClip)
+    try { if (await c.match(u)) return true; const g = swGen; if (!(await isFresh())) return false; const r = await fetch(u, { cache: 'no-cache' }); if (!okAudio(r) || g !== swGen) return false; await c.put(u, r); return true; } catch (_) { return false; }
   }
   // a pack's clips worth saving: not the ones it never plays (skip), and the 18+ ones only while that switch is on
   const packFiles = (id) => { const m = P.ps(id).man, x = P.explicitOn(id); return m ? [].concat(...Object.values(m.categories).map((rs) => rs.filter((r) => !r.skip && (x || !(r.explicit || r.intensity === 'explicit'))).map((r) => r.file.replace(/\.mp3$/, '')))) : []; };

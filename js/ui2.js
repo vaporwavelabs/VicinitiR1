@@ -115,13 +115,20 @@
   U.fit = fit; fit();
   const fullH = () => Math.max(peekH() + 120, Math.round(VH() * 0.48));
   const halfH = () => Math.round(VH() * 0.5);
-  const fitH = () => { if (U.screen === 'create') return halfH(); const a = $('.screen.active', B); const ch = a ? a.scrollHeight + 24 : 0; return Math.min(fullH(), peekH() + Math.max(120, ch)); };
+  /* Menus pop out. Settings (with the voice choices), profile, my rides, offline maps, join, riders, sub-groups and the ride
+     summary are things to read and choose from, not things to watch the map with, so they open over most of the screen
+     (the map shows in a dimmed strip above). Everything else keeps the map in view as before. */
+  const POP = ['settings', 'profile', 'rides', 'maps', 'join', 'riders', 'groups', 'end'];
+  const isPop = U.isPop = () => POP.includes(U.screen), popH = () => Math.round(VH() * 0.9);
+  // Settings: VOICE & LANGUAGE at the top jumps straight to the voice choices further down
+  document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('#set-voice')) return; tap(); const h = $('#st-voice-h'); if (!h) return; const top = h.getBoundingClientRect().top - B.getBoundingClientRect().top + B.scrollTop - 8; try { B.scrollTo({ top, behavior: 'smooth' }); } catch (_) { B.scrollTop = top; } });
+  const fitH = () => { if (U.screen === 'create') return halfH(); if (isPop()) return popH(); const a = $('.screen.active', B); const ch = a ? a.scrollHeight + 24 : 0; return Math.min(fullH(), peekH() + Math.max(120, ch)); };
   function applyH(h, anim) {
     h = Math.round(h);
     sh.style.transition = anim ? 'height .34s cubic-bezier(.2,.8,.2,1)' : 'none';
     sh.style.height = h + 'px';
     document.documentElement.style.setProperty('--sh-h', h + 'px');
-    document.body.classList.toggle('u2-tall', h > VH() * 0.62);
+    document.body.classList.toggle('u2-tall', h > VH() * 0.62); document.body.classList.toggle('u2-pop', isPop() && h > VH() * 0.62);
     tight(h);
   }
   // short screen with the sheet up: the side buttons would run into the top ones (profile, chat), so they step aside
@@ -142,7 +149,7 @@
   function refreshMenu() { try { const b = $('#btn-menu'); if (b) b.click(); } catch (_) {} }
   let drag = null;
   const down = (e) => { if (e.target.closest('button,input,a,select,textarea,label')) return; drag = { y: e.clientY, h: sh.offsetHeight, t: Date.now(), moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} };
-  const move = (e) => { if (!drag || U.screen === 'create') return; const dy = drag.y - e.clientY; if (Math.abs(dy) > 6) drag.moved = true; if (drag.moved) applyH(Math.min(fullH(), Math.max(peekH(), drag.h + dy)), false); };
+  const move = (e) => { if (!drag || U.screen === 'create') return; const dy = drag.y - e.clientY; if (Math.abs(dy) > 6) drag.moved = true; if (drag.moved) applyH(Math.min(isPop() ? popH() : fullH(), Math.max(peekH(), drag.h + dy)), false); };
   const up = (e) => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return toggle(); const v = (d.y - e.clientY) / Math.max(1, Date.now() - d.t), h = sh.offsetHeight; let st; if (v > 0.45) st = 'open'; else if (v < -0.45) st = 'peek'; else st = h > (peekH() + fitH()) / 2 ? 'open' : 'peek'; setState(st); };
   [G, H].forEach((el) => { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { if (drag) { drag = null; setState(U.state); } }); });
   const refit = () => { fit(); typeH(); setState(U.state, false); };

@@ -58,7 +58,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   for (const s of ['create', 'join', 'rides', 'maps', 'settings']) {
     await pg.click(`#sh-body [data-screen=home] [data-go=${s}]`); await pg.waitForTimeout(800);
     const xs = s === 'create' ? '#crw-close' : '#u2-x'; const a = await st(pg), sec = await box(pg, `#sh-body [data-screen=${s}]`), x = await box(pg, xs), sh = await box(pg, '#sheet');
-    check(s === 'create' ? 'create opens with an X on the lower half of the screen (the map shows above it)' : `${s} opens inside the sheet with an X, under half the screen`, a.scr === s && sec && sec.shown && x && x.shown && sh.h > 200 && (s === 'create' ? Math.abs(sh.h - VP.height / 2) <= 2 : sh.h < VP.height * 0.5), { sheet: sh });
+    check(s === 'create' ? 'create opens with an X on the lower half of the screen (the map shows above it)' : `${s} pops out over most of the screen with an X`, a.scr === s && sec && sec.shown && x && x.shown && sh.h > 200 && (s === 'create' ? Math.abs(sh.h - VP.height / 2) <= 2 : Math.abs(sh.h - VP.height * 0.9) <= 3 && sh.y >= VP.height * 0.08), { sheet: sh });
     if (s === 'create') {
       const steps = await pg.evaluate(() => { const n = document.getElementById('crw-next'); return { tiles: document.querySelectorAll('[data-screen=create] .crw-step').length, showing: document.querySelectorAll('[data-screen=create] .crw-step:not([hidden])').length, next: n && !n.hidden && n.textContent, dim: n && !n.classList.contains('ready') }; });
       check('create is seven tiles shown one at a time, with a dim Next button until the tile is filled in', steps.tiles === 7 && steps.showing === 1 && steps.next === 'Next' && steps.dim, steps);

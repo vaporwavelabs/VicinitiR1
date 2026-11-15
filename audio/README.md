@@ -24,7 +24,7 @@ node tests/piper.js --check     # every key in manifest.json has a file in all t
 Nothing else needs to change. If a clip is missing, the app speaks that line with the phone voice instead.
 Clips are cache-first on the phone, so a replaced clip is not picked up by itself (tapping SAVE VOICES OFFLINE again
 keeps the saved copy). After you replace any clips, bump `CACHE` in `js/piper.js` and `AUDIO` in `sw.js` together
-(now `viciniti-audio-v2`, after the G-Thang re-record; next is `-v3`): the service worker then drops the old cache and phones download the new clips.
+(now `viciniti-audio-v3`; next is `-v4`): the service worker then drops the old cache and phones download the new clips.
 `npm run test:voice` checks that the two names match.
 
 ## Extra English voice packs (Gen Z, G-Thang)

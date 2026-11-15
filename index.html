@@ -591,6 +591,7 @@
   <!-- SETTINGS -->
   <div id="ovsheet" class="ovsheet" hidden></div>
   <section data-screen="settings" class="screen">
+    <button class="key wide" id="set-voice" type="button">VOICE &amp; LANGUAGE</button>
     <button class="key wide" id="set-ov" type="button">MAP OVERLAYS &amp; NEARBY PLACES</button>
     <div class="panel form">
       <label>CLUSTER SKIN
@@ -603,14 +604,15 @@
       <label class="check"><input id="st-wake" type="checkbox" checked> KEEP SCREEN ON DURING RIDE</label>
       <label class="check"><input id="st-voice" type="checkbox" checked> VOICE ALERTS</label>
       <label class="check"><input id="st-sounds" type="checkbox" checked> SOUND &amp; HAPTIC CUES</label>
+      <h3 class="st-h" id="st-voice-h">VOICE</h3>
       <label>VOICE STYLE
         <div class="seg" id="st-vstyle"><button data-v="cyborg">CYBORG</button><button data-v="natural">NATURAL</button></div>
       </label>
       <label>VOICE LANGUAGE
         <div class="seg" id="st-vlang"><button data-l="filipino" class="on">FILIPINO</button><button data-l="spanish">ESPAÑOL</button><button data-l="english">ENGLISH</button></div>
       </label>
-      <label>VOICE PACK
-        <div class="seg" id="st-vpack"><button type="button" data-p="standard" class="on">STANDARD</button><button type="button" data-p="genz">GEN Z (ENGLISH)</button><button type="button" data-p="gthang">G-THANG (ENGLISH)</button></div>
+      <label>VOICE PACK <small class="st-sub">Tap one to hear it</small>
+        <div class="seg st-list" id="st-vpack"><button type="button" data-p="standard" class="on">STANDARD</button><button type="button" data-p="genz">GEN Z (ENGLISH)</button><button type="button" data-p="gthang">G-THANG (ENGLISH)</button></div>
       </label>
       <label id="st-vlevel-row" hidden><span id="st-vlevel-name">GEN Z</span> INTENSITY
         <div class="seg" id="st-vlevel"><button type="button" data-g="mild">MILD</button><button type="button" data-g="medium" class="on">MEDIUM</button><button type="button" data-g="brainrot">BRAINROT</button></div>
