@@ -131,7 +131,7 @@
     }
     // nothing new from the phone: a rider standing still (at the meet spot, at a light) is fine; one who was moving is in trouble (tunnel)
     function quiet() {
-      const s = S(), sp = last && last.coords && last.coords.speed, moving = (sp != null && sp > 2) || !!(s && s.me && s.me.speed > 2 && now() - (s.me.t || 0) < 60000);
+      const s = S(), fake = !!(s && (s.demo || s.sim)), sp = last && last.coords && last.coords.speed, moving = (sp != null && sp > 2) || (!fake && !!(s && s.me && s.me.speed > 2 && now() - (s.me.t || 0) < 60000));   // a simulation's speed says nothing about the real GPS
       G.checkT = now();
       if (moving) lost(); else { G.quiet = true; if (G.state === 'idle') setGps('ok'); paint(); }
     }
@@ -165,7 +165,7 @@
 
   /* dead reckoning while GPS is lost: the marker carries on along the last heading at the last speed, for up to 30 s */
   function estimate() {
-    const s = S(), f = O.lastFix && O.lastFix(); if (!s || !f) return;
+    const s = S(), f = O.lastFix && O.lastFix(); if (!s || !f || s.demo || s.sim) return;
     const c = f.coords, age = (now() - G.fixT) / 1000, sp = c.speed || (s.me && s.me.speed) || 0, hd = c.heading != null && !isNaN(c.heading) ? c.heading : s.me && s.me.heading;
     if (age > 30 || sp < 2 || hd == null) { G.est = null; document.body.classList.remove('ow-est'); return; }
     const d = sp * age, lat = c.latitude + (d * Math.cos(hd * D2R)) / 110540, lng = c.longitude + (d * Math.sin(hd * D2R)) / (111320 * Math.cos(c.latitude * D2R));

@@ -57,14 +57,14 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
 
   for (const s of ['create', 'join', 'rides', 'maps', 'settings']) {
     await pg.click(`#sh-body [data-screen=home] [data-go=${s}]`); await pg.waitForTimeout(800);
-    const a = await st(pg), sec = await box(pg, `#sh-body [data-screen=${s}]`), x = await box(pg, '#u2-x'), sh = await box(pg, '#sheet');
-    check(`${s} opens inside the sheet with an X, under half the screen`, a.scr === s && sec && sec.shown && x && x.shown && sh.h > 200 && sh.h < VP.height * 0.5, { sheet: sh });
+    const xs = s === 'create' ? '#crw-close' : '#u2-x'; const a = await st(pg), sec = await box(pg, `#sh-body [data-screen=${s}]`), x = await box(pg, xs), sh = await box(pg, '#sheet');
+    check(s === 'create' ? 'create opens with an X on the lower half of the screen (the map shows above it)' : `${s} opens inside the sheet with an X, under half the screen`, a.scr === s && sec && sec.shown && x && x.shown && sh.h > 200 && (s === 'create' ? Math.abs(sh.h - VP.height / 2) <= 2 : sh.h < VP.height * 0.5), { sheet: sh });
     if (s === 'create') {
-      const steps = await pg.evaluate(() => document.querySelectorAll('[data-screen=create] [data-step], [data-screen=create] .crw-step').length);
-      check('create keeps its step flow', steps >= 4, { steps });
+      const steps = await pg.evaluate(() => { const n = document.getElementById('crw-next'); return { tiles: document.querySelectorAll('[data-screen=create] .crw-step').length, showing: document.querySelectorAll('[data-screen=create] .crw-step:not([hidden])').length, next: n && !n.hidden && n.textContent, dim: n && !n.classList.contains('ready') }; });
+      check('create is seven tiles shown one at a time, with a dim Next button until the tile is filled in', steps.tiles === 7 && steps.showing === 1 && steps.next === 'Next' && steps.dim, steps);
       await pg.screenshot({ path: SHOTS + '/full-create.png' });
     }
-    await pg.click('#u2-x'); await pg.waitForTimeout(500);
+    await pg.click(xs); await pg.waitForTimeout(500);
     check(`X on ${s} returns to home`, (await st(pg)).scr === 'home');
     await pg.evaluate(() => { if (UI2.state === 'peek') document.getElementById('u2-go').click(); }); await pg.waitForTimeout(500);
   }

@@ -69,15 +69,6 @@ body.ui2 #sr-nav[hidden]{display:none}
 body.ui2.sr-navon #sr-btn,body.ui2.sr-navon .u2-prof{top:calc(var(--safe-t) + var(--nav-h,120px) + 18px)!important}
 
 /* trip line above the sheet */
-body.ui2 #sr-trip{position:fixed;left:12px;right:74px;bottom:calc(var(--sh-h) + 14px);z-index:24;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:8px;transition:bottom .34s cubic-bezier(.2,.8,.2,1);pointer-events:none}
-body.ui2 #sr-trip[hidden],body.ui2.u2-tall #sr-trip,body.ui2.ui2-auth #sr-trip{display:none}
-#sr-trip #sr-stop{pointer-events:auto;flex:none;display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:13px 16px;background:#e5342c;color:#fff;font:800 14px/1 'Exo 2',sans-serif;letter-spacing:.1em;
-  box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;white-space:nowrap}
-#sr-trip #sr-stop i{font-style:normal;font-size:15px}
-#sr-trip #sr-eta{min-width:0;background:#fff;color:#111;border-radius:999px;padding:13px 14px;font:800 14px/1 'Exo 2',sans-serif;letter-spacing:.04em;box-shadow:0 4px 14px rgba(0,0,0,.18);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#sr-trip #sr-eta[hidden]{display:none}
-#sr-trip #sr-eta{max-width:100%}
-body.ui2.sr-navon #recenter{bottom:calc(var(--sh-h) + 122px)}
 body.ui2.sr-navon #u2-credit{display:none}
 
 /* route summary before starting */
@@ -98,10 +89,16 @@ body.ui2 #sr-sum[hidden]{display:none}
 #sr-sum #sm-start{background:var(--v-green);color:#04130a}
 body.ui2.sr-sumon #sr-btn,body.ui2.sr-sumon .u2-prof{display:none!important}
 
-@media (min-width:720px){body.ui2 #sr-btn{left:452px}body.ui2 #sr-pan,body.ui2 #sr-sum{left:450px;max-width:460px;right:auto;width:calc(100vw - 470px)}body.ui2 #sr-nav{left:450px;right:auto;width:min(460px,calc(100vw - 470px))}body.ui2 #sr-trip{left:464px}}
+@media (min-width:720px){body.ui2 #sr-btn{left:452px}body.ui2 #sr-pan,body.ui2 #sr-sum{left:450px;max-width:460px;right:auto;width:calc(100vw - 470px)}body.ui2 #sr-nav{left:450px;right:auto;width:min(460px,calc(100vw - 470px))}}
 @media (prefers-reduced-motion:reduce){body.ui2 #sr-pan,body.ui2 #sr-sum{animation:none}}
 
 /* LAYERS tab: the map layer options (js/layers.js) inside the magnifier panel */
 #sr-pan #sr-layers[hidden],#sr-pan #sr-res[hidden]{display:none}
 #sr-pan #sr-layers{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1 1 auto}
 #sr-pan.sr-lay{max-height:min(82vh,calc(100vh - var(--safe-t) - 100px))}
+
+/* stop navigating: a round ✕ in the banner's top right corner */
+#sr-nav #sr-stop{position:absolute;right:10px;top:10px;z-index:2;width:42px;height:42px;border-radius:50%;border:2.5px solid var(--v-green-ink);background:rgba(255,255,255,.28);color:var(--v-green-ink);
+  font:900 18px/1 'Exo 2',sans-serif;display:grid;place-items:center;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#sr-nav #sr-stop:active{background:rgba(15,26,0,.18)}
+#sr-nav .sr-now{padding-right:62px}

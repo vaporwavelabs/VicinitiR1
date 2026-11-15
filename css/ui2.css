@@ -164,3 +164,18 @@ body.ui2 #toast[hidden]{display:none}
 
 /* riding solo: no group, so no roll-call radius button */
 body.ui2.solo #rail #rl-rc{display:none!important}
+
+/* navigating: time left shows where the ride name is, in the same lettering */
+.u2meta b.eta{color:var(--v-green)}
+
+/* simulation controls: in the middle column between the top buttons, under the turn banner when one is up,
+   under the roll-call countdown when that is up (it used to slide behind the banner and over the SOS button) */
+body.ui2 #sim-bar{left:68px;right:68px;transform:none;max-width:none;top:calc(var(--safe-t) + 14px);z-index:26;scrollbar-width:none}
+body.ui2 #sim-bar::-webkit-scrollbar{display:none}
+body.ui2.sr-navon #sim-bar{top:calc(var(--safe-t) + var(--nav-h,120px) + 22px)}
+body.ui2.rd-on #sim-bar,body.ui2.wv-holding #sim-bar{top:calc(var(--safe-t) + 100px)}
+body.ui2.sr-open #sim-bar,body.ui2.u2-typing #sim-bar,body.ui2.u2-tall #sim-bar{display:none!important}
+body.ui2:has(#sim-bar:not([hidden])) #ow-chip{margin-top:46px}
+
+/* no room for the side buttons between the sheet and the top buttons: they hide until the sheet comes down */
+body.ui2.u2-tight #rail,body.ui2[data-scr=create] #rail,body.ui2[data-scr=create] #gc-me,body.ui2[data-scr=create] #recenter{display:none!important}

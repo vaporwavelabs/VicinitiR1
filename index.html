@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="css/waves.css">
 <link rel="stylesheet" href="css/auth.css">
 <link rel="stylesheet" href="css/overwatch.css">
+<link rel="stylesheet" href="css/create.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <!-- if the first CDN is unreachable, load the same file (same hash) from a second CDN before the app starts -->
 <script src="js/sb-fallback.js"></script>
@@ -170,90 +171,95 @@
   </section>
 
   <!-- CREATE RIDE -->
-  <section data-screen="create" class="screen crw">
-    <div class="crw-top">
-      <button class="crw-back" id="crw-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div class="crw-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <span class="crw-stepname" id="crw-stepname">RIDE START</span>
+  <section data-screen="create" class="screen crw cw">
+    <!-- one tile at a time; the sheet sits at half height so the map above shows each place and the route -->
+    <div class="cw-top">
+      <button class="cw-ic" id="crw-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="cw-prog"><div class="crw-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="crw-stepname" id="crw-stepname">1 OF 7 · NAME</span></div>
+      <button class="cw-ic" id="crw-close" type="button" aria-label="Close">✕</button>
     </div>
 
-    <!-- STEP 1 · RIDE START -->
-    <div class="crw-step" data-step="1">
-      <label class="crw-title"><input id="cr-name" placeholder="Ride Name" maxlength="60" autocomplete="off"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></label>
-      <div class="crw-card">
-        <div class="crw-head"><span class="crw-ic"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.6 7-12a7 7 0 0 0-14 0c0 5.4 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg></span><span>Start</span></div>
-        <label><input id="cr-meet" placeholder="Meeting spot or address" autocomplete="off"></label>
-        <div class="row2 crw-tools">
-          <button class="key small" id="cr-usegps" type="button">USE MY LOCATION</button>
-          <button class="key small" id="cr-find" type="button">FIND</button>
-          <span class="mono dim" id="cr-meet-coords">no coords</span>
-        </div>
-      </div>
-      <div id="cr-stops" class="cr-stops"></div>
-      <button class="crw-card crw-add" id="cr-add-stop" type="button">+ Pit Stop</button>
-      <div class="crw-card">
-        <div class="crw-head"><span class="crw-ic"><svg viewBox="0 0 24 24"><path d="M5 22V3"/><path d="M5 4c4-2 7 2 13 0v9c-6 2-9-2-13 0"/></svg></span><span>End</span></div>
-        <label><input id="cr-end" placeholder="Where the ride ends" autocomplete="off"></label>
-        <div class="row2 crw-tools">
-          <button class="key small" id="cr-end-same" type="button">SAME AS START</button>
-          <button class="key small" id="cr-end-find" type="button">FIND</button>
-          <span class="mono dim" id="cr-end-coords">no coords</span>
-        </div>
-      </div>
-      <button class="crw-card crw-row" id="crw-dt" type="button"><span class="crw-lbl">Date &amp; Time</span><b id="crw-dt-v">—</b></button>
-      <button class="crw-next" type="button" data-next="2">Next</button>
+    <!-- 1 · NAME -->
+    <div class="crw-step cw-tile" data-step="1">
+      <h2 class="cw-q">Name your ride</h2>
+      <label class="cw-field"><span class="vh">Ride name</span><input id="cr-name" placeholder="Sunday Canyon Run" maxlength="60" autocomplete="off" autocapitalize="words" enterkeyhint="next"></label>
+      <small class="cw-hint">Riders see this on the invite.</small>
     </div>
 
-    <!-- STEP 2 · DATE & TIME -->
-    <div class="crw-step" data-step="2" hidden>
-      <h2 class="crw-h">Date &amp; Time</h2>
-      <div class="crw-card"><div class="seg"><button class="on" data-when="now" type="button">RIDE NOW</button><button data-when="later" type="button">SCHEDULE</button></div></div>
-      <div class="when-wrap" id="cr-when-wrap">
-        <label class="crw-card crw-row"><span class="crw-lbl">Date</span><input id="cr-date" type="date"></label>
-        <label class="crw-card crw-row"><span class="crw-lbl">Meet up time</span><input id="cr-checkin" type="time" step="300"></label>
-        <label class="crw-card crw-row"><span class="crw-lbl">Roll out time</span><input id="cr-time" type="time" step="300"></label>
-        <div class="crw-card" id="cr-remind-row"><span class="crw-lbl">Remind riders before roll out</span>
-          <div class="seg" id="cr-remind"><button data-m="0" type="button">OFF</button><button data-m="30" type="button">30 MIN</button><button data-m="60" class="on" type="button">1 HR</button><button data-m="120" type="button">2 HR</button><button data-m="custom" type="button">OTHER</button></div>
-          <label id="cr-remind-wrap" hidden><span class="crw-lbl">Minutes before</span><input id="cr-remind-min" type="number" min="5" max="2880" step="5" value="45" inputmode="numeric"></label>
-        </div>
-      </div>
-      <button class="crw-next" type="button" data-next="3">Next</button>
+    <!-- 2 · START -->
+    <div class="crw-step cw-tile" data-step="2" hidden>
+      <h2 class="cw-q">Where do you meet?</h2>
+      <button class="cw-pick" id="cr-meet-pick" type="button"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg><span id="cr-meet-txt">Search an address or place</span></button>
+      <input id="cr-meet" type="hidden">
+      <div class="cw-chips"><button class="cw-chip" id="cr-usegps" type="button">◎ USE MY LOCATION</button></div>
+      <small class="cw-hint" id="cr-meet-coords"></small>
     </div>
 
-    <!-- STEP 3 · RIDE DETAILS -->
-    <div class="crw-step" data-step="3" hidden>
-      <h2 class="crw-h">Ride Details</h2>
-      <button class="crw-card crw-big" id="crw-team-open" type="button">Create team <b>+</b></button>
+    <!-- 3 · PIT STOPS (optional) -->
+    <div class="crw-step cw-tile" data-step="3" hidden>
+      <h2 class="cw-q">Any stops on the way? <em>Optional</em></h2>
+      <div id="cr-stops" class="cw-stops"></div>
+      <button class="cw-pick" id="cr-add-stop" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Add a gas, food or regroup stop</span></button>
+    </div>
+
+    <!-- 4 · END -->
+    <div class="crw-step cw-tile" data-step="4" hidden>
+      <h2 class="cw-q">Where does the ride end?</h2>
+      <button class="cw-pick" id="cr-end-pick" type="button"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg><span id="cr-end-txt">Search an address or place</span></button>
+      <input id="cr-end" type="hidden">
+      <div class="cw-chips"><button class="cw-chip" id="cr-end-same" type="button">↺ BACK AT THE START</button><button class="cw-chip" id="cr-end-open" type="button">DECIDE LATER</button></div>
+      <small class="cw-hint" id="cr-end-coords"></small>
+    </div>
+
+    <!-- 5 · WHEN -->
+    <div class="crw-step cw-tile" data-step="5" hidden>
+      <h2 class="cw-q">When do you ride?</h2>
+      <div class="seg cw-seg"><button class="on" data-when="now" type="button">RIDE NOW</button><button data-when="later" type="button">SCHEDULE</button></div>
+      <div class="when-wrap cw-when" id="cr-when-wrap">
+        <label class="cw-row"><span>Date</span><input id="cr-date" type="date"></label>
+        <label class="cw-row"><span>Meet up</span><input id="cr-checkin" type="time" step="300"></label>
+        <label class="cw-row"><span>Roll out</span><input id="cr-time" type="time" step="300"></label>
+        <div class="cw-block" id="cr-remind-row"><span class="cw-lbl">Remind riders before roll out</span>
+          <div class="seg cw-seg" id="cr-remind"><button data-m="0" type="button">OFF</button><button data-m="30" type="button">30 MIN</button><button data-m="60" class="on" type="button">1 HR</button><button data-m="120" type="button">2 HR</button><button data-m="custom" type="button">OTHER</button></div>
+          <label class="cw-row" id="cr-remind-wrap" hidden><span>Minutes before</span><input id="cr-remind-min" type="number" min="5" max="2880" step="5" value="45" inputmode="numeric"></label>
+        </div>
+      </div>
+      <small class="cw-hint warn" id="crw-when-msg"></small>
+      <span id="crw-dt-v" hidden></span>
+    </div>
+
+    <!-- 6 · TEAMS & DETAILS (optional) -->
+    <div class="crw-step cw-tile" data-step="6" hidden>
+      <h2 class="cw-q">Teams and details <em>Optional</em></h2>
+      <button class="cw-pick" id="crw-team-open" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Create a team</span></button>
       <div id="crw-teams"></div>
-      <button class="crw-card crw-add" id="crw-team-add" type="button" hidden>Add team +</button>
-      <button class="crw-card crw-big" id="crw-more-open" type="button">Additional ride details <b id="crw-more-ic">+</b></button>
-      <div class="crw-card crw-more" id="crw-more" hidden>
-        <label><span class="crw-lbl">Left-behind radius (ft)</span>
+      <button class="cw-pick" id="crw-team-add" type="button" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Add another team</span></button>
+      <button class="cw-pick" id="crw-more-open" type="button"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Radius, notes, public ride</span><b id="crw-more-ic">+</b></button>
+      <div class="cw-block crw-more" id="crw-more" hidden>
+        <label><span class="cw-lbl">Left-behind radius (ft)</span>
           <div class="row2"><input id="cr-radius" type="range" min="100" max="2000" step="50" value="200"><span class="mono" id="cr-radius-v">200</span></div></label>
-        <label><span class="crw-lbl">Check-in radius (ft)</span>
+        <label><span class="cw-lbl">Check-in radius (ft)</span>
           <div class="row2"><input id="cr-cradius" type="range" min="100" max="3000" step="50" value="300"><span class="mono" id="cr-cradius-v">300</span></div></label>
-        <label><span class="crw-lbl">Notes for riders</span><textarea id="cr-notes" rows="3" placeholder="Route, gas stops, gear…"></textarea></label>
+        <label><span class="cw-lbl">Notes for riders</span><textarea id="cr-notes" rows="3" placeholder="Route, gas stops, gear…"></textarea></label>
         <label class="check"><input id="cr-public" type="checkbox"> Public: riders nearby can find it</label>
       </div>
-      <div class="crw-card crw-sim">
+      <div class="cw-block crw-sim">
         <label class="crw-simrow"><span><b>Simulation mode</b><small>Practice the whole ride with 10 simulated riders. Nothing is saved or sent.</small></span><input type="checkbox" id="cr-sim"></label>
-        <div id="cr-sim-opts" hidden><span class="crw-lbl">You ride as</span><div class="seg" id="cr-sim-role"><button class="on" data-r="leader" type="button">LEADER</button><button data-r="follower" type="button">FOLLOWER</button></div></div>
+        <div id="cr-sim-opts" hidden><span class="cw-lbl">You ride as</span><div class="seg cw-seg" id="cr-sim-role"><button class="on" data-r="leader" type="button">LEADER</button><button data-r="follower" type="button">FOLLOWER</button></div></div>
       </div>
-      <button class="crw-next" type="button" data-next="4">Ride Summary</button>
     </div>
 
-    <!-- STEP 4 · RIDE SUMMARY -->
-    <div class="crw-step" data-step="4" hidden>
-      <div class="crw-sumhead"><h2 id="crw-sum-title">Group Ride</h2><button class="crw-pen" id="crw-edit" type="button" aria-label="Edit ride"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></button></div>
-      <div class="crw-map"><svg id="crw-map" viewBox="0 0 320 210" preserveAspectRatio="xMidYMid slice"></svg><span id="crw-map-msg" hidden>Use FIND on Start and End to preview the route</span></div>
-      <div class="crw-card"><b class="crw-sname" id="crw-sum-name">Group Ride</b><small class="crw-when" id="crw-sum-when">—</small><div class="crw-route" id="crw-sum-route"></div></div>
-      <div class="crw-card"><span class="crw-lbl">Teams</span><div class="crw-tlist" id="crw-sum-teams"></div></div>
-      <div class="err" id="cr-err"></div>
-      <button class="crw-next" id="btn-create" type="button">Save</button>
-      <button class="key wide primary" id="crw-lobby" type="button" hidden>OPEN RIDE LOBBY</button>
+    <!-- 7 · SUMMARY (the map above shows the route) -->
+    <div class="crw-step cw-tile" data-step="7" hidden>
+      <div class="cw-sumhead"><h2 class="cw-q" id="crw-sum-title">Group Ride</h2><button class="cw-ic" id="crw-edit" type="button" aria-label="Edit ride"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></button></div>
+      <div class="cw-stats"><b id="crw-sum-dist">—</b><span id="crw-sum-when">—</span></div>
+      <div class="cw-route" id="crw-sum-route"></div>
+      <div class="cw-teams"><span class="cw-lbl">Teams</span><div class="crw-tlist" id="crw-sum-teams"></div></div>
+      <b id="crw-sum-name" hidden></b>
+      <div class="err" id="cr-err" role="status" aria-live="polite"></div>
       <button class="key wide ghost" id="btn-cancel-ride" type="button" hidden>CANCEL THIS RIDE</button>
-      <div class="crw-card crw-share">
-        <span class="crw-lbl">Share via</span>
+      <div class="cw-block crw-share" id="crw-share" hidden>
+        <span class="cw-lbl">Share the invite</span>
         <div class="crw-sharerow">
           <button type="button" data-cshare="text"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><small>Text</small></button>
           <button type="button" data-cshare="email"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><small>Email</small></button>
@@ -261,8 +267,15 @@
           <button type="button" data-cshare="instagram"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r=".9"/></svg><small>Instagram</small></button>
           <button type="button" data-cshare="x"><b>𝕏</b><small>X</small></button>
         </div>
-        <small class="dim" id="crw-share-hint">Save the ride first, then share the invite and flyer.</small>
+        <small class="dim" id="crw-share-hint">Your ride is saved. Share the invite and flyer.</small>
       </div>
+    </div>
+
+    <!-- one button for every tile: dim until the tile is complete, then green -->
+    <div class="cw-foot" id="cw-foot">
+      <button class="cw-next" id="crw-next" type="button" aria-disabled="true">Next</button>
+      <button class="cw-next ready" id="btn-create" type="button" hidden>Save ride</button>
+      <button class="cw-next ready" id="crw-lobby" type="button" hidden>Open ride lobby</button>
     </div>
     <button id="btn-create-back" type="button" hidden></button>
   </section>

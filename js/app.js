@@ -121,6 +121,7 @@
     const cur = $('.screen.active'); if (cur) S.prevScreen = cur.dataset.screen;
     $$('.screen').forEach((s) => s.classList.toggle('active', s.dataset.screen === name));
     if (name === 'create' && !S.crwHold) { try { crwReset(); } catch (_) {} }
+    if (name !== 'create') { try { pvHide(); } catch (_) {} }   // the wizard's pins and route leave the map with it
     window.scrollTo(0, 0);
     document.body.classList.toggle('riding', name === 'ride');
     if (name === 'ride') setTimeout(() => S.map && S.map.resize(), 50);
@@ -131,7 +132,7 @@
     if (name === 'riders') renderRiders();
     if (name === 'maps') fillMaps();
     if (name === 'join') initNearby();
-    if (name === 'create' && !S.editing) resetCreateForm();
+    if (name === 'create' && !S.editing && !S.crwHold) resetCreateForm();   // (not after a save: the summary keeps what was entered)
   }
   $$('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
   $('#btn-profile').onclick = () => go(S.user ? 'profile' : 'welcome');
@@ -371,29 +372,25 @@
     $('#btn-resume').hidden = !r; if (r) $('#btn-resume').onclick = () => enterRide(r.id);
   }
 
-  /* ---------- create ride ---------- */
-  let meetCoords = null;
-  $('#cr-usegps').onclick = () => navigator.geolocation.getCurrentPosition(async (p) => { meetCoords = [p.coords.latitude, p.coords.longitude]; S.here = { lat: p.coords.latitude, lng: p.coords.longitude, t: Date.now() }; $('#cr-meet-coords').textContent = 'your location';
-    try { const a = await Nav.reverse(p.coords.latitude, p.coords.longitude); if (a.label) $('#cr-meet').value = a.label + (a.city ? ', ' + a.city : ''); } catch (_) {} }, () => toast('No GPS fix'), { enableHighAccuracy: true, timeout: 10000 });
-  $('#cr-radius').oninput = () => ($('#cr-radius-v').textContent = $('#cr-radius').value);
+  /* ---------- create ride ----------
+     Seven tiles, one at a time, in a sheet that covers the bottom half of the screen; the map above shows each place as
+     it is picked and the whole route on the summary. One button at the bottom: dim until the tile is complete, then green.
+       1 name · 2 start · 3 pit stops (optional) · 4 end · 5 when · 6 teams & details (optional) · 7 summary + save
+     Places are picked in the same top search panel as the magnifier (Search.pick in js/search.js), so the keyboard never
+     covers what the rider is typing. */
+  let meetCoords = null, endCoords = null, endOpen = false, crStops = [];
   const pad2 = (n) => String(n).padStart(2, '0');
   const ymd = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   const hm = (d) => pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  const setWhen = (later) => { $$('[data-when]').forEach((x) => x.classList.toggle('on', (x.dataset.when === 'later') === later)); $('#cr-when-wrap').hidden = false; $('#cr-remind-row').hidden = !later; if (!later) $('#cr-remind-wrap').hidden = true; else $('#cr-remind-wrap').hidden = !($('#cr-remind .on') && $('#cr-remind .on').dataset.m === 'custom'); $('#cr-date').min = ymd(new Date()); };
-  const fillNow = () => { const d = new Date(Math.ceil((Date.now() + 60e3) / 300e3) * 300e3); $('#cr-date').value = ymd(d); $('#cr-checkin').value = hm(d); $('#cr-time').value = hm(new Date(d.getTime() + 15 * 60e3)); };
-  /* planned route: stops / points of interest + end location */
-  let crStops = [], endCoords = null;
   const escH = (t) => String(t ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   const STOP_KINDS = [['gas', '⛽ Gas'], ['food', '🍔 Food'], ['scenic', '📸 Scenic'], ['rest', '☕ Rest'], ['regroup', '🔁 Regroup'], ['poi', '📍 Stop']];
   const kindIcon = (k) => ((STOP_KINDS.find((x) => x[0] === k) || STOP_KINDS[5])[1]).split(' ')[0];
-  function renderStops() {
-    const w = $('#cr-stops');
-    w.innerHTML = crStops.length ? crStops.map((s, i) => `<div class="cr-stop" data-i="${i}"><span class="n">${i + 1}</span><select data-k aria-label="Stop type">${STOP_KINDS.map(([k, l]) => `<option value="${k}"${s.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select><input data-q value="${escH(s.label || '')}" placeholder="Place or address" aria-label="Stop ${i + 1} place"><button class="key small" data-f type="button">FIND</button><button class="key small ghost" data-x type="button" aria-label="Remove stop ${i + 1}">✕</button><small class="mono dim">${s.lat != null ? escH(s.name || s.lat.toFixed(4) + ', ' + s.lng.toFixed(4)) : 'no coords — tap FIND'}</small></div>`).join('') : '<small class="dim cr-empty">No stops yet. Add gas, food, scenic or regroup points in ride order.</small>';
-  }
-  $('#cr-add-stop').onclick = () => { if (crStops.length >= 12) return toast('12 stops max'); crStops.push({ kind: 'poi', label: '', lat: null, lng: null }); renderStops(); const ins = $$('#cr-stops [data-q]'); ins[ins.length - 1]?.focus(); };
-  $('#cr-stops').addEventListener('input', (e) => { const row = e.target.closest('.cr-stop'); if (!row) return; const s = crStops[+row.dataset.i]; if (e.target.matches('[data-q]')) { s.label = e.target.value; s.lat = s.lng = null; s.name = null; } if (e.target.matches('[data-k]')) s.kind = e.target.value; });
-  $('#cr-stops').addEventListener('change', (e) => { if (e.target.matches('[data-k]')) { const row = e.target.closest('.cr-stop'); crStops[+row.dataset.i].kind = e.target.value; } });
-  /* place search near the rider: nearby results first, with distance and the town, tap one to use it */
+  const routeText = (r) => (r.route_stops || []).map((s, i) => `${i + 1}. ${kindIcon(s.kind)} ${s.label || s.name || 'Stop'}`);
+  const setWhen = (later) => { $$('[data-when]').forEach((x) => x.classList.toggle('on', (x.dataset.when === 'later') === later)); $('#cr-when-wrap').hidden = false; $('#cr-remind-row').hidden = !later; if (!later) $('#cr-remind-wrap').hidden = true; else $('#cr-remind-wrap').hidden = !($('#cr-remind .on') && $('#cr-remind .on').dataset.m === 'custom'); $('#cr-date').min = ymd(new Date()); };
+  const fillNow = () => { const d = new Date(Math.ceil((Date.now() + 60e3) / 300e3) * 300e3); $('#cr-date').value = ymd(d); $('#cr-checkin').value = hm(d); $('#cr-time').value = hm(new Date(d.getTime() + 15 * 60e3)); };
+  function remindMin() { const b = $('#cr-remind .on'); if (!b) return 60; return b.dataset.m === 'custom' ? Math.max(5, +$('#cr-remind-min').value || 45) : +b.dataset.m; }
+
+  /* where the rider is, for sorting search results and for USE MY LOCATION */
   S.here = null;
   const whereAmI = () => new Promise((res) => {
     if (S.me && Date.now() - S.me.t < 120000) return res({ lat: S.me.lat, lng: S.me.lng });
@@ -401,149 +398,179 @@
     if (!navigator.geolocation) return res(null);
     navigator.geolocation.getCurrentPosition((p) => { S.here = { lat: p.coords.latitude, lng: p.coords.longitude, t: Date.now() }; res(S.here); }, () => res(null), { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 });
   });
-  async function nearSearch(q) {
-    const near = await whereAmI(); let list = [];
-    try {
-      const tries = near ? [Nav.search(q, near, { limit: 8, box: 0.35, bounded: true }), Nav.search(q, near, { limit: 6, box: 1.5 })] : [Nav.search(q, null, { limit: 8 })];
-      const got = await Promise.allSettled(tries); got.forEach((g) => g.status === 'fulfilled' && list.push(...g.value));
-    } catch (_) {}
-    if (!list.length) { try { list = (await OfflineMap.Areas.geocode(q)).map((r) => ({ name: r.name, short: r.name.split(',')[0], addr: r.name.split(',').slice(1, 3).join(','), lat: r.lat, lng: r.lng })); } catch (_) {} }
-    const seen = new Set(); list = list.filter((p) => { const k = p.lat.toFixed(4) + ',' + p.lng.toFixed(4); if (seen.has(k)) return false; seen.add(k); return true; });
-    if (near) { list.forEach((p) => (p.d = Geo.distanceMeters(near.lat, near.lng, p.lat, p.lng))); list.sort((a, b) => a.d - b.d); }
-    return { list: list.slice(0, 8), near };
+  // pick a place in the map-search panel; `kinds` also offers gas stations and other places nearby (for pit stops)
+  function pickPlace(title, onPick, kinds) {
+    if (window.Search && Search.pick) return Search.pick({ title, kinds: !!kinds, onPick: (it) => { fx('tap'); onPick({ lat: it.lat, lng: it.lng, label: it.name + (it.sub && it.kind !== 'poi' ? ', ' + String(it.sub).split(',')[0] : ''), short: it.name, icon: it.icon }); } });
+    const q = prompt(title + ': address or place'); if (!q || !q.trim()) return;   // no search panel (should not happen): ask, take the closest match
+    Nav.search(q.trim(), S.me || S.here || null, { limit: 5 }).then((l) => { if (!l || !l.length) return toast('Nothing found for “' + q + '”'); onPick({ lat: l[0].lat, lng: l[0].lng, label: l[0].short || l[0].name, short: l[0].short || l[0].name }); }, () => toast('Search needs a connection'));
   }
-  function pickPlace(anchor, q, onPick, status) {
-    document.querySelectorAll('.pp-list').forEach((x) => x.remove());
-    const box = document.createElement('div'); box.className = 'pp-list'; box.innerHTML = '<div class="pp-msg">Searching near you…</div>'; anchor.after(box);
-    nearSearch(q).then(({ list, near }) => {
-      if (!list.length) { box.innerHTML = `<div class="pp-msg">Nothing found for “${esc(q)}”. Try a street address, or add the city.</div>`; status && status('not found'); return; }
-      box.innerHTML = `<div class="pp-head">${near ? 'CLOSEST TO YOU FIRST' : 'RESULTS · turn on location to sort by distance'}<button type="button" class="pp-x" aria-label="Close">✕</button></div>` + list.map((p, i) => `<button type="button" class="pp-hit" data-i="${i}"><span><b>${esc(p.short)}</b><small>${esc(p.addr || p.name.split(',').slice(1, 3).join(','))}</small></span>${p.d != null ? `<em>${fmtDist(p.d)}</em>` : ''}</button>`).join('');
-      box.onclick = (e) => { if (e.target.closest('.pp-x')) { box.remove(); return; } const b = e.target.closest('.pp-hit'); if (!b) return; const p = list[+b.dataset.i]; box.remove(); onPick(p); fx('tap'); };
-    });
+
+  /* ---- the tiles ---- */
+  let crStep = 1, crTeams = [];
+  const STEPS = 7, STEP_NAMES = { 1: 'NAME', 2: 'START', 3: 'PIT STOPS', 4: 'END', 5: 'WHEN', 6: 'TEAMS & DETAILS', 7: 'SUMMARY' };
+  // roll-out and meet-up times as picked, and whether they make sense
+  function whenState() {
+    const later = $('[data-when=later]').classList.contains('on'), d = $('#cr-date').value, t = $('#cr-time').value, c = $('#cr-checkin').value;
+    if (!d || !t) return { ok: false, msg: 'Pick a date and a roll-out time.', later };
+    let when = new Date(d + 'T' + t), checkin = c ? new Date(d + 'T' + c) : null;
+    if (isNaN(when)) return { ok: false, msg: 'Pick a date and a roll-out time.', later };
+    if (checkin && isNaN(checkin)) checkin = null;
+    if (!later && checkin && when < checkin) when = new Date(when.getTime() + 86400e3);   // riding now just before midnight: roll-out is tomorrow's clock time
+    if (later && !S.editing && when < Date.now() - 60e3) return { ok: false, msg: 'Roll-out time must be in the future.', later };
+    if (!later && when < Date.now() - 60e3) when = new Date();
+    if (checkin && checkin > when) { if (later) return { ok: false, msg: 'Meet-up time must be before roll out.', later }; checkin = when; }
+    return { ok: true, msg: '', later, when, checkin };
   }
-  const placeLabel = (p) => p.short + (p.addr ? ', ' + p.addr.split(',')[0] : '');
-  $('#cr-stops').addEventListener('click', async (e) => {
-    const row = e.target.closest('.cr-stop'); if (!row) return; const i = +row.dataset.i, s = crStops[i];
-    if (e.target.closest('[data-x]')) { crStops.splice(i, 1); return renderStops(); }
-    if (e.target.closest('[data-f]')) {
-      const q = (s.label || '').trim(); if (!q) return toast('Type the stop first');
-      pickPlace(row, q, (p) => { s.lat = p.lat; s.lng = p.lng; s.name = placeLabel(p); if (!s.label || s.label.length < 4) s.label = p.short; renderStops(); }, (t) => (row.querySelector('small').textContent = t));
-    }
-  });
-  $('#cr-end').oninput = () => { endCoords = null; $('#cr-end-coords').textContent = 'no coords'; };
-  $('#cr-end-same').onclick = () => { $('#cr-end').value = $('#cr-meet').value; endCoords = meetCoords ? [...meetCoords] : null; $('#cr-end-coords').textContent = endCoords ? 'same as meet' : 'no coords'; };
-  $('#cr-end-find').onclick = async () => {
-    const q = $('#cr-end').value.trim(); if (!q) return toast('Type where the ride ends first');
-    pickPlace($('#cr-end').closest('label'), q, (p) => { endCoords = [p.lat, p.lng]; $('#cr-end').value = placeLabel(p); $('#cr-end-coords').textContent = p.d != null ? fmtDist(p.d) + ' away' : 'set'; }, (t) => ($('#cr-end-coords').textContent = t));
+  // is this tile complete? (what is missing, in the rider's words, when it is not)
+  function cwReady(n) {
+    if (n === 1) return $('#cr-name').value.trim().length >= 2 ? { ok: true } : { ok: false, why: 'Give the ride a name first.' };
+    if (n === 2) return meetCoords ? { ok: true } : { ok: false, why: 'Pick where riders meet: search a place or use your location.' };
+    if (n === 4) return endCoords || endOpen ? { ok: true } : { ok: false, why: 'Pick where the ride ends, or tap DECIDE LATER.' };
+    if (n === 5) { const w = whenState(); return w.ok ? { ok: true } : { ok: false, why: w.msg }; }
+    return { ok: true };
+  }
+  function cwPaint() {
+    const nx = $('#crw-next'), r = cwReady(crStep), last = crStep === STEPS;
+    nx.hidden = last; nx.classList.toggle('ready', r.ok); nx.setAttribute('aria-disabled', r.ok ? 'false' : 'true');
+    nx.textContent = crStep === 3 && !crStops.length ? 'Skip' : crStep === 6 ? 'Review ride' : 'Next';
+    $('#btn-create').hidden = !last || !!S.crSaved; $('#crw-lobby').hidden = !last || !S.crSaved;
+    if (last && !S.crSaved) $('#btn-create').textContent = S.editing ? 'Save changes' : $('#cr-sim').checked ? 'Start simulation' : 'Save ride';
+    const wm = $('#crw-when-msg'); if (wm) { const w = whenState(); wm.textContent = w.ok ? dtSummary().replace('\n', ' · ') : w.msg; wm.classList.toggle('warn', !w.ok); }
+  }
+  function setStep(n) {
+    n = Math.max(1, Math.min(STEPS, n)); crStep = n;
+    try { document.activeElement && document.activeElement.blur && document.activeElement.blur(); } catch (_) {}
+    $$('.crw-step').forEach((s) => { const on = +s.dataset.step === n; s.hidden = !on; s.classList.toggle('in', on); });
+    $$('.crw-dots i').forEach((d, i) => { d.classList.toggle('on', i < n); d.classList.toggle('cur', i === n - 1); });
+    $('#crw-stepname').textContent = n + ' OF ' + STEPS + ' · ' + STEP_NAMES[n];
+    if (n === 6) $('#crw-team-open').hidden = crTeams.length > 0;
+    if (n === 7) renderSummary();
+    cwPaint(); pvShow(n);
+    const sc = $('#sh-body'); if (sc) sc.scrollTop = 0; window.scrollTo(0, 0);
+  }
+  function crwReset() { $('#cr-sim').checked = false; $('#cr-sim-opts').hidden = true; crTeams = []; renderTeams(); $('#crw-more').hidden = true; $('#crw-more-ic').textContent = '+'; crwSaved(false); setStep(1); }
+  function crwSaved(on) { S.crSaved = on; $('#crw-share').hidden = !on; $('#crw-edit').hidden = on; cwPaint(); }
+  function resetCreateForm() {
+    S.editing = null; meetCoords = null; endCoords = null; endOpen = false; crStops = [];
+    ['#cr-name', '#cr-meet', '#cr-end', '#cr-notes', '#cr-date', '#cr-time', '#cr-checkin'].forEach((s) => ($(s).value = ''));
+    $('#cr-err').textContent = ''; setWhen(false); fillNow(); renderStops(); placePaint();
+    $('#btn-cancel-ride').hidden = true; cwPaint();
+  }
+  // the two place buttons show what was picked
+  function placePaint() {
+    const set = (btn, txt, val, sub, what) => { $(btn).classList.toggle('set', !!val); $(txt).textContent = val || 'Search an address or place'; $(sub).textContent = what || ''; };
+    set('#cr-meet-pick', '#cr-meet-txt', $('#cr-meet').value, '#cr-meet-coords', meetCoords ? 'Tap to change' : '');
+    set('#cr-end-pick', '#cr-end-txt', endOpen ? 'End decided later' : $('#cr-end').value, '#cr-end-coords', endCoords || endOpen ? 'Tap to change' : '');
+    $('#cr-end-open').classList.toggle('on', endOpen);
+  }
+  function setMeet(p) { meetCoords = [p.lat, p.lng]; $('#cr-meet').value = p.label; placePaint(); cwPaint(); pvShow(crStep); }
+  function setEnd(p) { endCoords = [p.lat, p.lng]; endOpen = false; $('#cr-end').value = p.label; placePaint(); cwPaint(); pvShow(crStep); }
+  $('#cr-meet-pick').onclick = () => pickPlace('MEETING SPOT', setMeet);
+  $('#cr-end-pick').onclick = () => pickPlace('RIDE END', setEnd);
+  $('#cr-usegps').onclick = async () => {
+    const b = $('#cr-usegps'); b.disabled = true; const h = await whereAmI(); b.disabled = false;
+    if (!h) return toast('Can’t find your location yet. Search for the place instead.', 3500);
+    let label = 'My location';
+    try { const a = await Promise.race([Nav.reverse(h.lat, h.lng), new Promise((r) => setTimeout(() => r(null), 4000))]); if (a && a.label) label = a.label + (a.city ? ', ' + a.city : ''); } catch (_) {}
+    setMeet({ lat: h.lat, lng: h.lng, label }); fx('tap');
   };
-  const routeText = (r) => (r.route_stops || []).map((s, i) => `${i + 1}. ${kindIcon(s.kind)} ${s.label || s.name || 'Stop'}`);
+  $('#cr-end-same').onclick = () => { if (!meetCoords) return toast('Pick the meeting spot first'); fx('tap'); setEnd({ lat: meetCoords[0], lng: meetCoords[1], label: $('#cr-meet').value }); };
+  $('#cr-end-open').onclick = () => { fx('tap'); endOpen = !endOpen; if (endOpen) { endCoords = null; $('#cr-end').value = ''; } placePaint(); cwPaint(); pvShow(crStep); };
+  // pit stops: each one picked in the search panel (gas and other places nearby are offered there)
+  const kindOf = (p) => (p.icon === '⛽' ? 'gas' : /🍔|🍴|🌮/.test(p.icon || '') ? 'food' : p.icon === '☕' ? 'rest' : /📸|🏞/.test(p.icon || '') ? 'scenic' : 'poi');
+  function renderStops() {
+    $('#cr-stops').innerHTML = crStops.map((s, i) => `<div class="cw-stop" data-i="${i}"><i>${i + 1}</i><span><b>${escH(s.label || s.name || 'Stop')}</b><select data-k aria-label="Stop ${i + 1} type">${STOP_KINDS.map(([k, l]) => `<option value="${k}"${s.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select></span><button type="button" data-x aria-label="Remove stop ${i + 1}">✕</button></div>`).join('');
+  }
+  $('#cr-add-stop').onclick = () => { if (crStops.length >= 12) return toast('12 stops max'); pickPlace('ADD A STOP', (p) => { crStops.push({ kind: kindOf(p), label: p.short || p.label, name: p.label, lat: p.lat, lng: p.lng }); renderStops(); cwPaint(); pvShow(crStep); }, true); };
+  $('#cr-stops').addEventListener('change', (e) => { if (e.target.matches('[data-k]')) crStops[+e.target.closest('.cw-stop').dataset.i].kind = e.target.value; });
+  $('#cr-stops').addEventListener('click', (e) => { const row = e.target.closest('.cw-stop'); if (row && e.target.closest('[data-x]')) { crStops.splice(+row.dataset.i, 1); renderStops(); cwPaint(); pvShow(crStep); } });
+  // when
   $$('[data-when]').forEach((b) => (b.onclick = () => {
-    const later = b.dataset.when === 'later'; setWhen(later);
+    const later = b.dataset.when === 'later'; setWhen(later); fx('tap');
     if (later) { const d = new Date(Date.now() + 86400e3); d.setHours(9, 0, 0, 0); $('#cr-date').value = ymd(d); $('#cr-time').value = '09:00'; $('#cr-checkin').value = '08:30'; } else fillNow();
+    cwPaint();
   }));
   $$('#cr-remind button').forEach((b) => (b.onclick = () => { $$('#cr-remind button').forEach((x) => x.classList.toggle('on', x === b)); $('#cr-remind-wrap').hidden = b.dataset.m !== 'custom'; }));
-  $('#cr-cradius').oninput = () => ($('#cr-cradius-v').textContent = $('#cr-cradius').value);
-  $('#cr-find').onclick = async () => {
-    const q = $('#cr-meet').value.trim(); if (!q) return toast('Type the meeting spot first');
-    pickPlace($('#cr-meet').closest('label'), q, (p) => { meetCoords = [p.lat, p.lng]; $('#cr-meet').value = placeLabel(p); $('#cr-meet-coords').textContent = p.d != null ? fmtDist(p.d) + ' away' : 'set'; }, (t) => ($('#cr-meet-coords').textContent = t));
-  };
-
-  function remindMin() { const b = $('#cr-remind .on'); if (!b) return 60; return b.dataset.m === 'custom' ? Math.max(5, +$('#cr-remind-min').value || 45) : +b.dataset.m; }
-  function resetCreateForm() {
-    S.editing = null; meetCoords = null;
-    ['#cr-name', '#cr-meet', '#cr-notes', '#cr-date', '#cr-time', '#cr-checkin'].forEach((s) => ($(s).value = ''));
-    $('#cr-meet-coords').textContent = 'no coords'; $('#cr-err').textContent = ''; setWhen(false); fillNow();
-    crStops = []; endCoords = null; $('#cr-end').value = ''; $('#cr-end-coords').textContent = 'no coords'; renderStops();
-    $('#btn-create').textContent = 'CREATE RIDE'; $('#btn-cancel-ride').hidden = true;
+  function dtSummary() {
+    const w = whenState(); let txt = 'Ride now';
+    if (w.ok) { const day = w.later ? w.when.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : 'Today'; txt = `${day}\n${w.checkin ? 'Meet ' + fmtT(w.checkin) + ' · ' : ''}Roll ${fmtT(w.when)}`; }
+    $('#crw-dt-v').textContent = txt; return txt;
   }
+  ['#cr-date', '#cr-time', '#cr-checkin', '#cr-name'].forEach((s) => ['input', 'change'].forEach((ev) => $(s).addEventListener(ev, cwPaint)));
+  $('#cr-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#crw-next').click(); } });
+  $('#cr-radius').oninput = () => ($('#cr-radius-v').textContent = $('#cr-radius').value);
+  $('#cr-cradius').oninput = () => ($('#cr-cradius-v').textContent = $('#cr-cradius').value);
+  $('#cr-sim').onchange = () => { $('#cr-sim-opts').hidden = !$('#cr-sim').checked; cwPaint(); };
+  $$('#cr-sim-role button').forEach((b) => (b.onclick = () => $$('#cr-sim-role button').forEach((x) => x.classList.toggle('on', x === b))));
+  // the one button: says what is missing while the tile is incomplete, moves on when it is complete
+  $('#crw-next').onclick = () => {
+    const r = cwReady(crStep), nx = $('#crw-next');
+    if (!r.ok) { fx('tap'); toast(r.why, 3000); nx.classList.remove('nope'); void nx.offsetWidth; nx.classList.add('nope'); return; }
+    fx('tap'); setStep(crStep + 1);
+  };
+  $('#crw-edit').onclick = () => setStep(1);
+  $('#crw-back').onclick = () => { if (crStep > 1 && !S.crSaved) return setStep(crStep - 1); $('#crw-close').click(); };
+  $('#crw-close').onclick = () => { if (S.crSaved) { S.crSaved = false; return renderLobby(); } $('#btn-create-back').click(); };
+  $('#crw-lobby').onclick = () => { crwSaved(false); renderLobby(); };
+  $('#crw-more-open').onclick = () => { const m = $('#crw-more'); m.hidden = !m.hidden; $('#crw-more-ic').textContent = m.hidden ? '+' : '−'; };
+  $('#btn-create-back').onclick = () => { if (S.editing) { S.editing = null; renderLobby(); } else go('home'); };
+  // tapping a line of the summary opens its tile
+  $('#crw-sum-route').addEventListener('click', (e) => { const r = e.target.closest('[data-to]'); if (r && !S.crSaved) setStep(+r.dataset.to); });
+  $('#crw-sum-when').onclick = () => { if (!S.crSaved) setStep(5); };
+
   function openEdit() {
     const r = S.ride; S.editing = r.id; go('create');
-    $('#cr-name').value = r.name || ''; $('#cr-meet').value = r.meeting_label || ''; $('#cr-notes').value = r.notes || '';
-    meetCoords = r.meeting_lat != null ? [r.meeting_lat, r.meeting_lng] : null; $('#cr-meet-coords').textContent = meetCoords ? meetCoords.map((v) => v.toFixed(5)).join(', ') : 'no coords';
+    $('#cr-name').value = r.name || ''; $('#cr-meet').value = r.meeting_label || (r.meeting_lat != null ? 'Meeting spot' : ''); $('#cr-notes').value = r.notes || '';
+    meetCoords = r.meeting_lat != null ? [r.meeting_lat, r.meeting_lng] : null;
     $('#cr-radius').value = r.radius_ft || 200; $('#cr-radius-v').textContent = $('#cr-radius').value;
     $('#cr-cradius').value = r.checkin_radius_ft || 300; $('#cr-cradius-v').textContent = $('#cr-cradius').value;
     $('#cr-public').checked = !!r.is_public;
     setWhen(r.reminder_min != null);
     if (r.scheduled_at) { const d = new Date(r.scheduled_at); $('#cr-date').value = ymd(d); $('#cr-time').value = hm(d); $('#cr-checkin').value = r.checkin_at ? hm(new Date(r.checkin_at)) : ''; } else fillNow();
-    crStops = (r.route_stops || []).map((s) => ({ ...s })); renderStops();
-    $('#cr-end').value = r.end_label || ''; endCoords = r.end_lat != null ? [r.end_lat, r.end_lng] : null; $('#cr-end-coords').textContent = endCoords ? endCoords.map((v) => v.toFixed(5)).join(', ') : 'no coords';
+    crStops = (r.route_stops || []).filter((s) => s.lat != null).map((s) => ({ ...s })); renderStops();
+    endCoords = r.end_lat != null ? [r.end_lat, r.end_lng] : null; endOpen = !endCoords; $('#cr-end').value = endCoords ? r.end_label || 'Ride end' : '';
     const m = r.reminder_min ?? 60, pre = $(`#cr-remind [data-m="${m}"]`);
     $$('#cr-remind button').forEach((x) => x.classList.toggle('on', pre ? x === pre : x.dataset.m === 'custom')); $('#cr-remind-wrap').hidden = !!pre; if (!pre) $('#cr-remind-min').value = m;
-    $('#btn-create').textContent = 'SAVE CHANGES'; $('#btn-cancel-ride').hidden = false; $('#cr-err').textContent = '';
+    $('#btn-cancel-ride').hidden = false; $('#cr-err').textContent = ''; placePaint();
+    setStep(meetCoords ? 7 : 2);   // straight to the summary; tap a line there to change it
   }
-  $('#btn-create-back').onclick = () => { if (S.editing) { S.editing = null; renderLobby(); } else go('home'); };
   $('#btn-cancel-ride').onclick = async () => {
     if (!S.editing || !confirm('Cancel this ride for everyone?')) return;
     await sb.from('rides').update({ status: 'cancelled' }).eq('id', S.editing); await event('ride_updated', { text: 'Ride cancelled' });
     S.editing = null; leaveRide(); toast('Ride cancelled'); go('home');
   };
-  $('#cr-sim').onchange = () => { $('#cr-sim-opts').hidden = !$('#cr-sim').checked; };
-  $$('#cr-sim-role button').forEach((b) => (b.onclick = () => $$('#cr-sim-role button').forEach((x) => x.classList.toggle('on', x === b))));
   $('#btn-create').onclick = async () => {
+    const err = (t) => { $('#cr-err').textContent = t; if (t) toast(t, 3500); };
+    err('');
+    for (let n = 1; n <= 6; n++) { const r = cwReady(n); if (!r.ok) { setStep(n); return toast(r.why, 3500); } }   // every tile must be complete
     if ($('#cr-sim').checked && !S.editing) return simFromWizard();
-    const name = $('#cr-name').value.trim() || 'Group Ride', later = $('[data-when=later]').classList.contains('on');
-    let when = null, checkin = null;
-    if (!$('#cr-date').value || !$('#cr-time').value) return ($('#cr-err').textContent = 'Pick a date and a roll-out time');
-    when = new Date($('#cr-date').value + 'T' + $('#cr-time').value);
-    if (isNaN(when)) return ($('#cr-err').textContent = 'Pick a date and a roll-out time');
-    if (when < Date.now() - 60e3) { if (later && !S.editing) return ($('#cr-err').textContent = 'Roll-out time must be in the future'); if (!later) when = new Date(); }
-    if ($('#cr-checkin').value) { checkin = new Date($('#cr-date').value + 'T' + $('#cr-checkin').value); if (checkin > when) return ($('#cr-err').textContent = 'Check-in must be before roll out'); }
-    const stops = crStops.filter((s) => (s.label || '').trim() || s.lat != null).map((s) => ({ kind: s.kind || 'poi', label: (s.label || '').trim() || s.name || 'Stop', name: s.name || null, lat: s.lat ?? null, lng: s.lng ?? null }));
+    if (!sb || !S.user) return err('Sign in to save a ride.');
+    const w = whenState(), name = $('#cr-name').value.trim() || 'Group Ride';
+    const stops = crStops.filter((s) => s.lat != null).map((s) => ({ kind: s.kind || 'poi', label: (s.label || '').trim() || s.name || 'Stop', name: s.name || null, lat: s.lat, lng: s.lng }));
     const fields = { name, is_public: $('#cr-public').checked, radius_ft: +$('#cr-radius').value, checkin_radius_ft: +$('#cr-cradius').value, notes: $('#cr-notes').value.trim() || null,
       meeting_label: $('#cr-meet').value.trim() || null, meeting_lat: meetCoords?.[0] ?? null, meeting_lng: meetCoords?.[1] ?? null,
-      scheduled_at: when ? when.toISOString() : null, checkin_at: checkin ? checkin.toISOString() : null, reminder_min: later ? remindMin() : null,
-      route_stops: stops, end_label: $('#cr-end').value.trim() || null, end_lat: endCoords?.[0] ?? null, end_lng: endCoords?.[1] ?? null };
-    if (fields.is_public && fields.meeting_lat == null) toast('Tip: set the meeting spot (FIND or USE MY LOCATION) so riders nearby can find it', 4500);
-    if (S.editing) {
-      const { data, error } = await sb.from('rides').update(fields).eq('id', S.editing).select().single();
-      if (error) return ($('#cr-err').textContent = error.message);
-      S.ride = data; S.editing = null; await event('ride_updated', { text: 'Ride details updated' }); toast('Ride updated'); return renderLobby();
-    }
-    const tl = teamLines(); if (tl) fields.notes = [fields.notes, tl].filter(Boolean).join('\n');
-    $('#btn-create').disabled = true;
-    const { data, error } = await sb.from('rides').insert({ ...fields, code: code(4), spectator_code: code(6), host_id: S.user.id, status: 'scheduled', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }).select().single();
-    $('#btn-create').disabled = false;
-    if (error) return ($('#cr-err').textContent = error.message);
-    await createTeams(data.id);
-    fx('create'); await enterRide(data.id, true);
-    // stay on the summary so the host can share right away
-    S.crwHold = true; go('create'); S.crwHold = false; crwSaved(true); setStep(4);
+      scheduled_at: w.when.toISOString(), checkin_at: w.checkin ? w.checkin.toISOString() : null, reminder_min: w.later ? remindMin() : null,
+      route_stops: stops, end_label: endCoords ? $('#cr-end').value.trim() || null : null, end_lat: endCoords?.[0] ?? null, end_lng: endCoords?.[1] ?? null };
+    const btn = $('#btn-create'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Saving…';
+    const done = () => { btn.disabled = false; btn.textContent = label; };
+    try {
+      if (S.editing) {
+        const { data, error } = await sb.from('rides').update(fields).eq('id', S.editing).select().single();
+        if (error) { done(); return err(saveMsg(error)); }
+        S.ride = data; S.editing = null; await event('ride_updated', { text: 'Ride details updated' }); done(); toast('Ride updated'); return renderLobby();
+      }
+      const tl = teamLines(); if (tl) fields.notes = [fields.notes, tl].filter(Boolean).join('\n');
+      const { data, error } = await sb.from('rides').insert({ ...fields, code: code(4), spectator_code: code(6), host_id: S.user.id, status: 'scheduled', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }).select().single();
+      if (error || !data) { done(); return err(saveMsg(error)); }
+      await createTeams(data.id);
+      fx('create'); await enterRide(data.id, true);
+      // stay on the summary so the host can share right away
+      done(); S.crwHold = true; go('create'); S.crwHold = false; crwSaved(true); setStep(7); toast('Ride saved', 2000);
+    } catch (e) { console.warn('save ride', e); done(); err(saveMsg(e)); }
   };
+  const saveMsg = (e) => { const m = String((e && e.message) || e || ''); return /failed to fetch|network|load failed/i.test(m) || navigator.onLine === false ? 'No connection. Your ride is not saved yet. Check your signal and tap Save again.' : 'Couldn’t save the ride' + (m ? ' (' + m + ')' : '') + '. Tap Save to try again.'; };
 
-  /* ---------- create-ride wizard: ride start → date & time → ride details → summary ---------- */
-  let crStep = 1, crTeams = [];
-  const STEP_NAMES = { 1: 'RIDE START', 2: 'DATE & TIME', 3: 'RIDE DETAILS', 4: 'RIDE SUMMARY' };
-  function crwReset() { $('#cr-sim').checked = false; $('#cr-sim-opts').hidden = true; crTeams = []; renderTeams(); $('#crw-more').hidden = true; $('#crw-more-ic').textContent = '+'; crwSaved(false); setStep(1); }
-  function crwSaved(on) {
-    S.crSaved = on; $('#btn-create').hidden = on; $('#crw-lobby').hidden = !on;
-    $('#crw-share-hint').textContent = on ? 'Your ride is saved. Share the invite and flyer.' : 'Save the ride first, then share the invite and flyer.';
-    $$('[data-cshare]').forEach((b) => b.classList.toggle('dim', !on));
-  }
-  function setStep(n) {
-    crStep = n; $$('.crw-step').forEach((s) => (s.hidden = +s.dataset.step !== n));
-    $$('.crw-dots i').forEach((d, i) => { d.classList.toggle('on', i < n); d.classList.toggle('cur', i === n - 1); });
-    $('#crw-stepname').textContent = STEP_NAMES[n]; dtSummary();
-    if (n === 3) $('#crw-team-open').hidden = crTeams.length > 0;
-    if (n === 4) { renderSummary(); if (!S.crSaved) $('#btn-create').textContent = S.editing ? 'Save Changes' : $('#cr-sim').checked ? 'Start Simulation' : 'Save'; }
-    window.scrollTo(0, 0);
-  }
-  function dtSummary() {
-    const later = $('[data-when=later]').classList.contains('on'), d = $('#cr-date').value, t = $('#cr-time').value, c = $('#cr-checkin').value;
-    let txt = 'Ride now';
-    if (d && t) { const w = new Date(d + 'T' + t); txt = `${w.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}\n${c ? 'Meet ' + fmtT(new Date(d + 'T' + c)) + ' · ' : ''}Roll ${fmtT(w)}`; if (!later) txt = 'Today · ' + txt.split('\n')[1]; }
-    $('#crw-dt-v').textContent = txt; return txt;
-  }
-  ['#cr-date', '#cr-time', '#cr-checkin'].forEach((s) => $(s).addEventListener('input', dtSummary));
-  $$('[data-next]').forEach((b) => (b.onclick = () => {
-    if (b.dataset.next === '3' && (!$('#cr-date').value || !$('#cr-time').value)) return toast('Pick a date and a roll-out time');
-    setStep(+b.dataset.next); fx('tap');
-  }));
-  $('#crw-dt').onclick = () => setStep(2);
-  $('#crw-edit').onclick = () => setStep(1);
-  $('#crw-back').onclick = () => { if (crStep > 1 && !S.crSaved) return setStep(crStep - 1); if (S.crSaved) { S.crSaved = false; return renderLobby(); } $('#btn-create-back').click(); };
-  $('#crw-lobby').onclick = () => { crwSaved(false); renderLobby(); };
-  $('#crw-more-open').onclick = () => { const m = $('#crw-more'); m.hidden = !m.hidden; $('#crw-more-ic').textContent = m.hidden ? '+' : '−'; };
-  // teams: call sign, color, lead and gate keeper (gate keeper = the rider who closes the gap at the back)
+  /* ---- teams: call sign, color, lead and gate keeper (gate keeper = the rider who closes the gap at the back) ---- */
   const TEAM_COLORS = ['#e5322d', '#2f8cff', '#b6d64a', '#f2a81d', '#9b59ff'];
   function addTeam() { crTeams.push({ name: '', color: TEAM_COLORS[crTeams.length % TEAM_COLORS.length], lead: '', gate: '', leadMe: crTeams.length === 0 }); renderTeams(); }
   $('#crw-team-open').onclick = () => { addTeam(); $('#crw-team-open').hidden = true; };
@@ -575,43 +602,91 @@
       try { await sb.from('subgroups').insert({ ride_id: rideId, name: teamName(t, i), color: t.color, code: code(4), leader_id: t.leadMe ? S.user.id : null }); } catch (_) {}
     }
   }
+
+  /* ---- the route, on the real map above the sheet ---- */
+  const PV = { marks: [], key: '', route: null, on: false, seq: 0 };
+  const cwPts = () => {
+    const pts = []; if (meetCoords) pts.push({ k: 's', lat: meetCoords[0], lng: meetCoords[1], label: $('#cr-meet').value || 'Start' });
+    crStops.forEach((s, i) => s.lat != null && pts.push({ k: 'p', n: i + 1, lat: s.lat, lng: s.lng, label: s.label || 'Stop ' + (i + 1) }));
+    if (endCoords) pts.push({ k: 'e', lat: endCoords[0], lng: endCoords[1], label: $('#cr-end').value || 'End' });
+    return pts;
+  };
+  const loopOnly = (pts) => pts.length === 2 && pts[0].k === 's' && pts[1].k === 'e' && Geo.distanceMeters(pts[0].lat, pts[0].lng, pts[1].lat, pts[1].lng) < 30;
+  // road route through the points (router), or straight lines when it cannot be reached
+  async function planRoute(pts) {
+    const key = pts.map((p) => p.lat.toFixed(5) + ',' + p.lng.toFixed(5)).join(';');
+    if (PV.key === key && PV.route) return PV.route;
+    PV.key = key; PV.route = null;
+    if (pts.length < 2 || loopOnly(pts)) return null;
+    let r = null;
+    try {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+      const j = await (await fetch('https://router.project-osrm.org/route/v1/driving/' + pts.map((p) => p.lng.toFixed(5) + ',' + p.lat.toFixed(5)).join(';') + '?overview=full&geometries=geojson', { signal: ctl.signal })).json(); clearTimeout(to);
+      const g = j && j.routes && j.routes[0]; if (g && g.geometry && g.geometry.coordinates.length > 1) r = { coords: g.geometry.coordinates, distance: g.distance, duration: g.duration, road: true };
+    } catch (_) {}
+    if (!r) { let d = 0; for (let i = 1; i < pts.length; i++) d += Geo.distanceMeters(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng); r = { coords: pts.map((p) => [p.lng, p.lat]), distance: d, duration: d / 13.4, road: false }; }
+    if (PV.key === key) PV.route = r;
+    return r;
+  }
+  const pvMap = () => (S.map && S.map.map && typeof maplibregl !== 'undefined' ? S.map.map : null);
+  const pvPad = () => ({ top: 84, bottom: Math.min(window.innerHeight * 0.6, ($('#sheet') ? $('#sheet').offsetHeight : window.innerHeight * 0.5)) + 24, left: 78, right: 82 });
+  function pvLine(m, coords) {
+    try {
+      if (!m.getSource('cw-route')) {
+        if (m.isStyleLoaded && !m.isStyleLoaded()) return false;
+        m.addSource('cw-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        m.addLayer({ id: 'cw-route-c', type: 'line', source: 'cw-route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#0f1a00', 'line-width': 11, 'line-opacity': 0.55 } });
+        m.addLayer({ id: 'cw-route', type: 'line', source: 'cw-route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#b6d64a', 'line-width': 6.5 } });
+      }
+      m.getSource('cw-route').setData(coords && coords.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } } : { type: 'FeatureCollection', features: [] });
+      return true;
+    } catch (_) { return false; }
+  }
+  // show what has been picked so far: pins for start, stops and end, the route between them, and the camera on all of it
+  async function pvShow(step) {
+    const m = pvMap(), seq = ++PV.seq; if (!m || $('.screen.active')?.dataset.screen !== 'create') return;
+    const pts = cwPts(); PV.on = true; S.camFree = true;
+    PV.marks.splice(0).forEach((x) => { try { x.remove(); } catch (_) {} });
+    pts.forEach((p) => { if (p.k === 's' && S.crSaved && S.ride) return;   // once saved, the ride's own meet pin marks the start
+      const el = document.createElement('div'); el.className = 'cw-mk cw-mk-' + p.k; el.innerHTML = `<b>${escH(String(p.label).split(',')[0].slice(0, 22))}</b><i>${p.k === 's' ? 'S' : p.k === 'e' ? 'E' : p.n}</i>`; PV.marks.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([p.lng, p.lat]).addTo(m)); });
+    if (!pts.length) { pvLine(m, null); return; }
+    // the visible map is the part above the sheet: one place is centred there, several are fitted into it
+    // (no padding is left on the map itself: left-over padding makes the next fit fail without a word)
+    const fit = (coords) => { try { const pad = pvPad(); m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+      if (coords.length === 1 || coords.every((c) => Math.abs(c[0] - coords[0][0]) < 1e-5 && Math.abs(c[1] - coords[0][1]) < 1e-5)) return m.easeTo({ center: coords[0], zoom: 14.5, pitch: 0, bearing: 0, offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], duration: 600 });
+      const b = new maplibregl.LngLatBounds(); coords.forEach((c) => b.extend(c)); m.fitBounds(b, { padding: pad, maxZoom: 15.5, pitch: 0, bearing: 0, duration: 700 }); } catch (e) { console.warn('route preview', e); } };
+    // the point just picked on its own tile; everything picked so far on the others
+    const focus = step === 2 ? pts.filter((p) => p.k === 's') : step === 4 && endCoords ? pts : pts;
+    fit(focus.map((p) => [p.lng, p.lat]));
+    pvLine(m, PV.route && PV.key === pts.map((p) => p.lat.toFixed(5) + ',' + p.lng.toFixed(5)).join(';') ? PV.route.coords : null);
+    if (pts.length < 2 || step === 2) return;
+    const r = await planRoute(pts); if (seq !== PV.seq || !PV.on) return;
+    if (!pvLine(m, r ? r.coords : null)) setTimeout(() => { if (seq === PV.seq && PV.on) pvLine(m, r ? r.coords : null); }, 600);
+    if (r) fit(r.coords);
+    if (crStep === 7) sumStats();
+  }
+  // leaving the wizard: the pins and the line go, the map follows the rider again
+  function pvHide() {
+    if (!PV.on) return; PV.on = false; PV.seq++;
+    PV.marks.splice(0).forEach((x) => { try { x.remove(); } catch (_) {} });
+    const m = pvMap(); if (m) { pvLine(m, null); try { m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); } catch (_) {} }
+    S.camFree = false; try { applyCam(true); } catch (_) {}
+  }
+  function sumStats() {
+    const r = PV.route, pts = cwPts(), el = $('#crw-sum-dist'); if (!el) return;
+    el.textContent = r ? fmtDist(r.distance).toUpperCase() + ' · ' + (r.duration < 3600 ? Math.max(1, Math.round(r.duration / 60)) + ' MIN' : (r.duration / 3600).toFixed(1) + ' HR') + (r.road ? '' : ' (STRAIGHT LINE)') : loopOnly(pts) ? 'LOOP FROM THE START' : endOpen ? 'END DECIDED LATER' : pts.length > 1 ? 'FINDING THE ROUTE…' : '—';
+  }
   function renderSummary() {
     const name = $('#cr-name').value.trim() || 'Group Ride';
     $('#crw-sum-title').textContent = name; $('#crw-sum-name').textContent = name;
-    $('#crw-sum-when').textContent = dtSummary().replace('\n', '  |  ');
-    const pts = [];
+    $('#crw-sum-when').textContent = dtSummary().replace('\n', ' · ');
     const start = $('#cr-meet').value.trim(), end = $('#cr-end').value.trim();
-    const R = [start && `<div><i style="background:#b6d64a"></i>${esc(start)}</div>`, ...crStops.filter((s) => (s.label || '').trim()).map((s) => `<div><i style="background:#f2a81d"></i>${esc(s.label)}</div>`), end && `<div><i style="background:#e5322d"></i>${esc(end)}</div>`].filter(Boolean);
-    $('#crw-sum-route').innerHTML = R.join('') || '<div class="dim">Add a start and end on the first step</div>';
+    const R = [`<button type="button" data-to="2"><i class="s">S</i><span>${esc(start || 'Start not set')}</span></button>`,
+      ...crStops.map((s, i) => `<button type="button" data-to="3"><i class="p">${i + 1}</i><span>${kindIcon(s.kind)} ${esc(s.label || 'Stop')}</span></button>`),
+      `<button type="button" data-to="4"><i class="e">E</i><span>${endOpen ? 'End decided later' : esc(end || 'End not set')}</span></button>`];
+    $('#crw-sum-route').innerHTML = R.join('');
     $('#crw-sum-teams').innerHTML = crTeams.length ? crTeams.map((t, i) => `<div><i style="background:${t.color}"></i>${esc(teamName(t, i))}</div>`).join('') : '<div class="dim">No teams. Everyone rides together.</div>';
-    if (meetCoords) pts.push({ k: 's', lat: meetCoords[0], lng: meetCoords[1] });
-    crStops.forEach((s) => s.lat != null && pts.push({ k: 'p', lat: s.lat, lng: s.lng }));
-    if (endCoords) pts.push({ k: 'e', lat: endCoords[0], lng: endCoords[1] });
-    drawRouteMap(pts);
-  }
-  function drawRouteMap(pts) {
-    const W = 320, H = 210, svg = $('#crw-map'); let g = '<rect width="320" height="210" class="bg"/><g class="grid">';
-    for (let k = -200; k < 520; k += 26) g += `<line x1="${k}" y1="0" x2="${k + 120}" y2="210"/>`;
-    for (let k = -40; k < 260; k += 22) g += `<line x1="0" y1="${k}" x2="320" y2="${k - 60}"/>`;
-    g += '</g>'; $('#crw-map-msg').hidden = pts.length >= 2;
-    if (pts.length >= 1) {
-      const cl = Math.cos(pts[0].lat * Math.PI / 180), xs = pts.map((p) => p.lng * cl), ys = pts.map((p) => -p.lat);
-      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys), span = Math.max(maxX - minX, (maxY - minY) * W / H, 1e-4), pad = 40;
-      const sc = (W - 2 * pad) / span, ox = (W - (maxX - minX) * sc) / 2, oy = (H - (maxY - minY) * sc) / 2;
-      const P = pts.map((p, i) => [ox + (xs[i] - minX) * sc, oy + (ys[i] - minY) * sc]);
-      if (P.length > 1) {
-        // gentle wiggle so the line reads as a road, not a ruler
-        let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
-        for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i], mx = (x0 + x1) / 2, my = (y0 + y1) / 2, nx = -(y1 - y0) * 0.18, ny = (x1 - x0) * 0.18; d += ` Q${(mx + nx).toFixed(1)} ${(my + ny).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`; }
-        g += `<path class="glow" d="${d}"/><path class="route" d="${d}"/>`;
-      }
-      pts.forEach((p, i) => { const [x, y] = P[i];
-        if (p.k === 's') g += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="4" class="sdot"/><path class="flag" d="M0 0V-22M0 -22h13l-3 5 3 5H0"/></g>`;
-        else if (p.k === 'e') g += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path class="pin" d="M0 0c-6-8-9-11-9-15a9 9 0 0 1 18 0c0 4-3 7-9 15z"/><circle cy="-15" r="3.2" class="pinhole"/></g>`;
-        else g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" class="stop"/>`;
-      });
-    }
-    svg.innerHTML = g;
+    sumStats();
   }
   // summary share buttons: text, email, Facebook, X use the invite; Instagram shares the flyer image
   $$('[data-cshare]').forEach((b) => (b.onclick = async () => {

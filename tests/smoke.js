@@ -27,7 +27,7 @@ const path = require('path');
   await pg.click('#sh-body [data-screen=home] [data-go=create]'); await pg.waitForTimeout(900);
   log('CREATE', { scr: await pg.evaluate(() => UI2.screen), sheet: await box('#sheet'), body: await box('#sh-body [data-screen=create]') });
   await pg.screenshot({ path: path.join(__dirname, 'shots') + '/create.png' });
-  await pg.click('#u2-x'); await pg.waitForTimeout(600);
+  await pg.click('#crw-close'); await pg.waitForTimeout(600);
   await pg.click('#rl-pov'); await pg.waitForTimeout(1500); log('POV', await pg.evaluate(() => [__V.S.cam, Math.round(__V.S.map.map.getPitch())]));
   await pg.click('#rl-ori'); await pg.waitForTimeout(900); log('ORI', await pg.evaluate(() => [UI2.headUp]));
   await pg.click('#rl-ov'); await pg.waitForTimeout(600); log('OV', { card: await box('#ovsheet .ovs-card'), look: await pg.evaluate(() => document.querySelectorAll('#ovsheet [data-look]').length) });

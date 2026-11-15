@@ -127,14 +127,18 @@
   function offer(rearm) {
     $('#cd-aq').textContent = rearm ? 'Re-arm crash detection' : 'Turn on crash detection?';
     $('#cd-as').textContent = rearm ? 'Your phone asks for motion access each time the app is opened. One tap turns it back on.' : NOTE.off;
-    $('#cd-yes').textContent = rearm ? 'RE-ARM' : 'TURN ON'; ask.hidden = false;
+    $('#cd-yes').textContent = rearm ? 'RE-ARM' : 'TURN ON'; ask.hidden = false; document.body.classList.add('cd-asking');
+    // not answered in 20 s: it steps aside (and is offered again on the next ride, three times at most)
+    clearTimeout(askT); askT = setTimeout(() => { if (ask.hidden) return; hideAsk(); const n = (+get('crashAsked') || 0) + 1; set('crashAsked', String(n)); if (n >= 3 && get('crashDetect') == null) set('crashDetect', '0'); }, 20000);
   }
-  $('#cd-yes').onclick = async () => { ask.hidden = true; await enable(true); try { V.toast(D.state === 'on' ? 'Crash detection is on' : NOTE[D.state], 4000); } catch (_) {} };
-  $('#cd-no').onclick = () => { ask.hidden = true; if (get('crashDetect') == null) set('crashDetect', '0'); D.asked = true; };
+  let askT = 0;
+  const hideAsk = () => { ask.hidden = true; document.body.classList.remove('cd-asking'); clearTimeout(askT); };
+  $('#cd-yes').onclick = async () => { hideAsk(); await enable(true); try { V.toast(D.state === 'on' ? 'Crash detection is on' : NOTE[D.state], 4000); } catch (_) {} };
+  $('#cd-no').onclick = () => { hideAsk(); if (get('crashDetect') == null) set('crashDetect', '0'); D.asked = true; };
   // real rides only (not the demo): offer once, a few seconds after rolling; re-arm quietly where the phone allows it
   let rollT = 0;
   setInterval(() => {
-    if (!riding() || S.demo) { rollT = 0; if (!riding()) ask.hidden = true; return; }
+    if (!riding() || S.demo) { rollT = 0; if (!riding() && !ask.hidden) hideAsk(); return; }
     rollT = rollT || Date.now(); if (Date.now() - rollT < 6000 || D.alarm || D.asked) return;
     const pref = get('crashDetect');
     if (pref == null) { D.asked = true; offer(false); }

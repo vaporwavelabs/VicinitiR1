@@ -118,7 +118,7 @@
 
   /* ---------- what riders see in the lobby before the start ---------- */
   W.lobbyHtml = () => {
-    if (!S.ride || !preLive() || !W.active()) return '';
+    if (!S.ride || !preLive() || S.demo || S.sim || !W.active()) return '';   // (a simulation rolls out together: no wave line there)
     const list = waves(), size = W.cfg().size, me = S.members.get(meId());
     if (!list.length) return `<div class='wv-line'><b>STAGGERED ROLL-OUT</b><span>Groups of ${size} form as riders check in</span></div>`;
     const mine = me && list.findIndex((g) => g.id === me.subgroup_id);

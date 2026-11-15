@@ -91,7 +91,7 @@ const path = require('path');
   // ---- the green button routes to the group ----
   await pg.evaluate(() => { __V.S.members.get('me').rsvp = null; __V.S.ride.checkin_at = new Date(Date.now() + 7200e3).toISOString(); }); await pg.waitForTimeout(2200);
   await pg.click('#gc-nav'); await pg.waitForTimeout(7000);
-  const nv = await pg.evaluate(() => ({ target: __V.S.target && [__V.S.target.kind, __V.S.target.label], scr: UI2.screen, banner: !document.getElementById('sr-nav').hidden, ins: document.getElementById('sr-ins').textContent, btn: !document.getElementById('gc-nav').hidden, stop: !document.getElementById('sr-trip').hidden }));
+  const nv = await pg.evaluate(() => ({ target: __V.S.target && [__V.S.target.kind, __V.S.target.label], scr: UI2.screen, banner: !document.getElementById('sr-nav').hidden, ins: document.getElementById('sr-ins').textContent, btn: !document.getElementById('gc-nav').hidden, stop: (() => { const e = document.getElementById('sr-stop'); return !!e && e.offsetParent !== null && e.closest('#sr-nav') !== null; })() }));
   check('tapping it opens the ride view and starts a route to the meet spot; the button steps aside', nv.target && nv.target[0] === 'meet' && nv.scr === 'ride' && nv.banner && !nv.btn && nv.stop, nv);
   await pg.screenshot({ path: path.join(__dirname, 'shots') + '/group-navigating.png' });
   await pg.evaluate(() => { const S = __V.S; clearInterval(S.tick); S.tick = null; S.target = null; S.ride = null; S.members.clear(); S.positions.clear(); document.body.classList.remove('riding'); __V.go('home'); }); await pg.waitForTimeout(2500);

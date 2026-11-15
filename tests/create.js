@@ -1,0 +1,155 @@
+// Create a ride on a phone-size screen (390 x 664, touch), tile by tile, then the navigation layout the owner asked for.
+// The backend is mocked (tests/_phone.js): the ride "saved" here is only recorded by the test.
+const H = require('./_phone.js'); const path = require('path'); const SHOTS = path.join(__dirname, 'shots');
+const results = []; const check = (name, ok, detail) => { results.push(!!ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  ' + JSON.stringify(detail) : '')); };
+// every visible control on the active tile (and the wizard's own buttons) must be the top thing at its centre
+const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.querySelectorAll('[data-screen=create] .crw-step:not([hidden]) :is(button,input,select,textarea), .cw-top button, #cw-foot button')).filter((e) => { if (e.type === 'hidden' || e.hidden || e.disabled) return false; for (let p = e; p && p !== document.body; p = p.parentElement) if (p.hidden || getComputedStyle(p).display === 'none') return false; return true; });
+  for (const e of els) { if (e.closest('#sh-body')) e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y); const ok = top && (top === e || e.contains(top) || (top.closest('label') && top.closest('label').contains(e))) && y > 0 && y < innerHeight; if (!ok) bad.push((e.id || e.className || e.tagName) + ' @' + Math.round(x) + ',' + Math.round(y) + ' under ' + (top ? top.id || top.className || top.tagName : 'nothing')); else if (r.height < 38 && !/checkbox|range/.test(e.type || '') && e.tagName !== 'SELECT') bad.push((e.id || e.className) + ' only ' + Math.round(r.height) + 'px tall'); }
+  return { n: els.length, bad }; };
+(async () => {
+  let { b, pg, errs, db } = await H.open();
+  const E = (f, a) => pg.evaluate(f, a);
+  const st = () => E(() => { const n = document.getElementById('crw-next'), sh = document.getElementById('sheet').getBoundingClientRect(); return { scr: document.querySelector('.screen.active').dataset.screen, step: +(document.querySelector('.crw-step:not([hidden])') || { dataset: {} }).dataset.step, name: document.getElementById('crw-stepname').textContent, tiles: document.querySelectorAll('.crw-step:not([hidden])').length, next: n.hidden ? null : n.textContent, ready: n.classList.contains('ready'), nextBg: getComputedStyle(n).backgroundColor, sheetTop: Math.round(sh.top), sheetH: Math.round(sh.height), vh: innerHeight }; });
+  const next = async () => { await E(() => document.getElementById('crw-next').click()); await pg.waitForTimeout(650); };
+  const audit = async (label) => { const a = await E(TILE_AUDIT); check('every control on the ' + label + ' tile can be tapped', a.bad.length === 0 && a.n >= 3, a); };
+  const pick = async (btn, q) => { await pg.tap(btn); await pg.waitForTimeout(500); await pg.keyboard.type(q); await pg.waitForFunction(() => document.querySelectorAll('#sr-res .sr-row').length > 0, null, { timeout: 6000 }).catch(() => {}); };
+  const shot = (n) => pg.screenshot({ path: path.join(SHOTS, n + '.png') });
+
+  /* ---------- opening ---------- */
+  await pg.tap('#u2-go'); await pg.waitForTimeout(500); await pg.tap('[data-screen=home] [data-go=create]'); await pg.waitForTimeout(900);
+  const s1 = await st();
+  check('CREATE RIDE opens in the bottom half of the screen: the sheet starts halfway up', s1.scr === 'create' && s1.sheetTop === Math.round(s1.vh / 2) && s1.sheetH === Math.round(s1.vh / 2), s1);
+  check('one tile at a time, 1 of 7, and the Next button is there but dim (not green) while the tile is empty', s1.tiles === 1 && s1.step === 1 && s1.name === '1 OF 7 · NAME' && s1.next === 'Next' && !s1.ready && s1.nextBg !== 'rgb(182, 214, 74)', s1);
+  const foot = await E(() => { const f = document.getElementById('cw-foot').getBoundingClientRect(), n = document.getElementById('crw-next').getBoundingClientRect(); return { inSheet: document.getElementById('cw-foot').parentElement.id, bottom: Math.round(n.bottom), vh: innerHeight, h: Math.round(n.height) }; });
+  check('the button is fixed at the bottom of the sheet (no scrolling to reach it) and thumb-sized', foot.inSheet === 'sheet' && foot.bottom <= foot.vh && foot.bottom > foot.vh - 40 && foot.h >= 52, foot);
+  await audit('name');
+  await next(); await pg.waitForTimeout(200);
+  check('tapping the dim button does not move on; it says what is missing', (await st()).step === 1 && /name/i.test(await E(() => document.getElementById('toast').textContent)), await E(() => document.getElementById('toast').textContent));
+  await shot('create-1-name');
+
+  /* ---------- 1 name: typing happens at the top of the screen, clear of the keyboard ---------- */
+  await pg.tap('#cr-name'); await pg.waitForTimeout(400);
+  const ty = await E(() => { const r = document.getElementById('sheet').getBoundingClientRect(), n = document.getElementById('crw-next').getBoundingClientRect(); return { typing: document.body.classList.contains('u2-typing'), top: Math.round(r.top), bottom: Math.round(r.bottom), nextBottom: Math.round(n.bottom), vh: innerHeight, focus: document.activeElement.id }; });
+  check('while typing, the sheet moves to the top (a phone keyboard covers the bottom ~45%) with the field and the button in view', ty.typing && ty.focus === 'cr-name' && ty.top < 80 && ty.nextBottom <= ty.vh * 0.6, ty);
+  await pg.keyboard.type('Kanto Boys Run'); await pg.waitForTimeout(250);
+  const s1b = await st(); check('with a name typed the button turns the signature green', s1b.ready && s1b.nextBg === 'rgb(182, 214, 74)', s1b.nextBg);
+  await shot('create-1-typing');
+  await pg.keyboard.press('Enter'); await pg.waitForTimeout(700);
+  const s2 = await st(), back = await E(() => ({ typing: document.body.classList.contains('u2-typing'), top: Math.round(document.getElementById('sheet').getBoundingClientRect().top), vh: innerHeight }));
+  check('Enter (or the button) moves to tile 2 · START, and the sheet goes back to the bottom half', s2.step === 2 && s2.name === '2 OF 7 · START' && !s2.ready && !back.typing && back.top === Math.round(back.vh / 2), { s2, back });
+  await audit('start');
+
+  /* ---------- 2 start: the same search panel as the magnifier ---------- */
+  await pick('#cr-meet-pick', 'Otay Ranch');
+  const pk = await E(() => { const p = document.getElementById('sr-pan').getBoundingClientRect(); return { open: !document.getElementById('sr-pan').hidden, top: Math.round(p.top), title: document.getElementById('sr-pickh').textContent, focus: document.activeElement.id, rows: Array.from(document.querySelectorAll('#sr-res .sr-row')).map((r) => r.querySelector('b').textContent + '|' + r.querySelector('button').textContent + '|' + (r.querySelector('em') || {}).textContent), layers: !!Array.from(document.querySelectorAll('#sr-pan .sr-chips button')).find((x) => x.dataset.k === 'layers' && x.offsetParent) }; });
+  check('the meeting spot is picked in the map-search panel at the top of the screen: results as you type, nearest first, with distance', pk.open && pk.top < 20 && pk.title === 'MEETING SPOT' && pk.focus === 'sr-q' && pk.rows.length === 2 && /^Otay Ranch Town Center\|USE\|.*MI/.test(pk.rows[0]) && !pk.layers, pk);
+  await shot('create-2-search');
+  await pg.tap('#sr-res .sr-row'); await pg.waitForTimeout(1300);
+  const s2b = await st(), m2 = await E(() => ({ panel: !document.getElementById('sr-pan').hidden, txt: document.getElementById('cr-meet-txt').textContent, pins: Array.from(document.querySelectorAll('#map .cw-mk')).map((e) => e.className.replace('cw-mk ', '') + ':' + e.textContent), pinY: (() => { const e = document.querySelector('#map .cw-mk'); return e ? Math.round(e.getBoundingClientRect().bottom) : null; })(), sheetTop: Math.round(document.getElementById('sheet').getBoundingClientRect().top), target: !!__V.S.target }));
+  check('tapping a result sets the meeting spot (no directions started), closes the panel, and the button turns green', !m2.panel && /^Otay Ranch Town Center/.test(m2.txt) && s2b.ready && !m2.target, { m2, ready: s2b.ready });
+  check('the place shows as a pin on the map, in the part above the sheet', m2.pins.length === 1 && /^cw-mk-s/.test(m2.pins[0]) && m2.pinY > 60 && m2.pinY < m2.sheetTop, m2);
+  await shot('create-2-picked');
+
+  /* ---------- 3 pit stops (optional) ---------- */
+  await next(); const s3 = await st();
+  check('tile 3 · PIT STOPS is optional: the button is green and says Skip', s3.step === 3 && s3.next === 'Skip' && s3.ready, s3);
+  await audit('pit stops');
+  await pg.tap('#cr-add-stop'); await pg.waitForTimeout(500);
+  check('adding a stop opens the same panel, with GAS and POI for places nearby', await E(() => document.getElementById('sr-pickh').textContent === 'ADD A STOP' && ['gas', 'poi', 'custom'].every((k) => { const x = document.querySelector('#sr-pan .sr-chips [data-k=' + k + ']'); return x && x.offsetParent; })));
+  await pg.keyboard.type('Balboa'); await pg.waitForFunction(() => document.querySelectorAll('#sr-res .sr-row').length > 0, null, { timeout: 6000 }).catch(() => {}); await pg.tap('#sr-res .sr-row'); await pg.waitForTimeout(1500);
+  const s3b = await st(), stops = await E(() => Array.from(document.querySelectorAll('#cr-stops .cw-stop b')).map((x) => x.textContent));
+  check('the stop is listed, and the button now says Next', stops.join() === 'Balboa Park' && s3b.next === 'Next' && s3b.ready, { stops, s3b });
+
+  /* ---------- 4 end ---------- */
+  await next(); const s4 = await st(); check('tile 4 · END starts dim', s4.step === 4 && !s4.ready, s4); await audit('end');
+  await pg.tap('#cr-end-open'); await pg.waitForTimeout(300); const later = await st();
+  await pg.tap('#cr-end-open'); await pg.waitForTimeout(300);
+  await pg.tap('#cr-end-same'); await pg.waitForTimeout(600); const same = await E(() => document.getElementById('cr-end-txt').textContent);
+  check('DECIDE LATER or BACK AT THE START each complete the tile', later.ready && /^Otay Ranch Town Center/.test(same) && (await st()).ready, { later: later.ready, same });
+  await pick('#cr-end-pick', 'Coronado'); await pg.tap('#sr-res .sr-row'); await pg.waitForTimeout(2500);
+  const m4 = await E(() => { const m = __V.S.map.map, s = m.getSource('cw-route'), sh = document.getElementById('sheet').getBoundingClientRect().top; const pins = Array.from(document.querySelectorAll('#map .cw-mk')).map((e) => { const r = e.getBoundingClientRect(); return { k: (e.className.match(/cw-mk-(\w)/) || [])[1], x: Math.round(r.left + r.width / 2), y: Math.round(r.bottom) }; }); return { pins, sheetTop: Math.round(sh), line: s && s._data && s._data.geometry ? s._data.geometry.coordinates.length : 0, lineW: m.getPaintProperty('cw-route', 'line-width'), pad: m.getPadding() }; });
+  check('with start, stop and end picked the map shows all three pins above the sheet and the road route between them', m4.pins.length === 3 && m4.pins.map((p) => p.k).join() === 's,p,e' && m4.pins.every((p) => p.y > 40 && p.y < m4.sheetTop && p.x > 0 && p.x < 390) && m4.line > 10, m4);
+  await shot('create-4-route');
+
+  /* ---------- 5 when ---------- */
+  await next(); const s5 = await st(); check('tile 5 · WHEN: RIDE NOW is filled in, so the button is green', s5.step === 5 && s5.ready, s5); await audit('when');
+  await pg.tap('[data-when=later]'); await pg.waitForTimeout(300);
+  await E(() => { const d = new Date(Date.now() - 86400e3), p = (n) => String(n).padStart(2, '0'); const el = document.getElementById('cr-date'); el.value = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); el.dispatchEvent(new Event('input', { bubbles: true })); }); await pg.waitForTimeout(200);
+  const past = await st(), pastMsg = await E(() => document.getElementById('crw-when-msg').textContent);
+  check('a scheduled time in the past dims the button and says why', !past.ready && /future/.test(pastMsg), pastMsg);
+  await E(() => { const d = new Date(Date.now() + 2 * 86400e3), p = (n) => String(n).padStart(2, '0'); const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }; set('cr-date', d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())); set('cr-checkin', '10:00'); set('cr-time', '09:00'); }); await pg.waitForTimeout(200);
+  const order = await st(), orderMsg = await E(() => document.getElementById('crw-when-msg').textContent);
+  await E(() => { const el = document.getElementById('cr-checkin'); el.value = '08:30'; el.dispatchEvent(new Event('input', { bubbles: true })); }); await pg.waitForTimeout(200);
+  check('meet-up after roll-out is caught too; a valid schedule turns it green again', !order.ready && /before roll out/.test(orderMsg) && (await st()).ready, orderMsg);
+
+  /* ---------- 6 teams & details (optional) ---------- */
+  await next(); const s6 = await st(); check('tile 6 · TEAMS & DETAILS is optional: green, says Review ride', s6.step === 6 && s6.ready && s6.next === 'Review ride', s6);
+  await E(() => { document.getElementById('crw-team-open').click(); document.getElementById('crw-more-open').click(); }); await pg.waitForTimeout(300); await audit('teams and details (opened)');
+
+  /* ---------- 7 summary: the route on the real map; save ---------- */
+  await next(); await pg.waitForTimeout(1800);
+  const sum = await E(() => { const m = __V.S.map.map, s = m.getSource('cw-route'), sv = document.getElementById('btn-create'), q = (i) => document.getElementById(i); return { title: q('crw-sum-title').textContent, dist: q('crw-sum-dist').textContent, when: q('crw-sum-when').textContent, route: Array.from(document.querySelectorAll('#crw-sum-route button span')).map((x) => x.textContent.trim()), line: s && s._data && s._data.geometry ? s._data.geometry.coordinates.length : 0, pins: document.querySelectorAll('#map .cw-mk').length, canvas: !!document.querySelector('#map canvas'), fake: !!document.getElementById('crw-map'), save: sv.hidden ? null : sv.textContent, saveBg: getComputedStyle(sv).backgroundColor, next: q('crw-next').hidden }; });
+  check('tile 7 · SUMMARY lists name, distance and time, schedule, start, stop and end', sum.title === 'Kanto Boys Run' && /^10\.4 MI · 16 MIN$/.test(sum.dist) && /Meet 8:30 AM · Roll 9:00 AM/.test(sum.when) && sum.route.length === 3 && /^Otay Ranch Town Center/.test(sum.route[0]) && /Balboa Park/.test(sum.route[1]) && /^Coronado Beach/.test(sum.route[2]), sum);
+  check('the summary shows the route on the real map above it (pins and road line), not a blank drawing', sum.line > 10 && sum.pins === 3 && sum.canvas && !sum.fake, { line: sum.line, pins: sum.pins });
+  check('the button is now a green Save ride', sum.save === 'Save ride' && sum.saveBg === 'rgb(182, 214, 74)' && sum.next, sum.save);
+  await audit('summary'); await shot('create-7-summary');
+  await E(() => document.querySelector('#crw-sum-route [data-to="4"]').click()); await pg.waitForTimeout(400); const jump = (await st()).step;
+  for (let i = 0; i < 3; i++) await next(); await pg.waitForTimeout(1200);
+  check('tapping a line of the summary opens that tile to change it', jump === 4 && (await st()).step === 7);
+  await pg.tap('#btn-create'); await pg.waitForFunction(() => !document.getElementById('crw-lobby').hidden, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(800);
+  const r = db.rides[0] || {}, after = await E(() => ({ err: document.getElementById('cr-err').textContent, title: document.getElementById('crw-sum-title').textContent, share: !document.getElementById('crw-share').hidden, lobby: !document.getElementById('crw-lobby').hidden, save: !document.getElementById('btn-create').hidden, ride: __V.S.ride && __V.S.ride.name }));
+  check('Save ride sends the ride to the backend with everything entered', db.rides.length === 1 && r.name === 'Kanto Boys Run' && /^Otay Ranch Town Center/.test(r.meeting_label) && Math.abs(r.meeting_lat - 32.6235) < 1e-4 && r.route_stops.length === 1 && r.route_stops[0].label === 'Balboa Park' && r.route_stops[0].lat != null && /^Coronado Beach/.test(r.end_label) && r.end_lat != null && !!r.scheduled_at && !!r.checkin_at && r.reminder_min === 60 && r.status === 'scheduled' && r.code.length === 4, { name: r.name, meet: r.meeting_label, stops: r.route_stops, end: r.end_label, when: r.scheduled_at });
+  check('after saving, the summary keeps the ride’s details, offers sharing, and the button opens the lobby', !after.err && after.title === 'Kanto Boys Run' && after.share && after.lobby && !after.save && after.ride === 'Kanto Boys Run', after);
+  await shot('create-7-saved');
+  await pg.tap('#crw-lobby'); await pg.waitForTimeout(1500);
+  check('Open ride lobby goes to the lobby and the wizard’s pins and line leave the map', await E(() => document.querySelector('.screen.active').dataset.screen === 'lobby' && document.querySelectorAll('#map .cw-mk').length === 0 && !(__V.S.map.map.getSource('cw-route')._data.geometry)));
+
+  /* ---------- a save that fails says so and can be retried ---------- */
+  await E(() => { __V.S.ride = null; __V.S.members.clear(); __V.go('create'); }); await pg.waitForTimeout(700);
+  await pg.tap('#cr-name'); await pg.keyboard.type('Second'); await next(); await pg.tap('#cr-usegps'); await pg.waitForTimeout(1500);
+  const gps = await E(() => document.getElementById('cr-meet-txt').textContent); await next(); await next(); await pg.tap('#cr-end-open'); await next(); await next(); await next(); await pg.waitForTimeout(600);
+  check('USE MY LOCATION sets the meeting spot from the phone’s position, named by its street', /Birch Road|My location/.test(gps), gps);
+  await pg.context().route('**/rest/v1/rides**', (rt) => (rt.request().method() === 'POST' ? rt.abort() : rt.fallback()));
+  await pg.tap('#btn-create'); await pg.waitForTimeout(2500);
+  const fail = await E(() => ({ err: document.getElementById('cr-err').textContent, btn: document.getElementById('btn-create').textContent, disabled: document.getElementById('btn-create').disabled, step: +document.querySelector('.crw-step:not([hidden])').dataset.step }));
+  check('if the save cannot reach the server the rider is told the ride is NOT saved, and the button is ready to try again', /not saved|Couldn’t save/i.test(fail.err) && fail.btn === 'Save ride' && !fail.disabled && fail.step === 7, fail);
+  check('no page errors (create)', errs.length === 0, errs); await b.close();
+
+  /* ================= navigation layout (simulated ride, amber look, as in the owner's screenshots) ================= */
+  ({ b, pg, errs, db } = await H.open());
+  await pg.evaluate(() => { __V.setHudTheme('amber', true); __V.simStart({ name: 'Kanto Boys Run', meet: [32.6401, -116.9716], meetLabel: 'South Bay Expressway', stops: [], end: [32.6235, -116.9665], endLabel: 'Otay Ranch Town Center', role: 'leader', radius_ft: 300, checkin_radius_ft: 300 }); });
+  await pg.waitForSelector('#ln-force, #ln-ready', { timeout: 30000, state: 'attached' }); await pg.evaluate(() => (document.querySelector('#ln-force') || document.querySelector('#ln-ready')).click());
+  await pg.waitForSelector('#ln-knob', { timeout: 10000, state: 'attached' });
+  await pg.evaluate(() => { const k = document.querySelector('#ln-knob'), w = document.querySelector('#ln-slide').clientWidth, o = { bubbles: true, pointerId: 1, isPrimary: true }; k.dispatchEvent(new PointerEvent('pointerdown', Object.assign({ clientX: 10 }, o))); k.dispatchEvent(new PointerEvent('pointermove', Object.assign({ clientX: 10 + w }, o))); k.dispatchEvent(new PointerEvent('pointerup', Object.assign({ clientX: 10 + w }, o))); });
+  await pg.waitForFunction(() => __V.S.ride && __V.S.ride.status === 'live' && !document.getElementById('sr-nav').hidden && window.Search.eta, null, { timeout: 40000 }); await pg.waitForTimeout(1500);
+  const nv = await pg.evaluate(() => { const q = (s) => document.querySelector(s), r = (s) => { const e = q(s); if (!e || e.hidden) return null; const x = e.getBoundingClientRect(); return [Math.round(x.left), Math.round(x.top), Math.round(x.width), Math.round(x.height)]; }, m = __V.S.map.map;
+    const ev = (ex, z) => { if (typeof ex === 'number') return ex; const base = ex[1][1] || 1, st = ex.slice(3); for (let i = 0; i < st.length - 2; i += 2) { if (z <= st[i]) return st[i + 1]; if (z < st[i + 2]) { const t = base === 1 ? (z - st[i]) / (st[i + 2] - st[i]) : (Math.pow(base, z - st[i]) - 1) / (Math.pow(base, st[i + 2] - st[i]) - 1); return st[i + 1] + t * (st[i + 3] - st[i + 1]); } } return st[st.length - 1]; };
+    const W = (id) => [12, 14, 16, 18].map((z) => +ev(m.getPaintProperty(id, 'line-width'), z).toFixed(1));
+    return { nav: r('#sr-nav'), stop: r('#sr-stop'), stopR: getComputedStyle(q('#sr-stop')).borderRadius, stopTxt: q('#sr-stop').textContent, sos: r('#u2-sos'), sim: r('#sim-bar'), prof: r('.u2-prof'), search: r('#sr-btn'), trip: !!q('#sr-trip'), oldEta: !!q('#sr-eta'), title: q('#u2-t').textContent, sub: q('#u2-s').textContent, tFont: getComputedStyle(q('#u2-t')).fontFamily, fits: q('#u2-t').scrollWidth <= q('#u2-t').clientWidth + 1 && q('#u2-s').scrollWidth <= q('#u2-s').clientWidth + 1,
+      route: W('route-line'), casing: W('route-casing'), hwy: W('road-highway'), major: W('road-major'), rc: m.getPaintProperty('route-line', 'line-color'), hc: m.getPaintProperty('road-highway', 'line-color'), gps: Overwatch.gps.state, chip: (q('#ow-chip') || {}).hidden }; });
+  check('STOP is a round ✕ in the top right corner inside the green banner (the red STOP NAVIGATING bar is gone)', nv.stop && nv.stop[2] === nv.stop[3] && nv.stopR === '50%' && nv.stopTxt === '✕' && nv.stop[0] + nv.stop[2] <= nv.nav[0] + nv.nav[2] && nv.stop[0] > nv.nav[0] + nv.nav[2] - 70 && nv.stop[1] >= nv.nav[1] && nv.stop[1] < nv.nav[1] + 24 && !nv.trip, { nav: nv.nav, stop: nv.stop });
+  check('time left shows where the ride name was, in the same lettering, with distance and arrival time under it; the old pill is gone', /^\d+ MIN$/.test(nv.title) && /Doto/.test(nv.tFont) && /^[\d.]+ (MI|FT) · \d+:\d\d (AM|PM)$/.test(nv.sub) && nv.fits && !nv.oldEta, { title: nv.title, sub: nv.sub });
+  check('the route is the widest line on the map at every zoom (wider than the highway), with a casing, in a colour unlike the roads', nv.route.every((w, i) => w >= nv.hwy[i] + 3 && w > nv.major[i]) && nv.casing.every((w, i) => w > nv.route[i]) && nv.rc === '#ffffff' && nv.rc !== nv.hc, { route: nv.route, highway: nv.hwy, colour: nv.rc });
+  const ov = (a, c) => a && c && a[0] < c[0] + c[2] && c[0] < a[0] + a[2] && a[1] < c[1] + c[3] && c[1] < a[1] + a[3];
+  check('the simulation controls sit below the banner between SOS and the profile button, covering neither', nv.sim && nv.sim[1] >= nv.nav[1] + nv.nav[3] && !ov(nv.sim, nv.sos) && !ov(nv.sim, nv.prof) && !ov(nv.sim, nv.search), { sim: nv.sim, sos: nv.sos, prof: nv.prof });
+  await pg.waitForTimeout(16000);
+  check('a simulation never raises a GPS LOST alarm (the phone is not really moving)', await pg.evaluate(() => Overwatch.gps.state !== 'lost' && !document.body.classList.contains('ow-est')));
+  await pg.screenshot({ path: path.join(SHOTS, 'nav-banner.png') });
+  for (const s of ['#sr-stop', '#u2-sos', '#sr-btn', '.u2-prof', '#gc-btn', '#sim-bar [data-sim=rollcall]', '#rl-ov', '#rl-rc']) { const t = await H.tappable(pg, s); if (!t.ok) check(s + ' can be tapped while navigating', false, t); }
+  await pg.tap('#sr-stop'); await pg.waitForTimeout(1200);
+  const stopd = await pg.evaluate(() => ({ nav: !document.getElementById('sr-nav').hidden, target: !!__V.S.target, title: document.getElementById('u2-t').textContent, eta: document.getElementById('u2-t').classList.contains('eta'), simTop: Math.round(document.getElementById('sim-bar').getBoundingClientRect().top), sosTop: Math.round(document.getElementById('u2-sos').getBoundingClientRect().top) }));
+  check('tapping ✕ stops navigating: banner gone, and the ride name is back in the header', !stopd.nav && !stopd.target && stopd.title === 'KANTO BOYS RUN' && !stopd.eta, stopd);
+  check('no page errors (navigation)', errs.length === 0, errs); await b.close();
+
+  /* ================= the crash-detection offer no longer covers the buttons ================= */
+  ({ b, pg, errs, db } = await H.open());
+  await pg.evaluate(() => { const S = __V.S, me = S.user.id; S.demo = false; S.solo = false; S.ride = { id: '22222222-2222-4222-8222-222222222222', name: 'Kanto Boys Run', code: 'KNT1', host_id: me, status: 'live', radius_ft: 300, meeting_lat: 32.6401, meeting_lng: -116.9716 }; S.members.clear(); S.members.set(me, { user_id: me, role: 'host', status: 'synced', profile: { display_name: 'Tess' } }); localStorage.removeItem('crashDetect'); __V.startRideUI(); });
+  await pg.waitForTimeout(2500); await pg.evaluate(() => Safety.offer(false)); await pg.waitForTimeout(400);
+  const cd = await pg.evaluate(() => { const r = (s) => { const e = document.querySelector(s); const x = e.getBoundingClientRect(); return [Math.round(x.left), Math.round(x.top), Math.round(x.width), Math.round(x.height)]; }; return { ask: r('#cd-ask'), shown: !document.getElementById('cd-ask').hidden, sos: r('#u2-sos'), search: r('#sr-btn'), prof: r('.u2-prof'), chat: r('#gc-btn'), rail: r('#rail') }; });
+  const blocked = []; for (const s of ['#u2-sos', '#sr-btn', '.u2-prof', '#gc-btn', '#rl-ov', '#rl-pov', '#rl-ori', '#rl-rc', '#cd-yes', '#cd-no']) { const t = await H.tappable(pg, s); if (!t.ok) blocked.push(s + ': ' + t.why); }
+  check('the "Turn on crash detection?" card sits between the top buttons: SOS, search, profile, chat and the side buttons all stay tappable', cd.shown && blocked.length === 0 && cd.ask[0] >= cd.sos[0] + cd.sos[2] && cd.ask[0] + cd.ask[2] <= cd.prof[0], { ask: cd.ask, blocked });
+  await pg.screenshot({ path: path.join(SHOTS, 'crash-offer.png') });
+  check('no page errors (ride)', errs.length === 0, errs); await b.close();
+
+  if (results.includes(false)) process.exit(1);
+})().catch((e) => { console.log('FATAL', e.message.slice(0, 900)); process.exit(1); });

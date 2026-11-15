@@ -75,7 +75,7 @@ body.ui2 #rd-chips[hidden],body.ui2.u2-tall #rd-chips{display:none}
 #rd-chips #rd-in{background:var(--v-green)}
 
 /* roll call mode chrome */
-body.ui2.rd-on:not(.rd-moved) #recenter,body.ui2.rd-rc #sr-nav,body.ui2.rd-rc #sr-trip,body.ui2.rd-rc #u2-credit{display:none!important}
+body.ui2.rd-on:not(.rd-moved) #recenter,body.ui2.rd-rc #sr-nav,body.ui2.rd-rc #u2-credit{display:none!important}
 body.ui2.rd-on.rd-moved #recenter{display:block!important;bottom:calc(var(--sh-h) + 128px)}
 body.ui2.rd-rc #rail #rl-rc{background:#111;color:#fff}
 

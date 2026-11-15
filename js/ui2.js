@@ -39,6 +39,7 @@
   const G = $('#sh-grip'), H = $('#sh-head'), B = $('#sh-body');
   $$('section.screen', dev).forEach((s) => { if (!AUTH.includes(s.dataset.screen)) B.appendChild(s); });
   const pb = $('#btn-profile'); if (pb) { dev.appendChild(pb); pb.classList.add('u2-prof'); }
+  const cf = $('#cw-foot'); if (cf) sh.appendChild(cf);   // create-ride: the Next / Save button stays put under the tiles
 
   /* SOS confirm: lifted out of the sheet so it is a dialog over the whole screen, not a strip drawn across the open menu */
   (function () {
@@ -76,9 +77,12 @@
     s.textContent = S.me ? spd() : '--'; $('#u2-u').textContent = unit();
     const t = $('#u2-t'), sub = $('#u2-s');
     if (U.screen === 'ride') {
-      const nm = S.ride && (S.ride.name || S.ride.title);
-      t.textContent = S.solo ? 'JUST RIDE' : String(nm || 'GROUP RIDE').toUpperCase();
-      const n = S.members ? S.members.size : 0; sub.textContent = (S.solo ? '' : (n + (n === 1 ? ' RIDER · ' : ' RIDERS · '))) + 'TRIP ' + dist(S.trip || 0);
+      const nm = S.ride && (S.ride.name || S.ride.title), eta = window.Search && window.Search.eta;
+      // navigating: time left where the ride name is, distance and arrival time under it
+      if (eta) { t.textContent = eta.t; sub.textContent = eta.s; }
+      else { t.textContent = S.solo ? 'JUST RIDE' : String(nm || 'GROUP RIDE').toUpperCase();
+        const n = S.members ? S.members.size : 0; sub.textContent = (S.solo ? '' : (n + (n === 1 ? ' RIDER · ' : ' RIDERS · '))) + 'TRIP ' + dist(S.trip || 0); }
+      t.classList.toggle('eta', !!eta);
     } else {
       t.textContent = rcMode(U.screen) ? 'ROLL CALL' : 'VICINITI';
       sub.textContent = !S.me ? 'LOCATING…' : (S.me.acc ? 'GPS ±' + Math.round(S.units === 'kmh' ? S.me.acc : S.me.acc * 3.281) + (S.units === 'kmh' ? ' M' : ' FT') : 'GPS LOCKED');
@@ -90,15 +94,24 @@
   const peekH = () => G.offsetHeight + H.offsetHeight + padB();
   // pulled up, the sheet stops short of half the screen so the map stays in view; longer screens scroll inside it
   const fullH = () => Math.max(peekH() + 120, Math.round(window.innerHeight * 0.48));
-  const fitH = () => { const a = $('.screen.active', B); const ch = a ? a.scrollHeight + 24 : 0; return Math.min(fullH(), peekH() + Math.max(120, ch)); };
+  const halfH = () => Math.round(window.innerHeight * 0.5);
+  const fitH = () => { if (U.screen === 'create') return halfH(); const a = $('.screen.active', B); const ch = a ? a.scrollHeight + 24 : 0; return Math.min(fullH(), peekH() + Math.max(120, ch)); };
   function applyH(h, anim) {
     h = Math.round(h);
     sh.style.transition = anim ? 'height .34s cubic-bezier(.2,.8,.2,1)' : 'none';
     sh.style.height = h + 'px';
     document.documentElement.style.setProperty('--sh-h', h + 'px');
     document.body.classList.toggle('u2-tall', h > window.innerHeight * 0.62);
+    tight(h);
+  }
+  // short screen with the sheet up: the side buttons would run into the top ones (profile, chat), so they step aside
+  function tight(h) {
+    h = h == null ? sh.offsetHeight : h;
+    const navOn = document.body.classList.contains('sr-navon'), top = (navOn ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 120) + 8 : 0) + 126;
+    document.body.classList.toggle('u2-tight', window.innerHeight - h - 14 - (rail.offsetHeight || 240) < top);
   }
   function setState(st, anim) {
+    if (U.screen === 'create') st = 'open';   // the wizard does not collapse: its tiles and button stay on screen
     U.state = st; sh.classList.toggle('open', st !== 'peek');
     if (st !== 'peek' && U.screen === 'ride') refreshMenu();
     const h = st === 'peek' ? peekH() : st === 'half' ? Math.max(peekH() + 120, Math.round(window.innerHeight * 0.46)) : fitH();
@@ -108,10 +121,22 @@
   function refreshMenu() { try { const b = $('#btn-menu'); if (b) b.click(); } catch (_) {} }
   let drag = null;
   const down = (e) => { if (e.target.closest('button,input,a,select,textarea,label')) return; drag = { y: e.clientY, h: sh.offsetHeight, t: Date.now(), moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} };
-  const move = (e) => { if (!drag) return; const dy = drag.y - e.clientY; if (Math.abs(dy) > 6) drag.moved = true; if (drag.moved) applyH(Math.min(fullH(), Math.max(peekH(), drag.h + dy)), false); };
+  const move = (e) => { if (!drag || U.screen === 'create') return; const dy = drag.y - e.clientY; if (Math.abs(dy) > 6) drag.moved = true; if (drag.moved) applyH(Math.min(fullH(), Math.max(peekH(), drag.h + dy)), false); };
   const up = (e) => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return toggle(); const v = (d.y - e.clientY) / Math.max(1, Date.now() - d.t), h = sh.offsetHeight; let st; if (v > 0.45) st = 'open'; else if (v < -0.45) st = 'peek'; else st = h > (peekH() + fitH()) / 2 ? 'open' : 'peek'; setState(st); };
   [G, H].forEach((el) => { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { if (drag) { drag = null; setState(U.state); } }); });
-  window.addEventListener('resize', () => setState(U.state, false));
+  window.addEventListener('resize', () => { typeH(); setState(U.state, false); });
+
+  /* typing in the sheet: on a phone the keyboard covers the bottom half of the screen, which is where the sheet is, and
+     the browser then shoves the whole page about (after which taps can land in the wrong place). So while a text field in
+     the sheet has focus, the sheet sits at the top of the screen, like the map search panel, clear of the keyboard. */
+  const TYPES = /^(text|search|email|tel|url|number|password|)$/i, vv = window.visualViewport;
+  const typing = (e) => !!e && sh.contains(e) && ((e.tagName === 'INPUT' && TYPES.test(e.getAttribute('type') || '')) || e.tagName === 'TEXTAREA');
+  function typeH() { const vis = vv ? vv.height : window.innerHeight; document.documentElement.style.setProperty('--type-h', Math.max(220, Math.min(330, Math.round(window.innerHeight * 0.5), Math.round(vis - 76))) + 'px'); }
+  let typeT = 0;
+  sh.addEventListener('focusin', (e) => { if (!typing(e.target)) return; clearTimeout(typeT); typeH(); document.body.classList.add('u2-typing'); setTimeout(() => { try { e.target.scrollIntoView({ block: 'nearest' }); } catch (_) {} }, 60); });
+  sh.addEventListener('focusout', () => { clearTimeout(typeT); typeT = setTimeout(() => { if (typing(document.activeElement)) return; document.body.classList.remove('u2-typing'); try { window.scrollTo(0, 0); } catch (_) {} setState(U.state, false); }, 160); });
+  if (vv) vv.addEventListener('resize', () => { if (document.body.classList.contains('u2-typing')) typeH(); else if (window.scrollY) { try { window.scrollTo(0, 0); } catch (_) {} } });
+  U.typing = () => document.body.classList.contains('u2-typing');
 
   /* map: always on screen */
   const R = Math.PI / 180;
@@ -259,7 +284,7 @@
     const prev = U.screen; U.screen = n;
     const auth = !n || AUTH.includes(n);
     document.body.classList.toggle('ui2-auth', auth);
-    liveCls();
+    liveCls(); document.body.dataset.scr = n || '';
     if (auth) { stopGps(); return; }
     startGps(); ensureMap();
     if (U.rcOn && n !== 'rollcall' && n !== 'riders') endRc();
@@ -281,6 +306,7 @@
     if (riding() && !S.me && U.last && Date.now() - U.last.t < 90000) S.me = { lat: U.last.lat, lng: U.last.lng, speed: 0, heading: U.last.heading || 0, acc: U.last.acc, t: U.last.t };
     try { if (S.map && S.map.hud && S.map.hud() !== S.hudTheme && S.map.map.getLayer('bg')) S.map.setHud(S.hudTheme); } catch (_) {}
     rec.hidden = !(S.map && S.camFree);
+    tight();
     if (!S.map && !U.mapBusy && !riding()) ensureMap();
     if (!drag) { const h = U.state === 'open' ? fitH() : U.state === 'peek' ? peekH() : null; if (h != null && Math.abs(h - sh.offsetHeight) > 6) applyH(h, true); }
   }, 1000);

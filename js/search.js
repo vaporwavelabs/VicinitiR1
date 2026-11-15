@@ -47,22 +47,20 @@
   };
   const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'sr-btn'; btn.setAttribute('aria-label', 'Search'); btn.innerHTML = I.mag;
   const pan = document.createElement('div'); pan.id = 'sr-pan'; pan.hidden = true;
-  pan.innerHTML = `<div class='sr-bar'>${I.mag}<input id='sr-q' type='search' enterkeyhint='search' autocomplete='off' autocorrect='off' spellcheck='false' aria-label='Search'><button type='button' id='sr-x' aria-label='Close search'>✕</button></div>
+  pan.innerHTML = `<div class='sr-pickh' id='sr-pickh' hidden></div><div class='sr-bar'>${I.mag}<input id='sr-q' type='search' enterkeyhint='search' autocomplete='off' autocorrect='off' spellcheck='false' aria-label='Search'><button type='button' id='sr-x' aria-label='Close search'>✕</button></div>
 <div class='sr-chips'><button type='button' data-k='gas'>${I.gas}<span>GAS</span></button><button type='button' data-k='poi'>${I.poi}<span>POI</span></button><button type='button' data-k='custom'>${I.pen}<span>CUSTOM</span></button><button type='button' data-k='layers'>${I.lay}<span>LAYERS</span></button></div>
 <div class='sr-kinds' id='sr-kinds' hidden>${Object.entries(KINDS).filter(([k]) => k !== 'fuel').map(([k, v]) => `<button type='button' data-kind='${k}'>${v.icon} ${v.label.toUpperCase()}</button>`).join('')}</div>
 <div id='sr-layers' hidden></div>
 <div id='sr-res' role='list'></div>`;
   const nav = document.createElement('div'); nav.id = 'sr-nav'; nav.hidden = true;
   // turn banner: big and green, next turn on top, the turn after that underneath
-  nav.innerHTML = `<div class='sr-now'><span class='sr-arrow' id='sr-arrow'>↑</span><div class='sr-nt'><b id='sr-dist'></b><strong id='sr-ins'></strong></div></div><div class='sr-then' id='sr-then'></div>`;
-  // trip line above the sheet: time and distance left, and the way out
-  const trip = document.createElement('div'); trip.id = 'sr-trip'; trip.hidden = true;
-  trip.innerHTML = `<button type='button' id='sr-stop'><i>✕</i>STOP NAVIGATING</button><span id='sr-eta'></span>`;
+  nav.innerHTML = `<button type='button' id='sr-stop' aria-label='Stop navigating'>✕</button><div class='sr-now'><span class='sr-arrow' id='sr-arrow'>↑</span><div class='sr-nt'><b id='sr-dist'></b><strong id='sr-ins'></strong></div></div><div class='sr-then' id='sr-then'></div>`;
+  // (stop is the round ✕ in the banner's corner; time and distance left show in the sheet header: X.eta, read by js/ui2.js)
   // route summary shown before anything starts
   const sum = document.createElement('div'); sum.id = 'sr-sum'; sum.hidden = true;
   sum.innerHTML = `<small>DIRECTIONS TO</small><b id='sm-name'></b><span id='sm-addr'></span><div class='sm-stats'><strong id='sm-time'>--</strong><em id='sm-dist'></em></div><span id='sm-via'></span><div class='sm-keys'><button type='button' id='sm-cancel'>CANCEL</button><button type='button' id='sm-start'>START</button></div>`;
   const credit = document.createElement('div'); credit.id = 'u2-credit'; credit.textContent = '© OpenStreetMap · OpenFreeMap';
-  dev.append(btn, pan, nav, trip, sum, credit);
+  dev.append(btn, pan, nav, sum, credit);
   const Q = $('#sr-q'), RES = $('#sr-res');
   const HINT = { addr: 'Search an address or place', gas: 'Gas stations near you', poi: 'Places near you', custom: 'What do you need nearby? (tacos, tire shop…)', layers: 'Search an address or place' };
 
@@ -336,13 +334,13 @@
     X.items = items; X.sel = -1; clearMarks();
     RES.innerHTML = items.map((it, i) => {
       const tags = [it.open === true ? `<u class='ok'>OPEN NOW</u>` : it.open === false ? `<u class='no'>CLOSED NOW</u>` : '', it.fuels ? `<u>${esc(it.fuels)}</u>` : '', it.updated ? `<u class='dim'>UPDATED ${it.updated}</u>` : ''].join('');
-      return `<div class='sr-row' role='listitem' data-i='${i}'><i>${it.icon}</i><span><b>${esc(it.name)}</b><small>${esc(it.sub || '')}</small>${tags ? `<small class='sr-tags'>${tags}</small>` : ''}</span><em>${it.d != null ? fmt(it.d) + (it.dir ? `<br><s>${it.dir}</s>` : '') : ''}</em><button type='button' data-go='${i}' aria-label='Directions to ${esc(it.name)}'>GO</button></div>`;
+      return `<div class='sr-row' role='listitem' data-i='${i}'><i>${it.icon}</i><span><b>${esc(it.name)}</b><small>${esc(it.sub || '')}</small>${tags ? `<small class='sr-tags'>${tags}</small>` : ''}</span><em>${it.d != null ? fmt(it.d) + (it.dir ? `<br><s>${it.dir}</s>` : '') : ''}</em><button type='button' data-go='${i}' aria-label='${X.picking ? 'Use' : 'Directions to'} ${esc(it.name)}'>${X.picking ? 'USE' : 'GO'}</button></div>`;
     }).join('') + (items.some((it) => it.kind === 'poi') ? `<div class='sr-src'>Place data © OpenStreetMap contributors${X.source ? ' · via ' + esc(X.source) : ''}</div>` : '');
     const m = S.map && S.map.map; if (!m || typeof maplibregl === 'undefined') return;
     items.forEach((it, i) => {
       if (it.kind !== 'poi') return;
       const el = document.createElement('div'); el.className = 'poi sr-mk'; el.textContent = it.icon; el.title = it.name;
-      el.onclick = (e) => { e.stopPropagation(); if (!X.open) show(true, true); select(i, true); };
+      el.onclick = (e) => { e.stopPropagation(); if (X.picking) return donePick(X.items[i]); if (!X.open) show(true, true); select(i, true); };
       X.marks[i] = new maplibregl.Marker({ element: el }).setLngLat([it.lng, it.lat]).addTo(m);
     });
   }
@@ -404,12 +402,13 @@
   };
   function tick() {
     const T = S.target, on = !!T && inRide() && !document.body.classList.contains('rd-rc');
-    nav.hidden = trip.hidden = !on; document.body.classList.toggle('sr-navon', on);
-    if (!on) { document.documentElement.style.removeProperty('--nav-h'); return; }
+    nav.hidden = !on; document.body.classList.toggle('sr-navon', on);
+    if (!on) { X.eta = null; document.documentElement.style.removeProperty('--nav-h'); return; }
     const N = S.navInfo, name = String(T.kind === 'leader' ? 'LEADER' : T.label || T.addr || 'DESTINATION').toUpperCase();
-    let arrow = '↑', dist = '', ins = 'TO ' + name, then = 'Finding the route…', eta = '';
+    let arrow = '↑', dist = '', ins = 'TO ' + name, then = 'Finding the route…';
+    X.eta = null;
     if (N) {
-      eta = (N.eta != null ? mins(N.eta) + ' · ' : '') + fmt(N.remaining) + (N.eta != null ? ' · ' + clock(N.eta).toUpperCase() : '');
+      if (!N.arrived && N.remaining != null) X.eta = N.eta != null ? { t: mins(N.eta), s: fmt(N.remaining) + ' · ' + clock(N.eta).toUpperCase() } : { t: fmt(N.remaining), s: 'TO ' + name };
       if (N.arrived) { arrow = '◎'; ins = 'ARRIVED'; then = name; }
       else if (N.step) {
         try { arrow = window.Nav.arrow(N.step); ins = String(window.Nav.instruction(N.step)); } catch (_) {}
@@ -420,7 +419,7 @@
         else then = 'THEN ARRIVE AT ' + name;
       } else then = name;
     }
-    $('#sr-arrow').textContent = arrow; $('#sr-dist').textContent = dist; $('#sr-dist').hidden = !dist; $('#sr-ins').textContent = ins; $('#sr-then').textContent = then; $('#sr-eta').textContent = eta; $('#sr-eta').hidden = !eta;
+    $('#sr-arrow').textContent = arrow; $('#sr-dist').textContent = dist; $('#sr-dist').hidden = !dist; $('#sr-ins').textContent = ins; $('#sr-then').textContent = then;
     document.documentElement.style.setProperty('--nav-h', nav.offsetHeight + 'px');
   }
   $('#sr-stop').onclick = () => { tap(); const c = document.getElementById('nav-clear'); if (c && !c.disabled) c.click(); else { try { V.setTarget(null); } catch (_) {} } tick(); toast('NAVIGATION STOPPED', 1500); };
@@ -436,12 +435,13 @@
   }
   function show(v, keep) {
     X.open = v; pan.hidden = !v; document.body.classList.toggle('sr-open', v);
+    if (!v && X.picking) endPick();
     if (!v && X.mode === 'layers') { try { window.dispatchEvent(new CustomEvent('viciniti:layers', { detail: false })); } catch (_) {} }
     if (v) { setMode(X.mode); if (!keep && X.mode !== 'gas' && X.mode !== 'poi') setTimeout(() => Q.focus(), 60); } else Q.blur();
   }
   const runPoi = () => (X.poi.length ? nearby(X.poi.map((k) => KINDS[k].q), 'No places of those kinds', '📍') : (setItems([]), msg('Pick at least one kind of place above.')));
   btn.onclick = () => { tap(); show(true); };
-  $('#sr-x').onclick = () => { tap(); if (Q.value || X.items.length || X.mode !== 'addr') { X.busy++; Q.value = ''; setItems([]); setMode('addr'); RES.innerHTML = ''; Q.focus(); } else show(false); };
+  $('#sr-x').onclick = () => { tap(); if (X.picking && !Q.value && !X.items.length) return show(false); if (Q.value || X.items.length || X.mode !== 'addr') { X.busy++; Q.value = ''; setItems([]); setMode('addr'); RES.innerHTML = ''; Q.focus(); } else show(false); };
   $$('.sr-chips button', pan).forEach((b) => (b.onclick = () => {
     tap(); const k = b.dataset.k;
     if (X.mode === k) { X.busy++; setMode('addr'); setItems([]); RES.innerHTML = ''; return; }
@@ -462,12 +462,25 @@
   let typeT = 0;
   Q.addEventListener('input', () => { clearTimeout(typeT); if (X.mode === 'layers' && Q.value.trim()) setMode('addr'); if (X.mode !== 'addr') return; const q = Q.value.trim(); if (q.length < 3) return; typeT = setTimeout(() => { if (X.open && X.mode === 'addr' && Q.value.trim() === q) address(q, X.items.length > 0); }, 550); });
   RES.addEventListener('click', (e) => {
+    if (X.picking) { const row = e.target.closest('.sr-row'); if (row) donePick(X.items[+row.dataset.i]); return; }
     const g = e.target.closest('[data-go]'); if (g) return go(X.items[+g.dataset.go]);
     const r = e.target.closest('.sr-row'); if (!r) return; tap(); const i = +r.dataset.i, it = X.items[i];
     if (it.kind === 'poi') select(i); else go(it);   // an address has nothing to preview, so tapping it starts directions
   });
   // tapping the map behind the panel closes it but leaves the markers up
   document.addEventListener('pointerdown', (e) => { if (X.open && !pan.contains(e.target) && !e.target.closest('.sr-mk') && e.target !== btn) show(false, true); }, true);
+  /* ---------- picking a place for something else (the create-ride tiles): the same panel, the same search ----------
+     Search.pick({ title, kinds, onPick }) opens the panel with the keyboard up. Typing searches addresses and places as
+     usual; with `kinds`, GAS and POI list what is nearby. Tapping a result (or its marker) calls onPick(place) and closes. */
+  function endPick() { X.picking = null; pan.classList.remove('sr-picking'); $('#sr-pickh').hidden = true; X.busy++; Q.value = ''; clearMarks(); X.items = []; RES.innerHTML = ''; setMode('addr'); }
+  function donePick(it) { const P = X.picking; if (!P || !it) return; tap(); X.picking = null; show(false); endPick(); try { P.onPick(it); } catch (e) { console.warn('pick', e); } }
+  X.pick = (o) => {
+    if (X.open) show(false);
+    X.picking = o; pan.classList.add('sr-picking'); pan.classList.toggle('sr-nokinds', !o.kinds);
+    $('#sr-pickh').textContent = o.title || 'PICK A PLACE'; $('#sr-pickh').hidden = false;
+    X.busy++; Q.value = ''; clearMarks(); X.items = []; RES.innerHTML = ''; setMode('addr'); Q.placeholder = 'Search an address or place';
+    show(true); Q.focus();   // called from a tap, so the keyboard opens with it
+  };
   setInterval(tick, 1000);
   setMode('addr');
 })();

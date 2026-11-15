@@ -71,7 +71,7 @@ body.ui2.ui2-auth #gc-me,body.ui2.u2-tall #gc-me,body.ui2.sr-sumon #gc-me{displa
 body.ui2 #gc-me.hid::after{content:'';position:absolute;left:9px;right:9px;top:50%;height:2.5px;margin-top:-1.25px;background:#ef4444;transform:rotate(-45deg);border-radius:2px}
 /* it steps above the roll call chips and the stop-navigating row when those are showing */
 body.ui2.rd-rc #gc-me{bottom:calc(var(--sh-h) + 70px)}
-body.ui2.sr-navon #gc-me{bottom:calc(var(--sh-h) + 122px)}
+/* (the trip line that used to sit here is gone: the locate button keeps its place while navigating) */
 /* the old RECENTER pill only remains for roll call, where it recentres on the meet spot */
 body.ui2:not(.rd-on) #recenter{display:none!important}
 body.ui2 #u2-credit{left:72px}
