@@ -3,21 +3,27 @@
 const H = require('./_phone.js'); const path = require('path'), fs = require('fs'); const SHOTS = path.join(__dirname, 'shots');
 const results = []; const check = (name, ok, detail) => { results.push(!!ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  ' + JSON.stringify(detail) : '')); };
 
-/* ---------- 1. what the navigation says, straight from js/nav.js (no browser needed) ---------- */
+/* ---------- 1. what the voice says and when: timing from js/nav.js, words from js/navicon.js (the banner's wording) ---------- */
 (() => {
   const w = {}; (new Function('window', 'globalThis', fs.readFileSync(path.join(__dirname, '..', 'js', 'nav.js'), 'utf8') + ';return window;'))(w, w); const Nav = w.Nav;
+  const w2 = {}; (new Function('window', fs.readFileSync(path.join(__dirname, '..', 'js', 'navicon.js'), 'utf8') + ';return window;'))(w2); const U = w2.NavUI;
   const lat0 = 32.6, lng0 = -117.0, M = 1 / 110540, at = (d) => [lng0, lat0 + d * M];
+  // exactly what js/app.js does with each prompt: NavUI.say(step, phase, the distance in words)
   const drive = (speed, turn) => { const coords = []; for (let d = 0; d <= 1400; d += 20) coords.push(at(d));
     const s = Nav.Session({ geometry: { type: 'LineString', coordinates: coords }, distance: 1400, duration: 100, steps: [{ type: 'depart', mod: '', loc: coords[0], name: 'Birch Road', dist: 1000 }, Object.assign({ loc: at(1000), dist: 400 }, turn), { type: 'arrive', mod: '', loc: coords[coords.length - 1], name: '', dist: 0 }] }, 'mph'), out = [];
-    for (let d = 0; d <= 1000; d += speed / 2) { const I = s.update(lat0 + d * M, lng0, speed); if (I.prompt) out.push({ ft: Math.round((1000 - d) * 3.28084), phase: I.phase, say: I.prompt }); } return out; };
-  const L = drive(13, { type: 'turn', mod: 'left', name: 'Olympic Parkway' }), p = L.find((x) => x.phase === 'prepare'), n = L.find((x) => x.phase === 'now'), far = L.find((x) => x.phase === 'far');
-  check('at 500 feet the voice says "Prepare to turn left…" (it used to say "In 500 feet, turn left…")', !!p && p.say === 'Prepare to turn left onto olympic parkway.' && p.ft <= 500 && p.ft >= 440, p);
-  check('at the turn it says "Turn left now."', !!n && n.say === 'Turn left now.' && n.ft <= 135 && n.ft > 40, n);
-  check('the early call-out further back is unchanged', !!far && far.say === 'In half a mile, turn left onto olympic parkway.' && L.length === 3, L.map((x) => x.phase + '@' + x.ft));
+    for (let d = 0; d <= 1000; d += speed / 2) { const I = s.update(lat0 + d * M, lng0, speed); if (I.prompt) out.push({ ft: Math.round((1000 - d) * 3.28084), phase: I.phase, say: U.say(I.step, I.phase, Nav.spoken(I.toNext, 'mph')), shown: U.text(I.step) }); } return out; };
+  const L = drive(13, { type: 'turn', mod: 'left', name: 'Olympic Parkway' }), pr = L.find((x) => x.phase === 'prepare'), n = L.find((x) => x.phase === 'now'), far = L.find((x) => x.phase === 'far');
+  check('the voice uses the banner’s words: early on "In half a mile, left turn on Olympic Parkway." while the banner reads LEFT TURN ON OLYMPIC PARKWAY', !!far && far.say === 'In half a mile, left turn on Olympic Parkway.' && far.shown === 'LEFT TURN ON OLYMPIC PARKWAY' && L.length === 3, L.map((x) => x.phase + '@' + x.ft + ' ' + x.say));
+  check('at 500 feet it says "Prepare for a left turn on Olympic Parkway."', !!pr && pr.say === 'Prepare for a left turn on Olympic Parkway.' && pr.ft <= 500 && pr.ft >= 440, pr);
+  check('at the turn it says "Left turn now."', !!n && n.say === 'Left turn now.' && n.ft <= 135 && n.ft > 40, n);
   const R = drive(30, { type: 'turn', mod: 'right', name: '' });
-  check('at speed the order is the same and "Turn right now." comes a little earlier, so there is time to act', R.map((x) => x.say).join(' | ') === 'Prepare to turn right. | Turn right now.' && R[1].ft > 150 && R[1].ft <= 300, R);
-  const X = drive(13, { type: 'off ramp', mod: 'slight right', name: '' }), RB = drive(13, { type: 'roundabout', mod: 'right', exit: 2, name: 'Elm Ave' }), C = drive(13, { type: 'new name', mod: 'straight', name: 'Main Street' });
-  check('exits and roundabouts follow the same pattern; "continue on…" keeps its plain wording', X[1].say === 'Prepare to take the exit on the slight right.' && X[2].say === 'Take the exit on the slight right now.' && RB[1].say === 'At the roundabout, prepare to take exit 2 onto elm ave.' && RB[2].say === 'Take exit 2 now.' && C[1].say === 'In 500 feet, continue on main street.' && C[2].say === 'Continue on main street.', [X[1].say, X[2].say, RB[1].say, RB[2].say, C[1].say, C[2].say]);
+  check('at speed the order is the same and "Right turn now." comes a little earlier, so there is time to act', R.map((x) => x.say).join(' | ') === 'Prepare for a right turn. | Right turn now.' && R[1].ft > 150 && R[1].ft <= 300, R);
+  const X = drive(13, { type: 'off ramp', mod: 'slight right', name: '' }), RB = drive(13, { type: 'roundabout', mod: 'right', exit: 2, name: 'Elm Ave' }), C = drive(13, { type: 'new name', mod: 'straight', name: 'Main Street' }), F = drive(13, { type: 'fork', mod: 'slight left', name: 'CA 125 South' });
+  check('things you do rather than turn read "Prepare to exit right." / "Exit right now."; roundabouts name the exit; carrying on along a road has nothing to prepare for', X[1].say === 'Prepare to exit right.' && X[2].say === 'Exit right now.' && RB[1].say === 'Prepare for the roundabout, exit 2 on Elm Ave.' && RB[2].say === 'Roundabout, exit 2 now.' && C[1].say === 'In 500 feet, continue on Main Street.' && C[2].say === 'Continue on Main Street.' && F[1].say === 'Prepare to keep left on CA 125 South.' && F[2].say === 'Keep left now.', [X[1].say, X[2].say, RB[1].say, RB[2].say, C[1].say, C[2].say, F[1].say, F[2].say]);
+  // every kind of maneuver: what is spoken starts from what is shown
+  const kinds = [{ type: 'turn', mod: 'left', name: 'Olympic Parkway' }, { type: 'turn', mod: 'slight left', name: 'Birch Road' }, { type: 'turn', mod: 'sharp right', name: 'Main Street' }, { type: 'turn', mod: 'uturn', name: 'Main Street' }, { type: 'end of road', mod: 'right', name: 'Wueste Road' }, { type: 'fork', mod: 'slight left', name: 'CA 125 South' }, { type: 'off ramp', mod: 'slight right', name: 'Olympic Parkway' }, { type: 'merge', mod: 'slight left', name: 'I-5 South' }, { type: 'new name', mod: 'straight', name: 'Main Street' }, { type: 'continue', mod: 'left', name: 'Otay Lakes Road' }, { type: 'depart', mod: '', name: 'Birch Road' }];
+  const off = kinds.filter((st) => U.say(st, 'far', 'half a mile').toUpperCase() !== 'IN HALF A MILE, ' + U.text(st) + '.').map((st) => U.text(st) + ' vs ' + U.say(st, 'far', 'half a mile'));
+  check('for turns, forks, exits, merges and continuing, the early call-out is the banner text word for word (and the street name is spoken as written, not lower-cased)', off.length === 0 && U.say(kinds[5], 'first') === 'First, keep left on CA 125 South.', off.length ? off : kinds.length + ' kinds');
 })();
 
 /* ---------- 1b. how each maneuver reads and which arrow it gets (js/navicon.js) ---------- */
@@ -132,7 +138,7 @@ const CARD = () => { const q = (i) => document.getElementById(i), s = q('sr-sum'
     S.nav = { rt: { direct: false, steps: [step] }, i: 0, update: () => Object.assign({ step, remaining: 5000, eta: 300, off: false, arrived: false, street: '' }, seq[n] ? seq[n++] : { prompt: null, phase: null, toNext: 20 }) }; });
   await fixes(5); await pg.waitForFunction(() => window.__cues.length >= 3, null, { timeout: 6000 }).catch(() => {});
   const cues = await E(() => window.__cues.slice(0, 3));
-  check('the early call-out still uses the recorded voice pack; "Prepare to turn" and "Turn now" are spoken lines (the pack has no recording of them yet)', cues.length === 3 && cues[0][0] === 'turn_left_1000ft' && cues[1][0] === null && cues[1][1] === 'Prepare to turn left onto olympic parkway.' && cues[2][0] === null && cues[2][1] === 'Turn left now.', cues);
+  check('in the app the lines spoken are the banner’s words; the early call-out still plays the recorded clip when there is one, and the 500-foot and at-the-turn lines are spoken (no recording of them yet)', cues.length === 3 && cues[0][0] === 'turn_left_1000ft' && cues[0][1] === 'In 1000 feet, left turn on Olympic Parkway.' && cues[1][0] === null && cues[1][1] === 'Prepare for a left turn on Olympic Parkway.' && cues[2][0] === null && cues[2][1] === 'Left turn now.', cues);
   // the extra English voice packs (Gen Z, G-Thang) get told which prompt it is
   const pk = await E(() => { const st = { type: 'turn', mod: 'left' }; return [Piper.packNav(st, 70, 'now').cat, Piper.packNav(st, 150, 'prepare').cat, Piper.packNav(st, 300, 'far').cat, Piper.packNav(st, 40).cat, Piper.packNav(st, 70).cat]; });
   check('with a voice pack on, "Turn now" uses the pack’s own turn line even when it comes early at speed; the earlier prompts use its countdown lines', pk.join() === 'turn_left,countdown_to_turn,countdown_to_turn,turn_left,countdown_to_turn' && cues[0][2] === 'countdown_to_turn' && cues[1][2] === 'countdown_to_turn' && cues[2][2] === 'turn_left', { pk, cats: cues.map((c) => c[2]) });

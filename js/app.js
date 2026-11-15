@@ -1490,7 +1490,7 @@
     S.navBusy = false; if (S.target !== t) return;
     S.nav = Nav.Session(rt, S.units); S.map?.setRoute && S.map.setRoute(rt.geometry);
     const I = S.navInfo = S.nav.update(S.me.lat, S.me.lng, S.me.speed || 0);
-    if (why === 'acquired') { const min = Math.max(1, Math.round(I.eta / 60)), eta = `${Nav.spoken(I.remaining, S.units)}. Arrival in ${min} minute${min === 1 ? '' : 's'}.`; cue(null, 'Target acquired. ' + eta, { cat: 'start_trip', catThen: eta }); if (!rt.direct && rt.steps[1] && rt.steps[1].type !== 'arrive') say('First, ' + Nav.instruction(rt.steps[1]).toLowerCase() + '.'); }
+    if (why === 'acquired') { const min = Math.max(1, Math.round(I.eta / 60)), eta = `${Nav.spoken(I.remaining, S.units)}. Arrival in ${min} minute${min === 1 ? '' : 's'}.`; cue(null, 'Target acquired. ' + eta, { cat: 'start_trip', catThen: eta }); if (!rt.direct && rt.steps[1] && rt.steps[1].type !== 'arrive') say(window.NavUI && NavUI.say ? NavUI.say(rt.steps[1], 'first') : 'First, ' + Nav.instruction(rt.steps[1]).toLowerCase() + '.'); }
     else if (why === 'reroute') cue(null, 'Route recalculated.', { pre: 'reroute', cat: 'reroute' });   // cat: an English voice pack's line for it (js/piper.js)
     renderNavNote();
   }
@@ -1501,7 +1501,9 @@
     const I = S.navInfo = S.nav.update(S.me.lat, S.me.lng, S.me.speed || 0);
     // Standard voice: the recorded clips only cover the far call-out ("in 1000 feet, turn left"); "Prepare to turn" and
     // "Turn now" are spoken lines. cat: an English voice pack's own line for this maneuver, when a pack is on and a line fits.
-    if (I.prompt) cue(I.phase === 'far' && window.Piper ? Piper.navKey(I.step, I.toNext) : null, I.prompt, { pre: 'turn', cat: window.Piper && Piper.packNav ? Piper.packNav(I.step, I.toNext, I.phase) : null });
+    // The spoken line uses the banner's wording ("left turn on Olympic Parkway", js/navicon.js); js/nav.js decides WHEN to speak.
+    if (I.prompt) { const line = window.NavUI && NavUI.say && I.phase ? NavUI.say(I.step, I.phase, Nav.spoken(I.toNext, S.units)) : I.prompt;
+      cue(I.phase === 'far' && window.Piper ? Piper.navKey(I.step, I.toNext) : null, line, { pre: 'turn', cat: window.Piper && Piper.packNav ? Piper.packNav(I.step, I.toNext, I.phase) : null }); }
     if (I.arrived && !T.reached && T.kind !== 'leader') { T.reached = true; arrivedAt(T); }
     if (!navigator.onLine || S.navBusy || T.kind === 'leader' || T.kind === 'sim') return;
     if (I.off && Date.now() - S.navLast > 15000) navRoute('reroute');

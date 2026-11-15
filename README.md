@@ -102,7 +102,9 @@ checkered flags wave over a finish line. Turn prompts: "Prepare to turn left…"
 
 The turn banner draws each maneuver as a bold block arrow and words it as the action in small type over the street name in
 large type ("LEFT TURN ON" / "OLYMPIC PARKWAY"). Both come from `js/navicon.js` (`NavUI.icon(step)`, `NavUI.parts(step)`);
-`NavUI.KEYS` lists the whole set. The spoken prompts are separate and unchanged.
+`NavUI.KEYS` lists the whole set. The spoken prompts use the same words (`NavUI.say`): "In half a mile, left turn on
+Olympic Parkway.", "Prepare for a left turn on Olympic Parkway." at 500 feet, "Left turn now." at the turn. `js/nav.js`
+decides when to speak.
 
 ## Voice pack
 

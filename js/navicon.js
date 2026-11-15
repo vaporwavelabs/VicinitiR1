@@ -92,4 +92,39 @@
     return nm ? { act: act + ' ON', name: nm } : { act: '', name: act };
   };
   N.text = (st, dest) => { const p = N.parts(st, dest); return (p.act ? p.act + ' ' : '') + p.name; };
+
+  /* What the voice says, in the same words as the banner ("left turn on Olympic Parkway").
+       far      "In half a mile, left turn on Olympic Parkway."
+       prepare  "Prepare for a left turn on Olympic Parkway."      (500 feet out)
+       now      "Left turn now."                                   (at the turn)
+       first    "First, left turn on Olympic Parkway."             (when directions start)
+     Maneuvers that are something you do rather than a turn read "Prepare to keep left on…", "Keep left now."
+     Carrying on along a road has nothing to prepare for: "In 500 feet, continue on Main Street.", then "Continue on Main Street."
+     The street name is spoken as written (not lower-cased), so "CA 125" and "I-805" are read as names. */
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  N.say = (st, phase, dist) => {
+    if (!st) return '';
+    const nm = String(st.name || '').trim(), on = nm ? ' on ' + nm : '', m = st.mod || '', side = /left/.test(m) ? 'left' : /right/.test(m) ? 'right' : '';
+    let plain, prep = '', now = '', cont = false;
+    const verb = (v) => { plain = v + on; prep = 'Prepare to ' + v + on; now = cap(v) + ' now'; };
+    const noun = (n, art) => { plain = n + on; prep = 'Prepare for ' + art + ' ' + n + on; now = cap(n) + ' now'; };
+    switch (st.type) {
+      case 'arrive': return 'Arrive at your destination.';
+      case 'depart': plain = 'head out' + on; cont = true; break;
+      case 'merge': verb('merge' + (side ? ' ' + side : '')); break;
+      case 'on ramp': { const r = side ? 'the ' + side + ' ramp' : 'the ramp'; plain = 'take ' + r + on; prep = 'Prepare to take ' + r + on; now = 'Take ' + r + ' now'; break; }
+      case 'off ramp': verb('exit' + (side ? ' ' + side : '')); break;
+      case 'fork': verb('keep ' + (side || 'straight')); break;
+      case 'roundabout': case 'rotary': case 'roundabout turn': { const x = 'exit ' + (st.exit || 1); plain = 'roundabout, ' + x + on; prep = 'Prepare for the roundabout, ' + x + on; now = 'Roundabout, ' + x + ' now'; break; }
+      case 'continue': case 'new name': if (side) verb('keep ' + side); else { plain = 'continue' + on; cont = true; } break;
+      default:
+        if (m === 'uturn') noun('U-turn', 'a');
+        else if (!side) { plain = 'continue' + on; cont = true; }
+        else noun(/sharp/.test(m) ? 'sharp ' + side : /slight/.test(m) ? 'slight ' + side : side + ' turn', 'a');
+    }
+    if (phase === 'now') return (cont ? cap(plain) : now) + '.';
+    if (phase === 'prepare' && !cont) return prep + '.';
+    if (phase === 'first') return 'First, ' + plain + '.';
+    return (dist ? 'In ' + dist + ', ' + plain : cap(plain)) + '.';
+  };
 })();
