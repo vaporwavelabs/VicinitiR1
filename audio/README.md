@@ -24,7 +24,7 @@ node tests/piper.js --check     # every key in manifest.json has a file in all t
 Nothing else needs to change. If a clip is missing, the app speaks that line with the phone voice instead.
 Clips are cache-first on the phone, so a replaced clip is not picked up by itself (tapping SAVE VOICES OFFLINE again
 keeps the saved copy). After you replace any clips, bump `CACHE` in `js/piper.js` and `AUDIO` in `sw.js` together
-(e.g. to `viciniti-audio-v2`): the service worker then drops the old cache and phones download the new clips.
+(now `viciniti-audio-v2`, after the G-Thang re-record; next is `-v3`): the service worker then drops the old cache and phones download the new clips.
 `npm run test:voice` checks that the two names match.
 
 ## Extra English voice packs (Gen Z, G-Thang)
@@ -37,7 +37,7 @@ audio/genz/manifest.json        category -> [{file, text, intensity, dir, ft, wh
 audio/genz/<category>_<NN>.mp3  one clip per line, 124 in all (64k mono), voice en_US-kusal-medium
 audio/gthang/pack.json          G-Thang (90s West Coast), word for word as written; one level, "hard" (69 lines)
 audio/gthang/explicit.json      the EXPLICIT LYRICS (18+) add-on: 16 lines written by the assistant, intensity "explicit"
-audio/gthang/<category>_<NN>.mp3 and <category>_x<NN>.mp3   85 clips (69 + 16), voice en_US-john-medium
+audio/gthang/<category>_<NN>.mp3 and <category>_x<NN>.mp3   85 clips (69 + 16), voice en_US-norman-medium (light presence EQ, gentle compression and -18 LUFS loudness, see FILTERS in the generator)
 ```
 
 The 18+ lines only enter the rotation while EXPLICIT LYRICS (18+) is on under G-Thang. It is off by default and asks for
