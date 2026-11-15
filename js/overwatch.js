@@ -290,14 +290,14 @@
         M.tiles = tileIdx.length; saveIdx();
       } catch (_) {}
     },
-    ok() { M.ok++; M.win.push([now(), 1]); trimWin(); M.streak = (M.streak || 0) + 1; if (M.backup && M.streak >= 3) backupOff('tile server back'); },
-    fail() { M.fail++; M.win.push([now(), 0]); trimWin(); M.streak = 0; judgeTiles(); }
+    ok() { M.ok++; M.win.push([now(), 1]); trimWin(); M.streak = (M.streak || 0) + 1; M.failRun = 0; if (M.backup && M.streak >= 3) backupOff('tile server back'); },
+    fail() { M.fail++; M.win.push([now(), 0]); trimWin(); M.streak = 0; M.failRun = (M.failRun || 0) + 1; judgeTiles(); }
   };
   function trimWin() { while (M.win.length > 10) M.win.shift(); }   // the last 10 tile requests
   function judgeTiles() {
     if (M.backup || navigator.onLine === false) return;
     const bad = M.win.filter((x) => !x[1]).length;
-    if (bad >= 8) backupOn();   // 8 of the last 10 tiles failed while online
+    if (bad >= 8 || M.failRun >= 4) backupOn();   // 8 of the last 10 tiles failed, or 4 in a row with no success, while online
   }
   // backup basemap (raster, Esri World Street Map), drawn above the plain background and below every app layer
   const BACKUP = { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', credit: 'Backup map: Esri, HERE, Garmin, © OpenStreetMap contributors' };

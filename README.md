@@ -69,7 +69,7 @@ says what is degraded.
 | Accuracy | Kalman filter weighted by each fix's accuracy | wild fixes barely move the track; accuracy halo when worse than 12 m |
 | Sharing | one upload at a time, 10 s limit, round-trip time | newest position only waits; back-off 1–30 s; sent the moment signal returns; slower links get fewer uploads |
 | Live link | websocket state | fetches positions, events (SOS, start, chat) and ride status every 6 s; events de-duplicated; catch-up on wake |
-| Map | tile failures (8 of the last 10) | ~1,200 viewed tiles kept on the phone; backup street map (Esri) until the tile server answers again |
+| Map | tile failures (4 in a row, or 8 of the last 10) | ~1,200 viewed tiles kept on the phone; backup street map (Esri) until the tile server answers again |
 
 The app asks for the phone's position as soon as it opens (before sign-in), so the map, meet distance and check-in have
 one from the start. `npm run test:overwatch` runs the failure scenarios (signal drop, latency, server errors, live link
