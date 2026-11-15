@@ -265,7 +265,7 @@
       const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
       await saveSub(sub); updatePushUI(true);
-      reg.showNotification('Viciniti', { body: 'Ride alerts are on ✔', icon: 'icon-192.png', tag: 'vici-on' });
+      reg.showNotification('Viciniti', { body: 'Ride alerts are on ✔', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'vici-on' });
       return true;
     } catch (e) { toast('Could not turn on alerts: ' + e.message, 5000); return false; }
   }
