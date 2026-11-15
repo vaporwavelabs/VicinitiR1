@@ -22,6 +22,9 @@ exports.open = async (o = {}) => {
     if (t === 'ride_members') out = db.rides.length ? [{ ride_id: db.rides[0].id, user_id: UID, role: 'host', status: 'synced', rsvp: 'going', profile: { id: UID, display_name: 'Tess', avatar: 3 } }] : [];
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(one ? out[0] || null : out) }); });
   await ctx.route('**/realtime/**', (r) => r.abort());
+  // api/tts.py stand-in: any line "in the chosen voice" is a quarter second of quiet tone; db.tts lists what was asked for
+  db.tts = []; const tone = (() => { const sr = 22050, n = Math.round(sr * 0.25), b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(600 * Math.sin(i / 8)), 44 + i * 2); return b; })();
+  await ctx.route('**/api/tts**', (r) => { const u = new URL(r.request().url()); db.tts.push({ v: u.searchParams.get('v'), t: u.searchParams.get('t') }); if (o.ttsDown) return r.abort(); r.fulfill({ status: 200, contentType: 'audio/wav', body: tone }); });
   if (!o.realGeo) {
     await ctx.route('https://photon.komoot.io/**', (r) => { const u = new URL(r.request().url()), q = u.searchParams.get('q') || '';
       if (/reverse/.test(u.pathname)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: [{ properties: { countrycode: 'US', name: 'Birch Road', city: 'Chula Vista' }, geometry: { coordinates: [-116.9716, 32.6401] } }] }) });

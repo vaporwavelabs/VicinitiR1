@@ -63,5 +63,12 @@
       "source": "/i/:code",
       "destination": "/api/invite?code=:code"
     }
-  ]
+  ],
+  "functions": {
+    "api/tts.py": {
+      "memory": 1024,
+      "maxDuration": 30,
+      "includeFiles": "api/_tts/**"
+    }
+  }
 }

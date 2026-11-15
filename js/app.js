@@ -1502,12 +1502,30 @@
     // Standard voice: the recorded clips only cover the far call-out ("in 1000 feet, turn left"); "Prepare to turn" and
     // "Turn now" are spoken lines. cat: an English voice pack's own line for this maneuver, when a pack is on and a line fits.
     // The spoken line uses the banner's wording ("left turn on Olympic Parkway", js/navicon.js); js/nav.js decides WHEN to speak.
+    // catThen: when a voice pack says the maneuver in its own words (which name no street), the street follows in the same voice
     if (I.prompt) { const line = window.NavUI && NavUI.say && I.phase ? NavUI.say(I.step, I.phase, Nav.spoken(I.toNext, S.units)) : I.prompt;
-      cue(I.phase === 'far' && window.Piper ? Piper.navKey(I.step, I.toNext) : null, line, { pre: 'turn', cat: window.Piper && Piper.packNav ? Piper.packNav(I.step, I.toNext, I.phase) : null }); }
+      cue(I.phase === 'far' && window.Piper ? Piper.navKey(I.step, I.toNext) : null, line, { pre: 'turn', cat: window.Piper && Piper.packNav ? Piper.packNav(I.step, I.toNext, I.phase) : null, catThen: I.phase !== 'now' && window.NavUI && NavUI.tail ? NavUI.tail(I.step) || undefined : undefined }); }
+    navAhead();
     if (I.arrived && !T.reached && T.kind !== 'leader') { T.reached = true; arrivedAt(T); }
     if (!navigator.onLine || S.navBusy || T.kind === 'leader' || T.kind === 'sim') return;
     if (I.off && Date.now() - S.navLast > 15000) navRoute('reroute');
     else if (S.nav.rt.direct && Date.now() - S.navLast > 30000) navRoute();
+  }
+  // A voice with its own model makes street names on the server: fetch the next two maneuvers' lines ahead, so each plays
+  // the moment it is due (and still plays if the signal drops between here and the turn).
+  function navAhead() {
+    const P = window.Piper, U = window.NavUI; if (!P || !P.prefetch || !P.model || !P.model() || !U || !U.say || !S.nav || !S.nav.rt || S.nav.rt.direct) return;
+    const i = S.nav.i, key = (S.target ? S.target.lat + ',' + S.target.lng : '') + '|' + i + '|' + P.pack; if (S.navPreK === key) return; S.navPreK = key;
+    const out = ['You have arrived at your destination.'];
+    for (const st of [S.nav.rt.steps[i], S.nav.rt.steps[i + 1]]) {
+      if (!st || st.type === 'arrive') continue;
+      out.push(U.tail(st));
+      // the full sentences only where the pack has no line of its own for that moment
+      if (!P.packCan || !P.packCan(P.packNav(st, 150, 'prepare'))) out.push(U.say(st, 'prepare'));
+      if (!P.packCan || !P.packCan(P.packNav(st, 30, 'now'))) out.push(U.say(st, 'now'));
+      if (!P.packCan || !P.packCan(P.packNav(st, 700, 'far'))) out.push(U.say(st, 'far', 'half a mile'), U.say(st, 'far', 'three quarters of a mile'));
+    }
+    P.prefetch(out.filter(Boolean));
   }
   // arrival: the line is spoken, the finish-line flags wave (js/search.js draws them), and a planned ride offers its next leg
   function arrivedAt(T) {

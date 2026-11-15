@@ -106,6 +106,26 @@ large type ("LEFT TURN ON" / "OLYMPIC PARKWAY"). Both come from `js/navicon.js` 
 Olympic Parkway.", "Prepare for a left turn on Olympic Parkway." at 500 feet, "Left turn now." at the turn. `js/nav.js`
 decides when to speak.
 
+## One voice
+
+The rider hears the voice they chose and no other, street names included (`js/piper.js`, "ONE VOICE").
+
+- **G-Thang, Gen Z**: the pack's recordings, and every other line (street names, rider names, numbers, the standard
+  announcements) made in the same voice by the speech service `api/tts.py`. Lines are fetched ahead of each turn and
+  kept on the phone (`viciniti-tts-v1`), so they play at once and again later with no signal.
+- **Phone voice**: the phone's own voice says everything. Needs no signal.
+- **Standard**: the recorded lines in the rider's language; the phone voice for what has no recording.
+- **Always the standard emergency recording**: SOS, medical, rider down and the crash countdown. An emergency never
+  waits on a voice being fetched.
+- With no signal and a line never heard before, a model voice stays quiet rather than let another voice speak; a turn
+  is the exception and falls back to the phone voice.
+
+`api/tts.py` is a Python function (`requirements.txt`: `sherpa-onnx`) that carries the two voice models in
+`api/_tts/` (en_US-norman-medium, en_US-kusal-medium, about 63 MB each; `vercel.json` bundles them). It answers
+`GET /api/tts?v=norman|kusal&t=<text>` with a WAV, level-matched to the recorded packs, cacheable for good. To add a
+voice: put its model and tokens in `api/_tts/`, add it to `VOICES` in `api/tts.py`, and give the pack a `model` in
+`PACKS` (`js/piper.js`). Street names are spelled out for speech by `NavUI.speakName` (`js/navicon.js`).
+
 ## Voice pack
 
 `viciniti_piper_multilang.py` makes 64 clips per language. Copy its `viciniti_audio/<language>/*.mp3` into

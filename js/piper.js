@@ -142,20 +142,53 @@
       const p = el.play(); if (p && p.catch) p.catch((e) => { console.info('[piper] playback blocked: ' + e.name); fin(false); });
     });
   }
+  /* ONE VOICE.
+     The rider hears the voice they chose and no other, until they change it:
+       - a pack with its own voice model (G-Thang, Gen Z): its recorded lines, and every other line (street names, rider
+         names, numbers, the app's standard announcements) made in the SAME voice by api/tts.py and kept on the phone;
+       - PHONE VOICE: the phone's own voice says everything;
+       - STANDARD: the recorded lines in the rider's language, the phone voice for what has no recording (as before).
+     So with a model voice or PHONE VOICE a standard recording is never played: it is a different voice. Its line is said
+     in the chosen voice instead. The phone's voice only ever stands in for a model voice when a TURN cannot be made in it
+     at all (no signal and never heard before), where silence would be worse.
+     THE ONE EXCEPTION, on purpose: SOS, medical, rider down and the crash countdown. They always use the standard emergency
+     recording in the rider's language (and the phone voice for the name), instantly, with no signal, through MUTE. An
+     emergency never waits on a voice being fetched. */
+  P.model = () => (P.PACKS && P.PACKS[P.pack] && P.PACKS[P.pack].model) || null;
+  const phoneOnly = () => !!(P.PACKS && P.PACKS[P.pack] && P.PACKS[P.pack].phone);
+  async function sayLine(line, o, crit, alive, it) {
+    if (P.model() && !crit) {
+      const must = !!(it && /^(turn|arrive|reroute)$/.test(it.o.pre || ''));
+      const src = await ttsGet(line, must ? 2500 : 8000); if (!alive()) return;
+      if (src) {
+        const pre = o.pre && Vo && Vo.sfx ? Vo.sfx(o.pre) : 0; if (pre) await wait(pre * 1000); if (!alive()) return;
+        P.said.push(P.pack + ': ' + line); if (P.said.length > 40) P.said.shift();
+        await playSrc(src, crit); return;
+      }
+      if (!must) { console.info('[piper] the chosen voice could not be reached for: ' + line); return; }   // quiet rather than a second voice
+    }
+    tts(line, o, crit); await ttsIdle(alive, 2000 + line.length * 110, 400);
+  }
   async function run(it, g) {
-    const crit = it.prio >= EMERGENCY, alive = () => g === gen && (crit || !P.muted);
-    if (crit) hush(); else await ttsIdle(alive, 15000);   // a line the app is already speaking finishes, unless this is an emergency
+    const crit = it.prio >= EMERGENCY, alive = () => g === gen && (crit || !P.muted), md = P.model();
+    if (crit) hush(); else if (!md || ttsBusy()) await ttsIdle(alive, 15000);   // a line the app is already speaking finishes, unless this is an emergency
     if (!alive()) return;
-    let src = it.k ? await clip(it.k, it.l) : null; if (!alive()) return;
-    if (!src && it.k0 !== undefined && it.l !== 'english') { Object.assign(it, { k: it.k0, o: it.o0, l: 'english' }); src = it.k ? await clip(it.k, 'english') : null; if (!alive()) return; }   // pack clip missing: the standard English one
+    // a standard recording, while another voice is chosen: say its line in the chosen voice instead
+    const own = !crit && (md || phoneOnly()) && it.k0 === undefined && !!it.m;
+    let src = null;
+    if (!own) { src = it.k ? await clip(it.k, it.l) : null; if (!alive()) return; }
+    if (!src && it.k0 !== undefined && it.l !== 'english') {   // the pack's own clip is missing
+      Object.assign(it, { k: it.k0, o: it.o0, l: 'english' });
+      if (!md && !phoneOnly()) { src = it.k ? await clip(it.k, 'english') : null; if (!alive()) return; }   // (a pack with no voice model: the standard English one)
+    }
     let played = false;
     if (src) {
       const pre = it.o.pre && Vo && Vo.sfx ? Vo.sfx(it.o.pre) : 0; if (pre) await wait(pre * 1000); if (!alive()) return;
       P.log.push((it.k0 !== undefined && it.l !== 'english' ? it.l + '/' : '') + it.k); if (P.log.length > 40) P.log.shift();
       played = await playSrc(src, crit);
     }
-    const line = played ? it.o.then : it.m;   // after a clip, an optional extra (a name); with no clip, the app's own line
-    if (alive() && line) { tts(line, { pre: played ? undefined : it.o.pre, urgent: crit }, crit); await ttsIdle(alive, 2000 + line.length * 110, 400); }
+    const line = played ? it.o.then : it.m;   // after a clip, an optional extra (a name, a street); with no clip, the app's own line
+    if (alive() && line) await sayLine(line, { pre: played ? undefined : it.o.pre, urgent: crit }, crit, alive, it);
   }
   async function pump() {
     if (cur || !Q.length) return;
@@ -189,13 +222,53 @@
   };
   P.play = (k, o) => P.cue(k, null, o);
   // every other line the app speaks: straight to the speech engine when nothing is queued, through the queue otherwise
-  P.say = (m, o = {}) => { const crit = (o.prio || 0) >= EMERGENCY; if (!m || (P.muted && !crit)) return; if (cur || Q.length || o.prio) return P.cue(null, m, o); tts(m, o, crit); };
+  P.say = (m, o = {}) => { const crit = (o.prio || 0) >= EMERGENCY; if (!m || (P.muted && !crit)) return; if (P.model() || cur || Q.length || o.prio) return P.cue(null, m, o); tts(m, o, crit); };
   P.stop = () => { Q = []; cut(); };
   // MUTE / VOICE off: drop everything except an emergency, which keeps playing
   P.quiet = () => { Q = Q.filter((x) => x.prio >= EMERGENCY); if (!cur || cur.prio < EMERGENCY) { cut(); pump(); } };
   P.busy = () => !!cur || Q.length > 0;
   P.queue = () => [cur, ...Q].filter(Boolean).map((x) => x.k || x.m);   // what is playing, then what waits (for tests and the console)
   P.el = el; P.log = [];   // keys of the clips played, newest last
+  P.said = [];             // lines made in the chosen voice (not recordings), newest last
+
+  /* ---------- lines made in the chosen voice (api/tts.py), kept on the phone ---------- */
+  const TTS_CACHE = 'viciniti-tts-v1', TTS_REV = 1, TTS_KEEP = 320;
+  const ttsMem = new Map();   // voice|text -> Promise<blob: URL | null>
+  const ttsText = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, 160);
+  const ttsUrl = (md, t) => new URL('api/tts?v=' + md + '&r=' + TTS_REV + '&t=' + encodeURIComponent(t), location.href).href;
+  async function ttsLoad(md, t) {
+    const u = ttsUrl(md, t); let c = null; try { c = window.caches ? await caches.open(TTS_CACHE) : null; } catch (_) {}
+    let r = c && await c.match(u);
+    if (!r) {
+      if (navigator.onLine === false) return null;
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
+      try { r = await fetch(u, { signal: ctl.signal }); } finally { clearTimeout(to); }
+      if (!okAudio(r)) return null;
+      if (c) { try { await c.put(u, r.clone()); const ks = await c.keys(); if (ks.length > TTS_KEEP) for (const k of ks.slice(0, ks.length - TTS_KEEP + 40)) await c.delete(k); } catch (_) {} }
+    }
+    return URL.createObjectURL(await r.blob());
+  }
+  // the line as audio in the chosen model voice; null when it cannot be had (ms: how long the caller will wait)
+  function ttsGet(text, ms) {
+    const md = P.model(), t = ttsText(text); if (!md || !t) return Promise.resolve(null);
+    const key = md + '|' + t;
+    if (!ttsMem.has(key)) {
+      ttsMem.set(key, ttsLoad(md, t).then((u) => { if (!u) ttsMem.delete(key); return u; }, () => { ttsMem.delete(key); return null; }));
+      if (ttsMem.size > 90) { const [k0, p0] = ttsMem.entries().next().value; ttsMem.delete(k0); p0.then((u) => { if (u && el.src !== u) URL.revokeObjectURL(u); }); }
+    } else { const p = ttsMem.get(key); ttsMem.delete(key); ttsMem.set(key, p); }
+    const p = ttsMem.get(key); return ms ? Promise.race([p, wait(ms).then(() => null)]) : p;
+  }
+  // fetch lines ahead of time, a few at once, so they play the instant they are needed (and with no signal later)
+  let preQ = [], preN = 0;
+  function prePump() { while (preN < 3 && preQ.length) { const t = preQ.shift(); preN++; ttsGet(t).then(() => {}, () => {}).then(() => { preN--; prePump(); }); } }
+  P.prefetch = (lines) => { if (!P.model() || navigator.onLine === false) return 0; let n = 0; for (const x of lines || []) { const t = ttsText(x); if (t && !ttsMem.has(P.model() + '|' + t) && !preQ.includes(t)) { preQ.push(t); n++; } } if (preQ.length > 120) preQ = preQ.slice(-120); prePump(); return n; };
+  // what every ride needs at once: the countdown, the turn calls with no street name, the standard announcements
+  const WARM = ['3', '2', '1', 'Go', '5', '4', '10', 'Ready. Slide to start the ride.', 'Ride started', 'Systems online.', 'Left turn now.', 'Right turn now.', 'Keep left now.', 'Keep right now.', 'Slight left now.', 'Slight right now.',
+    'Exit right now.', 'Exit left now.', 'Sharp left now.', 'Sharp right now.', 'U-turn now.', 'Merge left now.', 'Merge right now.', 'Prepare for a left turn.', 'Prepare for a right turn.', 'You have arrived at your destination.', 'Route recalculated.',
+    'Roll call', 'Leader is ready', 'Rolling again', 'Group stop', 'Ride complete.', 'Everyone made it.', 'Tracking leader.', 'Target cleared.', 'One minute to roll out.', 'You’re in formation. Good pace.', 'You’re out of formation. Close the gap.',
+    'Group radius 300 feet', 'Group radius 200 feet', '9', '8', '7', '6', 'Battery low', 'Weak signal ahead. Live tracking may drop.'];
+  P.warmVoice = () => { if (P.model()) setTimeout(() => P.prefetch(WARM), 1500); };
+  P.ttsGet = ttsGet;
 
   /* ---------- settings: language, mute ---------- */
   // MUTE silences the speech engine too; while an emergency plays, nothing else may start talking over it
@@ -213,7 +286,7 @@
     $$('#st-vpack button').forEach((b) => on(b, b.dataset.p === P.pack));
     $$('#st-vlevel button').forEach((b) => on(b, b.dataset.g === P.level));
     const lr = $('#st-vlevel-row'); if (lr) lr.hidden = P.pack === 'standard' || levels().length < 2;
-    const pr = $('#st-vprev-row'); if (pr) pr.hidden = P.pack === 'standard';
+    const pr = $('#st-vprev-row'); if (pr) pr.hidden = P.pack === 'standard' || phoneOnly();
   }
   const sample = () => P.cue('roll_call', 'Voice pack ' + LANGS[P.lang].toLowerCase(), { prio: 2, preview: true });
   $$('#st-vlang button').forEach((b) => (b.onclick = () => { P.setLang(b.dataset.l); unlock(); sample(); }));
@@ -246,7 +319,7 @@
   }
   // a pack's clips worth saving: not the ones it never plays (skip), and the 18+ ones only while that switch is on
   const packFiles = (id) => { const m = P.ps(id).man, x = P.explicitOn(id); return m ? [].concat(...Object.values(m.categories).map((rs) => rs.filter((r) => !r.skip && (x || !(r.explicit || r.intensity === 'explicit'))).map((r) => r.file.replace(/\.mp3$/, '')))) : []; };
-  const isPk = (l) => l !== 'standard' && !!(P.PACKS && P.PACKS[l]);
+  const isPk = (l) => l !== 'standard' && !!(P.PACKS && P.PACKS[l]) && !P.PACKS[l].phone;
   P.precache = async (langs, onp) => {
     langs = langs || [P.lang];
     for (const l of langs) if (isPk(l)) await P.packLoad(l);
@@ -299,11 +372,13 @@
   // levels: the pack's intensities, mildest first (one level: no intensity picker). level: the default.
   // explicit: the pack has 18+ lines (intensity 'explicit', from audio/<id>/explicit.json), off until the rider confirms 18+.
   const PACKS = P.PACKS = {
-    standard: { label: 'STANDARD' },
-    genz: { label: 'GEN Z (ENGLISH)', name: 'Gen Z', levels: ['mild', 'medium', 'brainrot'], level: 'medium' },
-    gthang: { label: 'G-THANG (ENGLISH)', name: 'G-Thang', levels: ['hard'], explicit: true },   // voice en_US-norman-medium
+    // model: the pack's voice can say ANY line (api/tts.py), so it is the only voice heard. phone: the phone's own voice only.
+    standard: { label: 'STANDARD', desc: 'Recorded lines in your language. Street names and numbers use the phone voice.' },
+    phone: { label: 'PHONE VOICE', name: 'Phone voice', phone: true, desc: 'One voice: your phone’s own voice says everything. Works with no signal.' },
+    genz: { label: 'GEN Z (ENGLISH)', name: 'Gen Z', levels: ['mild', 'medium', 'brainrot'], level: 'medium', model: 'kusal', desc: 'One voice for everything, street names included.' },   // voice en_US-kusal-medium
+    gthang: { label: 'G-THANG (ENGLISH)', name: 'G-Thang', levels: ['hard'], explicit: true, model: 'norman', desc: 'One voice for everything, street names included.' },   // voice en_US-norman-medium
   };
-  const isPack = (id) => id !== 'standard' && !!PACKS[id];
+  const isPack = (id) => id !== 'standard' && !!PACKS[id] && !PACKS[id].phone;   // a pack with recordings of its own
   const PS = {}, ps = P.ps = (id = P.pack) => PS[id] || (PS[id] = { man: null, p: null, hist: {}, used: {} });
   const levels = (id = P.pack) => (PACKS[id] && PACKS[id].levels) || ['normal'];
   P.pack = PACKS[lsGet('voicePack')] ? lsGet('voicePack') : 'standard';
@@ -337,6 +412,10 @@
     st.used[cat] = 1; h.push(r.file); if (h.length > 5) h.shift();
     return r;
   };
+  // would the pack have a line of its own for this? (asks without touching the rotation)
+  P.packCan = (g, id = P.pack) => { if (!g || !g.cat) return false; const st = ps(id), rows = st.man && st.man.categories[g.cat]; if (!rows) return false;
+    const L = levels(id), xo = P.explicitOn(id), max = L.indexOf(P.levelOf(id)), lv = (r) => (r.intensity ? L.indexOf(r.intensity) : 0);
+    return rows.some((r) => ((r.explicit || r.intensity === 'explicit') ? xo : lv(r) >= 0 && lv(r) <= max) && fits(r, g.x || {})); };
   // an OSRM step and the distance to it -> { cat, x } for a pack, or null (U-turns, roundabouts, forks, ramps on: standard)
   P.packNav = (step, meters, phase) => {
     if (!step || meters == null) return null;
@@ -355,13 +434,16 @@
     const r = P.packPick(g.cat, g.x); if (!r) return;   // nothing fits: the standard English clip or line
     Object.assign(it, { k0: it.k, o0: it.o, k: r.file.replace(/\.mp3$/, ''), l: P.pack, text: r.text, explicit: !!(r.explicit || r.intensity === 'explicit'), o: Object.assign({}, it.o, { then: it.o.catThen }) });
   }
-  P.setPack = (p) => { if (!PACKS[p]) return; P.pack = p; lsSet('voicePack', p); if (isPack(p)) { P.packLoad(p); warm(); } packUI(); sync(); };
+  P.setPack = (p) => { if (!PACKS[p]) return; if (p !== P.pack) { Q = []; if (cur && cur.prio < EMERGENCY) cut(); }   // the old voice stops mid-line: one voice from here on
+    P.pack = p; lsSet('voicePack', p); if (isPack(p)) { P.packLoad(p); warm(); } P.warmVoice(); packUI(); sync(); };
   P.setLevel = (g) => { if (!levels().includes(g)) return; lsSet('voiceLevel.' + P.pack, g); sync(); };
-  P.packPreview = async () => { if (!isPack(P.pack)) return false; unlock(); await P.packLoad(); ps().used.start_trip = 1;   // a random start_trip line, not only the mildest
+  P.packPreview = async () => {
+    if (phoneOnly()) { unlock(); return P.cue(null, 'Phone voice. I say everything, street names included.', { prio: 2, preview: true }); }
+    if (!isPack(P.pack)) return false; unlock(); await P.packLoad(); ps().used.start_trip = 1;   // a random start_trip line, not only the mildest
     return P.cue(null, 'Voice pack ' + (PACKS[P.pack].name || P.pack), { cat: 'start_trip', prio: 2, preview: true }); };
   // Settings: one button per pack, the intensity picker for the chosen pack (hidden when it has one level), a preview
   function packUI() {
-    const b = $('#st-vpack'); if (b && b.children.length !== Object.keys(PACKS).length) b.innerHTML = Object.keys(PACKS).map((id) => '<button type="button" data-p="' + id + '">' + PACKS[id].label + '</button>').join('');
+    const b = $('#st-vpack'); if (b && b.children.length !== Object.keys(PACKS).length) b.innerHTML = Object.keys(PACKS).map((id) => '<button type="button" data-p="' + id + '"><span class="vp-t">' + PACKS[id].label + '</span>' + (PACKS[id].desc ? '<small class="vp-d">' + PACKS[id].desc + '</small>' : '') + '</button>').join('');
     $$('#st-vpack button').forEach((x) => (x.onclick = () => { P.setPack(x.dataset.p); P.packPreview(); }));
     const L = levels(), g = $('#st-vlevel'); if (g && g.dataset.pack !== P.pack) { g.dataset.pack = P.pack; g.innerHTML = L.map((v) => '<button type="button" data-g="' + v + '">' + v.toUpperCase() + '</button>').join(''); $$('button', g).forEach((x) => (x.onclick = () => P.setLevel(x.dataset.g))); }
     const nm = (PACKS[P.pack].name || '').toUpperCase(), t = $('#st-vlevel-name'), pb = $('#st-vprev'); if (t) t.textContent = nm; if (pb) pb.textContent = 'PREVIEW ' + nm;
@@ -385,7 +467,7 @@
   Object.defineProperty(P, 'level', { get: () => P.levelOf(), enumerable: true });
   const pb = $('#st-vprev'); if (pb) pb.onclick = () => P.packPreview();
   if (isPack(P.pack)) P.packLoad();
-  packUI(); sync();
+  packUI(); sync(); P.warmVoice();
 
   /* ---------- ride watchers ---------- */
   const W = { rid: null, members: null, role: undefined, radius: null, batt: null, leadK: null, leadT: 0, target: null, driftFt: 0, driftT: 0, formT: 0 };

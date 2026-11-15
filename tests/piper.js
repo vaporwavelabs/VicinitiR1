@@ -42,6 +42,8 @@ const { chromium } = require('playwright');
   const srv = http.createServer((q, r) => {
     const p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
     let f = path.join(ROOT, p === '/' ? 'index.html' : p);
+    // api/tts.py stand-in: a line "made in the chosen voice" is a quarter second of tone
+    if (p === '/api/tts') { const sr = 22050, n = Math.round(sr * 0.25), w = Buffer.alloc(44 + n * 2); w.write('RIFF', 0); w.writeUInt32LE(36 + n * 2, 4); w.write('WAVEfmt ', 8); w.writeUInt32LE(16, 16); w.writeUInt16LE(1, 20); w.writeUInt16LE(1, 22); w.writeUInt32LE(sr, 24); w.writeUInt32LE(sr * 2, 28); w.writeUInt16LE(2, 32); w.writeUInt16LE(16, 34); w.write('data', 36); w.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) w.writeInt16LE(Math.round(600 * Math.sin(i / 8)), 44 + i * 2); r.writeHead(200, { 'content-type': 'audio/wav' }); return r.end(w); }
     const m = p.match(/^\/audio\/(\w+)\/(\w+\.mp3)$/); if (m) f = path.join(FIX, m[1], m[2]);   // always the beeps, never the real clips
     if ((!f.startsWith(ROOT) && !f.startsWith(FIX)) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404, { 'content-type': 'text/plain' }); return r.end('not found'); }
     r.writeHead(200, { 'content-type': MIME[f.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-cache' }); r.end(fs.readFileSync(f));
@@ -224,13 +226,14 @@ const { chromium } = require('playwright');
   r1 = await gzPlay(() => __V.cue('traffic', 'Collision reported ahead'), '^genz/traffic_alert_'); ok('genz: traffic alert -> traffic_alert line', Array.isArray(r1), r1);
   r1 = await gzPlay(() => __V.cue(null, 'Target reached.', { pre: 'arrive', cat: 'arrival' }), '^genz/arrival_'); ok('genz: arrival -> arrival line', Array.isArray(r1), r1);
   r1 = await gzPlay(() => __V.cue(null, 'Target acquired. 2 miles. Arrival in 4 minutes.', { cat: 'start_trip', catThen: '2 miles. Arrival in 4 minutes.' }), '^genz/start_trip_');
-  await sleep(1500); ok('genz: nav start -> start_trip line (mild first), then the distance and arrival time spoken', Array.isArray(r1) && await E(() => __said.includes('2 miles. Arrival in 4 minutes.') && /^(start_trip_0[127])$/.test(Piper.log.find((k) => /^genz/.test(k)).slice(5))), await E(() => [Piper.log, __said]));
-  // events without a pack category: the standard English clip (none in the fixtures, so the line is spoken), never Filipino
-  await E(() => { Piper.stop(); __said.length = 0; Piper.missing.clear(); __V.cue('rider_left', 'Kai left the ride'); }); await sleep(1800);
-  ok('genz: an event with no pack line uses the standard English clip', await E(() => Piper.missing.has('english/rider_left') && !Piper.missing.has('filipino/rider_left') && __said.includes('Kai left the ride')), await E(() => [[...Piper.missing], __said]));
-  // a pack clip that is missing: the standard English clip, then the spoken line
-  await E(() => { for (const r of Piper.ps().man.categories.turn_left) Piper.missing.add('genz/' + r.file.replace('.mp3', '')); Piper.stop(); __said.length = 0; __V.cue(Piper.navKey({ type: 'turn', mod: 'left' }, 20), 'Turn left.', { cat: Piper.packNav({ type: 'turn', mod: 'left' }, 20) }); }); await sleep(1800);
-  ok('genz: missing pack clip -> standard English clip -> spoken line', await E(() => Piper.missing.has('english/turn_left_100ft') && __said.includes('Turn left.')), await E(() => __said));
+  await sleep(1500); ok('genz: nav start -> start_trip line (mild first), then the distance and arrival time in the SAME voice (not the phone voice)', Array.isArray(r1) && await E(() => Piper.said.includes('genz: 2 miles. Arrival in 4 minutes.') && !__said.includes('2 miles. Arrival in 4 minutes.') && /^(start_trip_0[127])$/.test(Piper.log.find((k) => /^genz/.test(k)).slice(5))), await E(() => [Piper.log, Piper.said, __said]));
+  // ONE VOICE: an event the pack has no line for is said in the pack's own voice (made by api/tts.py). No standard recording
+  // (English or Filipino) is even asked for, and the phone voice stays quiet.
+  await E(() => { Piper.stop(); __said.length = 0; Piper.said.length = 0; Piper.log.length = 0; Piper.missing.clear(); __V.cue('rider_left', 'Kai left the ride'); }); await sleep(1800);
+  ok('genz: an event with no pack line is said in the same voice (no standard recording, no phone voice)', await E(() => Piper.said.includes('genz: Kai left the ride') && !Piper.missing.has('english/rider_left') && !Piper.missing.has('filipino/rider_left') && !Piper.log.includes('rider_left') && !__said.length), await E(() => [Piper.said, [...Piper.missing], Piper.log, __said]));
+  // a pack clip that is missing: the app's line in the same voice (not the standard English clip, not the phone voice)
+  await E(() => { for (const r of Piper.ps().man.categories.turn_left) Piper.missing.add('genz/' + r.file.replace('.mp3', '')); Piper.stop(); __said.length = 0; Piper.said.length = 0; __V.cue(Piper.navKey({ type: 'turn', mod: 'left' }, 20), 'Turn left.', { cat: Piper.packNav({ type: 'turn', mod: 'left' }, 20) }); }); await sleep(1800);
+  ok('genz: missing pack clip -> the line in the same voice', await E(() => Piper.said.includes('genz: Turn left.') && !Piper.missing.has('english/turn_left_100ft') && !__said.includes('Turn left.')), await E(() => [Piper.said, __said]));
   await E(() => Piper.missing.clear());
   // SAFETY: emergencies never use the pack, keep the rider's language, MUTE and VOICE off still let them through, and they cut a pack clip off
   r1 = await gzPlay(() => __V.cue(null, 'Stay straight.', { cat: { cat: 'keep_straight', x: {} } }), '^genz/keep_straight_'); await sleep(300);

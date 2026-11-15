@@ -102,9 +102,25 @@
      Carrying on along a road has nothing to prepare for: "In 500 feet, continue on Main Street.", then "Continue on Main Street."
      The street name is spoken as written (not lower-cased), so "CA 125" and "I-805" are read as names. */
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  /* A street name as it should be SAID: map shorthand in full, so any voice reads it as a person would.
+     "E Palomar St" -> "East Palomar Street", "Olympic Pkwy" -> "Olympic Parkway", "CA 125" -> "Highway 125",
+     "I-805 N" -> "I 805 North". Where a road carries two names ("Main St; CA 94") the first is used. */
+  const ROAD = { st: 'Street', ave: 'Avenue', av: 'Avenue', blvd: 'Boulevard', rd: 'Road', dr: 'Drive', pkwy: 'Parkway', pky: 'Parkway', hwy: 'Highway', ln: 'Lane', ct: 'Court', pl: 'Place', cir: 'Circle', ter: 'Terrace', fwy: 'Freeway', expy: 'Expressway', trl: 'Trail', sq: 'Square', cyn: 'Canyon', mt: 'Mount' };
+  const WAY = { n: 'North', s: 'South', e: 'East', w: 'West', ne: 'Northeast', nw: 'Northwest', se: 'Southeast', sw: 'Southwest', nb: 'northbound', sb: 'southbound', eb: 'eastbound', wb: 'westbound' };
+  N.speakName = (name) => {
+    let t = String(name || '').split(/\s*[;/]\s*/)[0].replace(/\s+/g, ' ').trim(); if (!t) return '';
+    t = t.replace(/\b(?:CA|SR|State Route|State Rte)[- ]?(\d+[A-Z]?)\b/g, 'Highway $1').replace(/\bI[- ](\d+)\b/g, 'I $1').replace(/\bUS[- ](\d+)\b/g, 'U S $1');
+    const w = t.split(' ');
+    return w.map((x, i) => { const k = x.replace(/\.$/, '').toLowerCase();
+      if (ROAD[k] && i > 0 && /\.$|^[A-Z][a-z]+$/.test(x)) return ROAD[k];                         // "St" after a name is Street ("St John" at the start is not)
+      if (WAY[k] && x === x.toUpperCase() && w.length > 1 && (i === 0 || i === w.length - 1)) return WAY[k];   // a lone compass letter at either end
+      return x; }).join(' ');
+  };
+  // the street on its own, for after a recorded line that names no street: "On Olympic Parkway."
+  N.tail = (st) => { const nm = N.speakName(st && st.type !== 'arrive' ? st.name : ''); return nm ? 'On ' + nm + '.' : ''; };
   N.say = (st, phase, dist) => {
     if (!st) return '';
-    const nm = String(st.name || '').trim(), on = nm ? ' on ' + nm : '', m = st.mod || '', side = /left/.test(m) ? 'left' : /right/.test(m) ? 'right' : '';
+    const nm = N.speakName(st.name), on = nm ? ' on ' + nm : '', m = st.mod || '', side = /left/.test(m) ? 'left' : /right/.test(m) ? 'right' : '';
     let plain, prep = '', now = '', cont = false;
     const verb = (v) => { plain = v + on; prep = 'Prepare to ' + v + on; now = cap(v) + ' now'; };
     const noun = (n, art) => { plain = n + on; prep = 'Prepare for ' + art + ' ' + n + on; now = cap(n) + ' now'; };

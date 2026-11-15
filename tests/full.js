@@ -204,6 +204,12 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   check('app shell loads with no network', offline && offline.ui2 && !!offline.scr, offline);
   await ctx.close();
 
+  // the speech service that lets one voice say everything (api/tts.py): a real line in each voice
+  { const say = async (v, t) => { try { const r = await fetch(BASE + 'api/tts?v=' + v + '&r=1&t=' + encodeURIComponent(t)); const b = Buffer.from(await r.arrayBuffer()); return { status: r.status, type: r.headers.get('content-type'), cache: r.headers.get('cache-control'), riff: b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WAVE', secs: b.length > 44 ? +((b.length - 44) / 2 / b.readUInt32LE(24)).toFixed(2) : 0 }; } catch (e) { return { status: 0, err: String(e).slice(0, 80) }; } };
+    const a1 = await say('norman', 'Prepare for a left turn on Olympic Parkway.'), k1 = await say('kusal', 'On East Palomar Street.'), bad1 = await say('nobody', 'hello'), bad2 = await say('norman', '');
+    check('speech service: G-Thang’s voice says a whole sentence with a street name (a real WAV, a couple of seconds long, cacheable for good)', a1.status === 200 && /audio\/wav/.test(a1.type) && a1.riff && a1.secs > 1.5 && a1.secs < 6 && /immutable/.test(a1.cache || ''), a1);
+    check('speech service: Gen Z’s voice says a street name', k1.status === 200 && k1.riff && k1.secs > 0.7 && k1.secs < 5, k1);
+    check('speech service: an unknown voice or empty text is refused', bad1.status === 400 && bad2.status === 400, [bad1.status, bad2.status]); }
   await browser.close();
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} passed`);

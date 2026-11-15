@@ -1,0 +1,2 @@
+# api/tts.py (the speech service): voice model runtime with the text-to-phoneme step built in
+sherpa-onnx==1.10.46

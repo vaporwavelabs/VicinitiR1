@@ -206,3 +206,9 @@ body.ui2 #sheet .seg.st-list button::before{content:'';flex:none;width:22px;heig
 body.ui2 #sheet .seg.st-list button.on{background:#1c2410!important;color:#fff!important;border-color:var(--v-green)!important}
 body.ui2 #sheet .seg.st-list button.on::before{border:7px solid var(--v-green);background:var(--v-green-ink)}
 body.ui2 #sheet .seg.st-list .vx-badge{margin-left:auto}
+
+/* voice list rows: the name, and under it what kind of voice it is */
+body.ui2 #sheet .seg.st-list button{flex-wrap:wrap;row-gap:3px}
+body.ui2 #sheet .seg.st-list button .vp-t{flex:1;min-width:0}
+body.ui2 #sheet .seg.st-list button .vp-d{flex-basis:100%;padding-left:32px;font:500 12.5px/1.35 'Exo 2',sans-serif;letter-spacing:.01em;color:#a3a3a3;text-transform:none}
+body.ui2 #sheet .seg.st-list button.on .vp-d{color:#d9e6b8}
