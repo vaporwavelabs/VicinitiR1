@@ -138,3 +138,9 @@ body.ui2[data-scr=create] #gc-nav,body.ui2[data-scr=create] #rd-chips{display:no
 .cw .crw-x{min-width:42px;min-height:42px;padding:8px 10px;font-size:20px;cursor:pointer}
 .cw .crw-me{min-height:42px;padding:10px 14px;cursor:pointer}
 .cw .crw-sw{width:42px;height:42px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+
+/* practice run: a separate block at the end of the summary, with its own outlined button */
+.cw .crw-sim{gap:10px}
+.cw .cw-ghost{border:2px solid #ef6a1c;border-radius:14px;background:transparent;color:#ffb37a;min-height:50px;padding:12px 14px;font:800 13px/1 'Exo 2',sans-serif;letter-spacing:.12em;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cw .cw-ghost:active{background:rgba(239,106,28,.18)}
+.cw .crw-sim[hidden]{display:none}

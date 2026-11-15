@@ -434,7 +434,8 @@
     nx.hidden = last; nx.classList.toggle('ready', r.ok); nx.setAttribute('aria-disabled', r.ok ? 'false' : 'true');
     nx.textContent = crStep === 3 && !crStops.length ? 'Skip' : crStep === 6 ? 'Review ride' : 'Next';
     $('#btn-create').hidden = !last || !!S.crSaved; $('#crw-lobby').hidden = !last || !S.crSaved;
-    if (last && !S.crSaved) $('#btn-create').textContent = S.editing ? 'Save changes' : $('#cr-sim').checked ? 'Start simulation' : 'Save ride';
+    if (last && !S.crSaved) $('#btn-create').textContent = S.editing ? 'Save changes' : 'Save ride';
+    const pr = $('#crw-practice'); if (pr) pr.hidden = !!S.crSaved || !!S.editing;
     const wm = $('#crw-when-msg'); if (wm) { const w = whenState(); wm.textContent = w.ok ? dtSummary().replace('\n', ' · ') : w.msg; wm.classList.toggle('warn', !w.ok); }
   }
   function setStep(n) {
@@ -448,7 +449,7 @@
     cwPaint(); pvShow(n);
     const sc = $('#sh-body'); if (sc) sc.scrollTop = 0; window.scrollTo(0, 0);
   }
-  function crwReset() { $('#cr-sim').checked = false; $('#cr-sim-opts').hidden = true; crTeams = []; renderTeams(); $('#crw-more').hidden = true; $('#crw-more-ic').textContent = '+'; crwSaved(false); setStep(1); }
+  function crwReset() { crTeams = []; renderTeams(); $('#crw-more').hidden = true; $('#crw-more-ic').textContent = '+'; crwSaved(false); setStep(1); }
   function crwSaved(on) { S.crSaved = on; $('#crw-share').hidden = !on; $('#crw-edit').hidden = on; cwPaint(); }
   function resetCreateForm() {
     S.editing = null; meetCoords = null; endCoords = null; endOpen = false; crStops = [];
@@ -500,7 +501,13 @@
   $('#cr-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#crw-next').click(); } });
   $('#cr-radius').oninput = () => ($('#cr-radius-v').textContent = $('#cr-radius').value);
   $('#cr-cradius').oninput = () => ($('#cr-cradius-v').textContent = $('#cr-cradius').value);
-  $('#cr-sim').onchange = () => { $('#cr-sim-opts').hidden = !$('#cr-sim').checked; cwPaint(); };
+  // a practice run never happens by accident: its own button, and it asks first. The green button always saves a real ride.
+  $('#cr-sim-go').onclick = () => {
+    if (S.editing || S.crSaved) return;
+    for (let n = 1; n <= 6; n++) { const r = cwReady(n); if (!r.ok) { setStep(n); return toast(r.why, 3500); } }
+    if (!confirm('Start a practice run?\n\nThis is a simulation with 10 pretend riders. Your ride will NOT be saved.')) return;
+    simFromWizard();
+  };
   $$('#cr-sim-role button').forEach((b) => (b.onclick = () => $$('#cr-sim-role button').forEach((x) => x.classList.toggle('on', x === b))));
   // the one button: says what is missing while the tile is incomplete, moves on when it is complete
   $('#crw-next').onclick = () => {
@@ -512,7 +519,9 @@
   $('#crw-back').onclick = () => { if (crStep > 1 && !S.crSaved) return setStep(crStep - 1); $('#crw-close').click(); };
   $('#crw-close').onclick = () => { if (S.crSaved) { S.crSaved = false; return renderLobby(); } $('#btn-create-back').click(); };
   $('#crw-lobby').onclick = () => { crwSaved(false); renderLobby(); };
-  $('#crw-more-open').onclick = () => { const m = $('#crw-more'); m.hidden = !m.hidden; $('#crw-more-ic').textContent = m.hidden ? '+' : '−'; };
+  // the options open right under the button, in view (they used to open out of sight below the Next button)
+  $('#crw-more-open').onclick = () => { const m = $('#crw-more'); m.hidden = !m.hidden; $('#crw-more-ic').textContent = m.hidden ? '+' : '−'; if (!m.hidden) showUnder($('#crw-more-open')); };
+  function showUnder(el) { const sc = $('#sh-body'); if (!sc || !el) return; requestAnimationFrame(() => { const bar = $('.cw-top'), ref = bar && bar.offsetParent ? bar.getBoundingClientRect().bottom : sc.getBoundingClientRect().top, top = el.getBoundingClientRect().top - ref + sc.scrollTop - 8; try { sc.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); } catch (_) { sc.scrollTop = Math.max(0, top); } }); }
   $('#btn-create-back').onclick = () => { if (S.editing) { S.editing = null; renderLobby(); } else go('home'); };
   // tapping a line of the summary opens its tile
   $('#crw-sum-route').addEventListener('click', (e) => { const r = e.target.closest('[data-to]'); if (r && !S.crSaved) setStep(+r.dataset.to); });
@@ -543,7 +552,6 @@
     const err = (t) => { $('#cr-err').textContent = t; if (t) toast(t, 3500); };
     err('');
     for (let n = 1; n <= 6; n++) { const r = cwReady(n); if (!r.ok) { setStep(n); return toast(r.why, 3500); } }   // every tile must be complete
-    if ($('#cr-sim').checked && !S.editing) return simFromWizard();
     if (!sb || !S.user) return err('Sign in to save a ride.');
     const w = whenState(), name = $('#cr-name').value.trim() || 'Group Ride';
     const stops = crStops.filter((s) => s.lat != null).map((s) => ({ kind: s.kind || 'poi', label: (s.label || '').trim() || s.name || 'Stop', name: s.name || null, lat: s.lat, lng: s.lng }));
@@ -629,7 +637,8 @@
     return r;
   }
   const pvMap = () => (S.map && S.map.map && typeof maplibregl !== 'undefined' ? S.map.map : null);
-  const pvPad = () => ({ top: 84, bottom: Math.min(window.innerHeight * 0.6, ($('#sheet') ? $('#sheet').offsetHeight : window.innerHeight * 0.5)) + 24, left: 78, right: 82 });
+  const pvVH = () => (window.UI2 && window.UI2.vh ? window.UI2.vh() : window.innerHeight);
+  const pvPad = () => ({ top: 84, bottom: Math.min(pvVH() * 0.6, ($('#sheet') ? $('#sheet').offsetHeight : pvVH() * 0.5)) + 24, left: 78, right: 82 });
   function pvLine(m, coords) {
     try {
       if (!m.getSource('cw-route')) {

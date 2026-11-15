@@ -7,7 +7,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   for (const e of els) { if (e.closest('#sh-body')) e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y); const ok = top && (top === e || e.contains(top) || (top.closest('label') && top.closest('label').contains(e))) && y > 0 && y < innerHeight; if (!ok) bad.push((e.id || e.className || e.tagName) + ' @' + Math.round(x) + ',' + Math.round(y) + ' under ' + (top ? top.id || top.className || top.tagName : 'nothing')); else if (r.height < 38 && !/checkbox|range/.test(e.type || '') && e.tagName !== 'SELECT') bad.push((e.id || e.className) + ' only ' + Math.round(r.height) + 'px tall'); }
   return { n: els.length, bad }; };
 (async () => {
-  let { b, pg, errs, db } = await H.open();
+  let { b, pg, errs, db, dlg } = await H.open();
   const E = (f, a) => pg.evaluate(f, a);
   const st = () => E(() => { const n = document.getElementById('crw-next'), sh = document.getElementById('sheet').getBoundingClientRect(); return { scr: document.querySelector('.screen.active').dataset.screen, step: +(document.querySelector('.crw-step:not([hidden])') || { dataset: {} }).dataset.step, name: document.getElementById('crw-stepname').textContent, tiles: document.querySelectorAll('.crw-step:not([hidden])').length, next: n.hidden ? null : n.textContent, ready: n.classList.contains('ready'), nextBg: getComputedStyle(n).backgroundColor, sheetTop: Math.round(sh.top), sheetH: Math.round(sh.height), vh: innerHeight }; });
   const next = async () => { await E(() => document.getElementById('crw-next').click()); await pg.waitForTimeout(650); };
@@ -84,7 +84,13 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
 
   /* ---------- 6 teams & details (optional) ---------- */
   await next(); const s6 = await st(); check('tile 6 · TEAMS & DETAILS is optional: green, says Review ride', s6.step === 6 && s6.ready && s6.next === 'Review ride', s6);
-  await E(() => { document.getElementById('crw-team-open').click(); document.getElementById('crw-more-open').click(); }); await pg.waitForTimeout(300); await audit('teams and details (opened)');
+  const t6 = await E(() => { const t = document.querySelector('.crw-step[data-step="6"]'); return { sim: !!t.querySelector('#cr-sim, .crw-simrow, .crw-sim, #cr-sim-go'), anySim: !!document.getElementById('cr-sim'), bare: Array.from(t.querySelectorAll('label')).filter((l) => !l.closest('#crw-more')).length }; });
+  check('nothing about simulation is on the details tile, and no simulation switch exists (a stray touch there turned the ride into a simulation that never saved)', !t6.sim && !t6.anySim && t6.bare === 0, t6);
+  await pg.tap('#crw-more-open'); await pg.waitForTimeout(800);
+  const d6 = await E(() => { const b = document.getElementById('sh-body').getBoundingClientRect(), f = document.getElementById('cw-foot').getBoundingClientRect(), r = document.getElementById('cr-radius').getBoundingClientRect(), o = document.getElementById('crw-more-open').getBoundingClientRect(), bar = document.querySelector('.cw-top').getBoundingClientRect(); return { open: !document.getElementById('crw-more').hidden, btn: Math.round(o.top - bar.bottom), radius: [Math.round(r.top), Math.round(r.bottom)], body: Math.round(b.top), foot: Math.round(f.top), step: +document.querySelector('.crw-step:not([hidden])').dataset.step }; });
+  check('a real tap on "Radius, notes, public ride" opens the options in view, right under the button (they used to open out of sight below Next)', d6.open && d6.step === 6 && d6.btn >= 0 && d6.btn <= 16 && d6.radius[0] > d6.body && d6.radius[1] < d6.foot, d6);
+  await shot('create-6-details');
+  await E(() => document.getElementById('crw-team-open').click()); await pg.waitForTimeout(300); await audit('teams and details (opened)');
 
   /* ---------- 7 summary: the route on the real map; save ---------- */
   await next(); await pg.waitForTimeout(1800);
@@ -92,14 +98,20 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   check('tile 7 · SUMMARY lists name, distance and time, schedule, start, stop and end', sum.title === 'Kanto Boys Run' && /^10\.4 MI · 16 MIN$/.test(sum.dist) && /Meet 8:30 AM · Roll 9:00 AM/.test(sum.when) && sum.route.length === 3 && /^Otay Ranch Town Center/.test(sum.route[0]) && /Balboa Park/.test(sum.route[1]) && /^Coronado Beach/.test(sum.route[2]), sum);
   check('the summary shows the route on the real map above it (pins and road line), not a blank drawing', sum.line > 10 && sum.pins === 3 && sum.canvas && !sum.fake, { line: sum.line, pins: sum.pins });
   check('the button is now a green Save ride', sum.save === 'Save ride' && sum.saveBg === 'rgb(182, 214, 74)' && sum.next, sum.save);
+  const pr = await E(() => { const p = document.getElementById('crw-practice'), g = document.getElementById('cr-sim-go'); return { shown: !!p && !p.hidden, tag: g && g.tagName, inLabel: !!(g && g.closest('label')), txt: g && g.textContent, onTile: +p.closest('.crw-step').dataset.step }; });
+  check('a practice run is its own outlined button at the end of the summary, not a switch', pr.shown && pr.tag === 'BUTTON' && !pr.inLabel && /PRACTICE RUN/.test(pr.txt) && pr.onTile === 7, pr);
+  dlg.accept = false; dlg.seen.length = 0; await pg.tap('#cr-sim-go'); await pg.waitForTimeout(600);
+  const pr2 = await E(() => ({ sim: !!__V.S.sim, scr: document.querySelector('.screen.active').dataset.screen, save: document.getElementById('btn-create').textContent }));
+  check('START PRACTICE RUN asks first and says the ride will not be saved; saying no changes nothing', dlg.seen.length === 1 && /NOT be saved/.test(dlg.seen[0]) && !pr2.sim && pr2.scr === 'create' && pr2.save === 'Save ride' && db.rides.length === 0, { asked: dlg.seen, pr2 });
+  dlg.accept = true;
   await audit('summary'); await shot('create-7-summary');
   await E(() => document.querySelector('#crw-sum-route [data-to="4"]').click()); await pg.waitForTimeout(400); const jump = (await st()).step;
   for (let i = 0; i < 3; i++) await next(); await pg.waitForTimeout(1200);
   check('tapping a line of the summary opens that tile to change it', jump === 4 && (await st()).step === 7);
   await pg.tap('#btn-create'); await pg.waitForFunction(() => !document.getElementById('crw-lobby').hidden, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(800);
-  const r = db.rides[0] || {}, after = await E(() => ({ err: document.getElementById('cr-err').textContent, title: document.getElementById('crw-sum-title').textContent, share: !document.getElementById('crw-share').hidden, lobby: !document.getElementById('crw-lobby').hidden, save: !document.getElementById('btn-create').hidden, ride: __V.S.ride && __V.S.ride.name }));
+  const r = db.rides[0] || {}, after = await E(() => ({ practice: !document.getElementById('crw-practice').hidden, sim: !!__V.S.sim, err: document.getElementById('cr-err').textContent, title: document.getElementById('crw-sum-title').textContent, share: !document.getElementById('crw-share').hidden, lobby: !document.getElementById('crw-lobby').hidden, save: !document.getElementById('btn-create').hidden, ride: __V.S.ride && __V.S.ride.name }));
   check('Save ride sends the ride to the backend with everything entered', db.rides.length === 1 && r.name === 'Kanto Boys Run' && /^Otay Ranch Town Center/.test(r.meeting_label) && Math.abs(r.meeting_lat - 32.6235) < 1e-4 && r.route_stops.length === 1 && r.route_stops[0].label === 'Balboa Park' && r.route_stops[0].lat != null && /^Coronado Beach/.test(r.end_label) && r.end_lat != null && !!r.scheduled_at && !!r.checkin_at && r.reminder_min === 60 && r.status === 'scheduled' && r.code.length === 4, { name: r.name, meet: r.meeting_label, stops: r.route_stops, end: r.end_label, when: r.scheduled_at });
-  check('after saving, the summary keeps the ride’s details, offers sharing, and the button opens the lobby', !after.err && after.title === 'Kanto Boys Run' && after.share && after.lobby && !after.save && after.ride === 'Kanto Boys Run', after);
+  check('after saving, the summary keeps the ride’s details, offers sharing, and the button opens the lobby', !after.err && after.title === 'Kanto Boys Run' && after.share && after.lobby && !after.save && after.ride === 'Kanto Boys Run' && !after.practice && !after.sim, after);
   await shot('create-7-saved');
   await pg.tap('#crw-lobby'); await pg.waitForTimeout(1500);
   check('Open ride lobby goes to the lobby and the wizard’s pins and line leave the map', await E(() => document.querySelector('.screen.active').dataset.screen === 'lobby' && document.querySelectorAll('#map .cw-mk').length === 0 && !(__V.S.map.map.getSource('cw-route')._data.geometry)));
@@ -116,7 +128,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   check('no page errors (create)', errs.length === 0, errs); await b.close();
 
   /* ================= navigation layout (simulated ride, amber look, as in the owner's screenshots) ================= */
-  ({ b, pg, errs, db } = await H.open());
+  ({ b, pg, errs, db, dlg } = await H.open());
   await pg.evaluate(() => { __V.setHudTheme('amber', true); __V.simStart({ name: 'Kanto Boys Run', meet: [32.6401, -116.9716], meetLabel: 'South Bay Expressway', stops: [], end: [32.6235, -116.9665], endLabel: 'Otay Ranch Town Center', role: 'leader', radius_ft: 300, checkin_radius_ft: 300 }); });
   await pg.waitForSelector('#ln-force, #ln-ready', { timeout: 30000, state: 'attached' }); await pg.evaluate(() => (document.querySelector('#ln-force') || document.querySelector('#ln-ready')).click());
   await pg.waitForSelector('#ln-knob', { timeout: 10000, state: 'attached' });
@@ -130,6 +142,12 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   check('STOP is a round ✕ in the top right corner inside the green banner (the red STOP NAVIGATING bar is gone)', nv.stop && nv.stop[2] === nv.stop[3] && nv.stopR === '50%' && nv.stopTxt === '✕' && nv.stop[0] + nv.stop[2] <= nv.nav[0] + nv.nav[2] && nv.stop[0] > nv.nav[0] + nv.nav[2] - 70 && nv.stop[1] >= nv.nav[1] && nv.stop[1] < nv.nav[1] + 24 && !nv.trip, { nav: nv.nav, stop: nv.stop });
   check('time left shows where the ride name was, in the same lettering, with distance and arrival time under it; the old pill is gone', /^\d+ MIN$/.test(nv.title) && /Doto/.test(nv.tFont) && /^[\d.]+ (MI|FT) · \d+:\d\d (AM|PM)$/.test(nv.sub) && nv.fits && !nv.oldEta, { title: nv.title, sub: nv.sub });
   check('the route is the widest line on the map at every zoom (wider than the highway), with a casing, in a colour unlike the roads', nv.route.every((w, i) => w >= nv.hwy[i] + 3 && w > nv.major[i]) && nv.casing.every((w, i) => w > nv.route[i]) && nv.rc === '#ffffff' && nv.rc !== nv.hc, { route: nv.route, highway: nv.hwy, colour: nv.rc });
+  const gr = await pg.evaluate(() => { const m = __V.S.map.map, ids = m.getStyle().layers.map((l) => l.id), i = (x) => ids.indexOf(x), mid = (f) => { const c = f.geometry.type === 'Polygon' ? f.geometry.coordinates[0] : f.geometry.coordinates; return [c.reduce((a, p) => a + p[0], 0) / c.length, c.reduce((a, p) => a + p[1], 0) / c.length]; };
+    const ring = m.getSource('circles')._data.features[0], disc = m.getSource('u2-rose')._data.features.find((f) => f.properties.k === 'disc'), a = ring && mid(ring), d = disc && mid(disc);
+    return { disc: i('u2-rose-disc'), edge: i('u2-rose-edge'), ring: i('circles-line'), lab: i('u2-rose-lab'), b3: i('buildings-3d'), road: ids.findIndex((x) => /^road-/.test(x)), route: i('route-line'), apart: a && d ? Math.round(Math.hypot((a[0] - d[0]) * 93000, (a[1] - d[1]) * 111000)) : null, line: getComputedStyle(document.querySelector('#map .rider-mark:not(.meet-mark)'), '::after').content }; });
+  check('the radius is painted on the ground: under the 3D buildings and under the roads (drawn over them, it looked like a disc hovering above the map)', [gr.disc, gr.edge, gr.ring, gr.lab].every((x) => x >= 0 && x < gr.b3 && x < gr.road) && gr.route > gr.road, gr);
+  check('the compass dial and the radius ring share one centre while riding (the dial used to trail behind like a second disc)', gr.apart !== null && gr.apart <= 1, gr.apart);
+  check('riders have no line attached to them', gr.line === 'none', gr.line);
   const ov = (a, c) => a && c && a[0] < c[0] + c[2] && c[0] < a[0] + a[2] && a[1] < c[1] + c[3] && c[1] < a[1] + a[3];
   check('the simulation controls sit below the banner between SOS and the profile button, covering neither', nv.sim && nv.sim[1] >= nv.nav[1] + nv.nav[3] && !ov(nv.sim, nv.sos) && !ov(nv.sim, nv.prof) && !ov(nv.sim, nv.search), { sim: nv.sim, sos: nv.sos, prof: nv.prof });
   await pg.waitForTimeout(16000);
@@ -140,6 +158,28 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   const stopd = await pg.evaluate(() => ({ nav: !document.getElementById('sr-nav').hidden, target: !!__V.S.target, title: document.getElementById('u2-t').textContent, eta: document.getElementById('u2-t').classList.contains('eta'), simTop: Math.round(document.getElementById('sim-bar').getBoundingClientRect().top), sosTop: Math.round(document.getElementById('u2-sos').getBoundingClientRect().top) }));
   check('tapping ✕ stops navigating: banner gone, and the ride name is back in the header', !stopd.nav && !stopd.target && stopd.title === 'KANTO BOYS RUN' && !stopd.eta, stopd);
   check('no page errors (navigation)', errs.length === 0, errs); await b.close();
+
+  /* ================= the app fits the screen you can see ================= */
+  ({ b, pg, errs, db, dlg } = await H.open());
+  const fitInfo = () => pg.evaluate(() => { const r = (s) => { const e = document.querySelector(s); if (!e || e.hidden) return null; const x = e.getBoundingClientRect(); return [Math.round(x.top), Math.round(x.bottom)]; }, bd = document.body.getBoundingClientRect(), de = document.documentElement; return { fit: de.classList.contains('u2-fit'), appH: getComputedStyle(de).getPropertyValue('--app-h').trim(), body: [Math.round(bd.top), Math.round(bd.height)], pos: getComputedStyle(document.body).position, holds: getComputedStyle(document.body).transform !== 'none', scrolls: de.scrollHeight > de.clientHeight + 1, sheet: r('#sheet'), map: r('#mapwrap'), next: r('#crw-next'), uvh: UI2.vh(), win: innerHeight }; });
+  const f0 = await fitInfo();
+  check('the app is one box exactly as tall as the visible screen, anchored at the top; the page itself cannot scroll', f0.fit && f0.appH === '664px' && f0.body[0] === 0 && f0.body[1] === 664 && f0.pos === 'absolute' && !f0.scrolls && f0.sheet[1] === 664 && f0.map[0] === 0 && f0.map[1] === 664, f0);
+  check('every "fixed" piece is placed inside that box, not against the browser window (so a browser that mis-places fixed layers after the keyboard cannot move them)', f0.holds, f0.pos);
+  await pg.tap('#u2-go'); await pg.waitForTimeout(500); await pg.tap('[data-screen=home] [data-go=create]'); await pg.waitForTimeout(900);
+  await pg.tap('#cr-name'); await pg.waitForTimeout(400); await pg.keyboard.type('Fit');
+  // what an iPhone browser does after the keyboard: it claims the tall screen (toolbars tucked away) while its toolbars are showing
+  await pg.setViewportSize({ width: 390, height: 778 }); await pg.waitForTimeout(500);
+  const f1 = await fitInfo();
+  await pg.keyboard.press('Enter'); await pg.waitForTimeout(2200);
+  const f2 = await fitInfo(), nextOk = await H.tappable(pg, '#crw-next');
+  check('while typing, and after the keyboard closes, a browser that suddenly claims a taller screen is not believed: the sheet and the Next button stay where they were', f1.appH === '664px' && f2.win === 778 && f2.appH === '664px' && f2.body[1] === 664 && f2.sheet[1] === 664 && f2.sheet[0] === 332 && f2.next[1] <= 664 && nextOk.ok && f2.uvh === 664, { typing: f1.appH, after: f2, nextOk });
+  await pg.setViewportSize({ width: 390, height: 620 }); await pg.waitForTimeout(700);
+  const f3 = await fitInfo();
+  check('a shorter screen is always believed (the app shrinks so nothing is cut off)', f3.appH === '620px' && f3.sheet[1] === 620 && f3.next[1] <= 620, f3);
+  await pg.setViewportSize({ width: 664, height: 390 }); await pg.waitForTimeout(700); const f4 = await fitInfo();
+  await pg.setViewportSize({ width: 390, height: 664 }); await pg.waitForTimeout(700); const f5 = await fitInfo();
+  check('turning the phone measures afresh', f4.appH === '390px' && f5.appH === '664px' && f5.sheet[1] === 664, { turned: f4.appH, back: f5.appH });
+  check('no page errors (fit)', errs.length === 0, errs); await b.close();
 
   /* ================= the crash-detection offer no longer covers the buttons ================= */
   ({ b, pg, errs, db } = await H.open());

@@ -116,10 +116,11 @@ body.hud-clay .me-mark::after{content:'';position:absolute;left:50%;top:-14px;ma
 
 /* ===== riders on the map: a pin held up on a line that drops straight down to the rider's spot ===== */
 /* MapLibre owns the marker's transform, so the lift uses the separate translate property */
-body.ui2 #map .rider-mark{flex-direction:column-reverse!important;translate:0 calc(-50% - 34px)}
-body.ui2 #map .rider-mark.meet-mark{translate:0 -34px}
-body.ui2 #map .rider-mark::after{content:'';position:absolute;left:50%;top:100%;width:2px;height:34px;margin-left:-1px;border-radius:1px;background:var(--rc,#111)}
-body.ui2 #map .rider-mark::before{content:'';position:absolute;left:50%;top:calc(100% + 34px);width:11px;height:5px;margin:-2.5px 0 0 -5.5px;border-radius:50%;background:var(--rc,#111);box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
+body.ui2 #map .rider-mark{flex-direction:column-reverse!important;translate:0 -50%}
+body.ui2 #map .rider-mark.meet-mark{translate:0 0}
+/* no line: the picture stands on the rider's spot, with a soft shadow where it touches the ground */
+body.ui2 #map .rider-mark::after{content:none}
+body.ui2 #map .rider-mark::before{content:'';position:absolute;left:50%;top:100%;width:22px;height:7px;margin:-4px 0 0 -11px;border-radius:50%;background:rgba(0,0,0,.38);filter:blur(1.5px);z-index:-1}
 /* the status card made the home sheet taller than half the screen */
 body.ui2 #sh-body [data-screen=home] .lcd.panel{display:none}
 
@@ -179,3 +180,11 @@ body.ui2:has(#sim-bar:not([hidden])) #ow-chip{margin-top:46px}
 
 /* no room for the side buttons between the sheet and the top buttons: they hide until the sheet comes down */
 body.ui2.u2-tight #rail,body.ui2[data-scr=create] #rail,body.ui2[data-scr=create] #gc-me,body.ui2[data-scr=create] #recenter{display:none!important}
+
+/* ===== the app is one box the size of the visible screen =====
+   <body> is anchored at the top and is exactly as tall as the screen you can see (--app-h, measured in ui2.js). The transform
+   makes it the parent of every "position:fixed" piece inside it, so the sheet, buttons and panels are placed inside this box
+   and not against the browser window. Sign-in screens are ordinary scrolling pages and are left alone. */
+html.u2-fit{height:100%;overflow:hidden;background:#0b0b0b}
+html.u2-fit body.ui2{position:absolute;left:0;top:0;width:100%;height:var(--app-h,100%);min-height:0;margin:0;overflow:hidden;transform:translateZ(0)}
+html.u2-fit body.ui2 #device{min-height:0!important}

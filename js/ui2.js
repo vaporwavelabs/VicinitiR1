@@ -93,28 +93,50 @@
   const padB = () => parseFloat(getComputedStyle(sh).paddingBottom) || 0;
   const peekH = () => G.offsetHeight + H.offsetHeight + padB();
   // pulled up, the sheet stops short of half the screen so the map stays in view; longer screens scroll inside it
-  const fullH = () => Math.max(peekH() + 120, Math.round(window.innerHeight * 0.48));
-  const halfH = () => Math.round(window.innerHeight * 0.5);
+  /* THE APP FITS THE VISIBLE SCREEN.
+     Phone browsers have two screen heights: a tall one (toolbars tucked away) and the one you can actually see. After the
+     keyboard closes, iPhone browsers can leave anything "fixed to the window" laid out for the tall one while the toolbars
+     are back: the bottom of the app (sheet, Next button, MENU) slides under the browser's bar, and taps land on whatever is
+     drawn lower down. So nothing here hangs off the browser window: the whole app is one box, anchored at the top, exactly
+     as tall as the visible screen (html.u2-fit in ui2.css makes <body> that box and the parent of every "fixed" piece).
+     Its height is measured here; while the keyboard is up it holds still, and after the keyboard a browser that suddenly
+     claims more room than it had before is not believed. */
+  const root = document.documentElement, TOUCH = ('ontouchstart' in window) || (window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+  const KEYS = /^(text|search|email|tel|url|number|password|date|time|datetime-local|)$/i;
+  const keysUp = () => { const a = document.activeElement; return !!a && a !== document.body && ((a.tagName === 'INPUT' && KEYS.test(a.getAttribute('type') || '')) || a.tagName === 'TEXTAREA' || a.isContentEditable); };
+  let appH = 0, appW = 0, kbRest = 0;
+  const VH = U.vh = () => appH || window.innerHeight;
+  function fit() {
+    const w = Math.round(window.innerWidth), raw = Math.round(window.innerHeight); if (!raw) return false;
+    if (w !== appW) { appW = w; appH = 0; kbRest = 0; }          // phone turned or window resized sideways: measure afresh
+    if (TOUCH && appH && keysUp()) return false;                  // keyboard up: hold still
+    let h = raw; if (TOUCH && kbRest && h > kbRest + 24) h = kbRest;
+    if (h === appH) return false;
+    appH = h; root.style.setProperty('--app-h', h + 'px'); return true;
+  }
+  U.fit = fit; fit();
+  const fullH = () => Math.max(peekH() + 120, Math.round(VH() * 0.48));
+  const halfH = () => Math.round(VH() * 0.5);
   const fitH = () => { if (U.screen === 'create') return halfH(); const a = $('.screen.active', B); const ch = a ? a.scrollHeight + 24 : 0; return Math.min(fullH(), peekH() + Math.max(120, ch)); };
   function applyH(h, anim) {
     h = Math.round(h);
     sh.style.transition = anim ? 'height .34s cubic-bezier(.2,.8,.2,1)' : 'none';
     sh.style.height = h + 'px';
     document.documentElement.style.setProperty('--sh-h', h + 'px');
-    document.body.classList.toggle('u2-tall', h > window.innerHeight * 0.62);
+    document.body.classList.toggle('u2-tall', h > VH() * 0.62);
     tight(h);
   }
   // short screen with the sheet up: the side buttons would run into the top ones (profile, chat), so they step aside
   function tight(h) {
     h = h == null ? sh.offsetHeight : h;
     const navOn = document.body.classList.contains('sr-navon'), top = (navOn ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 120) + 8 : 0) + 126;
-    document.body.classList.toggle('u2-tight', window.innerHeight - h - 14 - (rail.offsetHeight || 240) < top);
+    document.body.classList.toggle('u2-tight', VH() - h - 14 - (rail.offsetHeight || 240) < top);
   }
   function setState(st, anim) {
     if (U.screen === 'create') st = 'open';   // the wizard does not collapse: its tiles and button stay on screen
     U.state = st; sh.classList.toggle('open', st !== 'peek');
     if (st !== 'peek' && U.screen === 'ride') refreshMenu();
-    const h = st === 'peek' ? peekH() : st === 'half' ? Math.max(peekH() + 120, Math.round(window.innerHeight * 0.46)) : fitH();
+    const h = st === 'peek' ? peekH() : st === 'half' ? Math.max(peekH() + 120, Math.round(VH() * 0.46)) : fitH();
     applyH(h, anim !== false);
   }
   function toggle() { tap(); setState(U.state === 'peek' ? 'open' : 'peek'); }
@@ -124,14 +146,21 @@
   const move = (e) => { if (!drag || U.screen === 'create') return; const dy = drag.y - e.clientY; if (Math.abs(dy) > 6) drag.moved = true; if (drag.moved) applyH(Math.min(fullH(), Math.max(peekH(), drag.h + dy)), false); };
   const up = (e) => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return toggle(); const v = (d.y - e.clientY) / Math.max(1, Date.now() - d.t), h = sh.offsetHeight; let st; if (v > 0.45) st = 'open'; else if (v < -0.45) st = 'peek'; else st = h > (peekH() + fitH()) / 2 ? 'open' : 'peek'; setState(st); };
   [G, H].forEach((el) => { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { if (drag) { drag = null; setState(U.state); } }); });
-  window.addEventListener('resize', () => { typeH(); setState(U.state, false); });
+  const refit = () => { fit(); typeH(); setState(U.state, false); };
+  window.addEventListener('resize', refit); window.addEventListener('orientationchange', () => setTimeout(refit, 250)); window.addEventListener('pageshow', refit);
+  // after the keyboard: put the page back at the top, measure again, and again once the browser's bars have settled
+  function settle() { try { window.scrollTo(0, 0); root.scrollTop = 0; document.body.scrollTop = 0; } catch (_) {} refit(); }
+  let setT = [];
+  document.addEventListener('focusin', () => { setT.forEach(clearTimeout); setT = []; if (TOUCH && keysUp() && appH && !kbRest) kbRest = appH; }, true);
+  document.addEventListener('focusout', () => { setT.forEach(clearTimeout); setT = [200, 600, 1500].map((ms) => setTimeout(() => { if (!keysUp()) settle(); }, ms)); }, true);
+  setInterval(() => { if (!keysUp() && fit()) { typeH(); setState(U.state, false); } }, 2000);
 
   /* typing in the sheet: on a phone the keyboard covers the bottom half of the screen, which is where the sheet is, and
      the browser then shoves the whole page about (after which taps can land in the wrong place). So while a text field in
      the sheet has focus, the sheet sits at the top of the screen, like the map search panel, clear of the keyboard. */
   const TYPES = /^(text|search|email|tel|url|number|password|)$/i, vv = window.visualViewport;
   const typing = (e) => !!e && sh.contains(e) && ((e.tagName === 'INPUT' && TYPES.test(e.getAttribute('type') || '')) || e.tagName === 'TEXTAREA');
-  function typeH() { const vis = vv ? vv.height : window.innerHeight; document.documentElement.style.setProperty('--type-h', Math.max(220, Math.min(330, Math.round(window.innerHeight * 0.5), Math.round(vis - 76))) + 'px'); }
+  function typeH() { const vis = vv ? vv.height : VH(); document.documentElement.style.setProperty('--type-h', Math.max(220, Math.min(330, Math.round(VH() * 0.5), Math.round(vis - 76))) + 'px'); }
   let typeT = 0;
   sh.addEventListener('focusin', (e) => { if (!typing(e.target)) return; clearTimeout(typeT); typeH(); document.body.classList.add('u2-typing'); setTimeout(() => { try { e.target.scrollIntoView({ block: 'nearest' }); } catch (_) {} }, 60); });
   sh.addEventListener('focusout', () => { clearTimeout(typeT); typeT = setTimeout(() => { if (typing(document.activeElement)) return; document.body.classList.remove('u2-typing'); try { window.scrollTo(0, 0); } catch (_) {} setState(U.state, false); }, 160); });
@@ -283,7 +312,7 @@
   function onScreen(n) {
     const prev = U.screen; U.screen = n;
     const auth = !n || AUTH.includes(n);
-    document.body.classList.toggle('ui2-auth', auth);
+    document.body.classList.toggle('ui2-auth', auth); document.documentElement.classList.toggle('u2-fit', !auth); if (!auth) fit();
     liveCls(); document.body.dataset.scr = n || '';
     if (auth) { stopGps(); return; }
     startGps(); ensureMap();

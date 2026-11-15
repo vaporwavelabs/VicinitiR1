@@ -12,7 +12,7 @@ body.ui2 #gc-btn.new{background:var(--v-green);color:#04130a}
 body.ui2.sr-navon #gc-btn{top:calc(var(--safe-t) + var(--nav-h,120px) + 76px)}
 
 body.ui2 #gc-pan{position:fixed;left:10px;right:10px;top:calc(var(--safe-t) + 10px);z-index:60;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:24px;background:#0b0b0b;color:#f2f2f2;
-  box-shadow:0 14px 40px rgba(0,0,0,.35);font-family:'Exo 2',system-ui,sans-serif;max-height:min(64vh,calc(100vh - var(--safe-t) - 130px));animation:sr-in .22s cubic-bezier(.2,.8,.2,1)}
+  box-shadow:0 14px 40px rgba(0,0,0,.35);font-family:'Exo 2',system-ui,sans-serif;max-height:min(calc(var(--app-h,100vh)*.64),calc(var(--app-h,100vh) - var(--safe-t) - 130px));animation:sr-in .22s cubic-bezier(.2,.8,.2,1)}
 body.ui2 #gc-pan[hidden]{display:none}
 #gc-pan .gc-h{display:flex;align-items:center;justify-content:space-between;padding:0 2px 0 6px}
 #gc-pan .gc-h b{font:800 14px 'Exo 2',sans-serif;letter-spacing:.16em}

@@ -243,10 +243,6 @@
         <label><span class="cw-lbl">Notes for riders</span><textarea id="cr-notes" rows="3" placeholder="Route, gas stops, gear…"></textarea></label>
         <label class="check"><input id="cr-public" type="checkbox"> Public: riders nearby can find it</label>
       </div>
-      <div class="cw-block crw-sim">
-        <label class="crw-simrow"><span><b>Simulation mode</b><small>Practice the whole ride with 10 simulated riders. Nothing is saved or sent.</small></span><input type="checkbox" id="cr-sim"></label>
-        <div id="cr-sim-opts" hidden><span class="cw-lbl">You ride as</span><div class="seg cw-seg" id="cr-sim-role"><button class="on" data-r="leader" type="button">LEADER</button><button data-r="follower" type="button">FOLLOWER</button></div></div>
-      </div>
     </div>
 
     <!-- 7 · SUMMARY (the map above shows the route) -->
@@ -268,6 +264,13 @@
           <button type="button" data-cshare="x"><b>𝕏</b><small>X</small></button>
         </div>
         <small class="dim" id="crw-share-hint">Your ride is saved. Share the invite and flyer.</small>
+      </div>
+      <!-- a practice run is a separate, deliberate action: the green button always saves a real ride -->
+      <div class="cw-block crw-sim" id="crw-practice">
+        <span class="cw-lbl">Practice first?</span>
+        <small class="cw-hint">Try this ride with 10 simulated riders. Nothing is saved or sent.</small>
+        <div class="seg cw-seg" id="cr-sim-role"><button class="on" data-r="leader" type="button">AS LEADER</button><button data-r="follower" type="button">AS FOLLOWER</button></div>
+        <button class="cw-ghost" id="cr-sim-go" type="button">START PRACTICE RUN</button>
       </div>
     </div>
 

@@ -1,7 +1,7 @@
 /* ===== map layers: inside the magnifier panel (LAYERS tab); the floating panel is only a fallback ===== */
 body.ui2 #rail #rl-ly.on{background:#111;color:#fff}
 body.ui2 #ly-pan{position:fixed;left:10px;right:10px;top:calc(var(--safe-t) + 10px);z-index:60;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:24px;background:#0b0b0b;color:#f2f2f2;
-  box-shadow:0 14px 40px rgba(0,0,0,.35);font-family:'Exo 2',system-ui,sans-serif;max-height:min(78vh,calc(100vh - var(--safe-t) - 110px));animation:sr-in .22s cubic-bezier(.2,.8,.2,1)}
+  box-shadow:0 14px 40px rgba(0,0,0,.35);font-family:'Exo 2',system-ui,sans-serif;max-height:min(calc(var(--app-h,100vh)*.78),calc(var(--app-h,100vh) - var(--safe-t) - 110px));animation:sr-in .22s cubic-bezier(.2,.8,.2,1)}
 body.ui2 #ly-pan[hidden],body.ui2.ui2-auth #ly-pan{display:none}
 #ly-pan .ly-h{display:flex;align-items:center;justify-content:space-between;padding:0 2px 0 6px}
 #ly-pan .ly-h b{font:800 14px 'Exo 2',sans-serif;letter-spacing:.16em}

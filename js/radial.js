@@ -308,7 +308,7 @@
       const before = m.getLayer('route-line') ? 'route-line' : undefined, k = (v) => ['==', ['get', 'k'], v];
       m.addLayer({ id: ROSE + '-disc', type: 'fill', source: ROSE, filter: k('disc'), paint: { 'fill-color': '#b6d64a', 'fill-opacity': 0.1 } }, before);
       m.addLayer({ id: ROSE + '-ring', type: 'line', source: ROSE, filter: k('ring'), paint: { 'line-color': '#111111', 'line-opacity': 0.28, 'line-width': 1 } }, before);
-      m.addLayer({ id: ROSE + '-edge', type: 'line', source: ROSE, filter: k('edge'), paint: { 'line-color': ['get', 'color'], 'line-width': 2.5 } }, before);
+      m.addLayer({ id: ROSE + '-edge', type: 'line', source: ROSE, filter: k('edge'), paint: { 'line-color': ['get', 'color'], 'line-width': 3 } }, before);
       m.addLayer({ id: ROSE + '-tick', type: 'line', source: ROSE, filter: k('tick'), paint: { 'line-color': '#111111', 'line-opacity': 0.85, 'line-width': ['case', ['get', 'maj'], 2.2, 1] } }, before);
       m.addLayer({ id: ROSE + '-north', type: 'fill', source: ROSE, filter: k('north'), paint: { 'fill-color': C.north } }, before);
       m.addLayer({ id: ROSE + '-lab', type: 'symbol', source: ROSE, filter: k('lab'), minzoom: 13,
@@ -340,12 +340,29 @@
     // the app's own radius ring (blue or green by default) follows, so nothing about the radius can blend into the map
     set('circles-line', 'line-color', t.c); set('circles-fill', 'fill-color', t.c);
   }
-  function drawRose(list) { const m = S.map && S.map.map; if (!m) return; R.circles = list || []; const go = () => { if (roseLayers(m)) { roseInk(m); try { m.getSource(ROSE).setData(roseData(R.circles)); } catch (_) {} } }; if (m.isStyleLoaded && !m.isStyleLoaded()) m.once('idle', go); else go(); }
+  /* The radius is paint on the ground. It used to be drawn over the roads and the 3D buildings, which made it read as a
+     glass disc hovering above the map. It now sits under the buildings and the roads (and, with the satellite photo on,
+     just above the photo), so buildings stand on it and roads run across it. */
+  const GROUND = [ROSE + '-disc', ROSE + '-ring', ROSE + '-tick', ROSE + '-north', ROSE + '-edge', 'circles-fill', 'circles-line', ROSE + '-lab'];
+  function ground(m) {
+    try {
+      const sat = !!m.getLayer('ly-sat'), have = GROUND.filter((id) => m.getLayer(id)), key = (sat ? 's' : 'g') + have.length; if (!have.length || m.__rdGround === key) return;
+      let before = !sat && m.getLayer('buildings') ? 'buildings' : null;
+      if (!before) { const ls = m.getStyle().layers, i = ls.findIndex((l) => /^road-/.test(l.id)); before = i >= 0 ? ls[i].id : null; }
+      if (!before) return;
+      have.forEach((id) => m.moveLayer(id, before)); m.__rdGround = key;
+    } catch (_) {}
+  }
+  R.ground = ground;
+  function drawRose(list) { const m = S.map && S.map.map; if (!m) return; R.circles = list || [];
+    // once the dial exists it moves in the same instant as the radius ring (it used to wait for the map to finish loading tiles, so on the move it trailed behind the ring like a second disc)
+    if (m.getSource(ROSE)) { try { m.getSource(ROSE).setData(roseData(R.circles)); } catch (_) {} return; }
+    const go = () => { if (roseLayers(m)) { roseInk(m); ground(m); try { m.getSource(ROSE).setData(roseData(R.circles)); } catch (_) {} } }; if (m.isStyleLoaded && !m.isStyleLoaded()) m.once('idle', go); else go(); }
   function hookMap() {
     const M = S.map; if (!M || M.__rose || !M.setCircles) return; M.__rose = 1;
     const orig = M.setCircles.bind(M); M.setCircles = (l) => { orig(l); drawRose(l); };
   }
-  setInterval(() => { hookMap(); const m = S.map && S.map.map; if (m && R.circles && R.circles.length && !m.getSource(ROSE)) drawRose(R.circles); if (m) roseInk(m); else applyTone(); }, 1000);
+  setInterval(() => { hookMap(); const m = S.map && S.map.map; if (m && R.circles && R.circles.length && !m.getSource(ROSE)) drawRose(R.circles); if (m) { roseInk(m); ground(m); } else applyTone(); }, 1000);
 
   setInterval(sync, 500);
   sync();

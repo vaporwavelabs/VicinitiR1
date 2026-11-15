@@ -6,7 +6,7 @@ body.ui2.ui2-auth #sr-btn,body.ui2.ui2-auth #sr-pan,body.ui2.ui2-auth #sr-nav,bo
 
 /* panel drops from the top edge */
 body.ui2 #sr-pan{position:fixed;left:10px;right:10px;top:calc(var(--safe-t) + 10px);z-index:60;display:flex;flex-direction:column;gap:10px;padding:10px;border-radius:24px;
-  background:#0b0b0b;color:#f2f2f2;box-shadow:0 14px 40px rgba(0,0,0,.35);font-family:'Exo 2',system-ui,sans-serif;max-height:calc(100vh - var(--safe-t) - 140px);animation:sr-in .22s cubic-bezier(.2,.8,.2,1)}
+  background:#0b0b0b;color:#f2f2f2;box-shadow:0 14px 40px rgba(0,0,0,.35);font-family:'Exo 2',system-ui,sans-serif;max-height:calc(var(--app-h,100vh) - var(--safe-t) - 140px);animation:sr-in .22s cubic-bezier(.2,.8,.2,1)}
 body.ui2 #sr-pan[hidden]{display:none}
 @keyframes sr-in{from{opacity:0;transform:translateY(-10px)}}
 #sr-pan .sr-bar{display:flex;align-items:center;gap:10px;background:#1a1a1c;border:1px solid #2c2c2e;border-radius:16px;padding:0 6px 0 14px}
@@ -95,7 +95,7 @@ body.ui2.sr-sumon #sr-btn,body.ui2.sr-sumon .u2-prof{display:none!important}
 /* LAYERS tab: the map layer options (js/layers.js) inside the magnifier panel */
 #sr-pan #sr-layers[hidden],#sr-pan #sr-res[hidden]{display:none}
 #sr-pan #sr-layers{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1 1 auto}
-#sr-pan.sr-lay{max-height:min(82vh,calc(100vh - var(--safe-t) - 100px))}
+#sr-pan.sr-lay{max-height:min(calc(var(--app-h,100vh)*.82),calc(var(--app-h,100vh) - var(--safe-t) - 100px))}
 
 /* stop navigating: a round ✕ in the banner's top right corner */
 #sr-nav #sr-stop{position:absolute;right:10px;top:10px;z-index:2;width:42px;height:42px;border-radius:50%;border:2.5px solid var(--v-green-ink);background:rgba(255,255,255,.28);color:var(--v-green-ink);
