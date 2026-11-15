@@ -1,0 +1,221 @@
+{
+  "navigation_voice": {
+    "version": "2.0",
+    "tts_engine": "Piper",
+    "anti_repetition": {
+      "description": "Rotation system to avoid saying the same line too many times",
+      "method": "per_category_history",
+      "history_size": 5,
+      "rules": [
+        "Track the last 5 lines spoken in each category",
+        "Never select a line that was used in the last 3 turns of the same category",
+        "If all lines were recently used, reset history for that category",
+        "Prefer lower intensity on first use of a trip, escalate randomly after"
+      ]
+    },
+    "pronunciation_guide": {
+      "description": "Phonetic hints for Piper. Use custom phonemes or SSML where supported.",
+      "words": {
+        "bruh": "bruh",
+        "skibidi": "skih-BEE-dee",
+        "six-seven": "siks SEH-vuhn",
+        "aura": "AW-ruh",
+        "sigma": "SIG-muh",
+        "mogging": "MOG-ing",
+        "cooked": "kukt",
+        "tralalero tralala": "trah-lah-LEH-roh trah-LAH-lah",
+        "tung tung tung sahur": "toong toong toong sah-HOOR",
+        "bombardiro crocodilo": "bom-bar-DEE-roh kroh-koh-DEE-loh",
+        "ballerina cappuccina": "bah-leh-REE-nah kah-poo-CHEE-nah",
+        "cappuccino assassino": "kah-poo-CHEE-noh ah-sah-SEE-noh",
+        "chimpanzini bananini": "chim-pan-ZEE-nee bah-nah-NEE-nee",
+        "brr brr patapim": "brr brr pah-tah-PEEM",
+        "lirili larila": "lee-ree-LEE lah-REE-lah",
+        "ohio": "oh-HY-oh",
+        "npc": "en-pee-see",
+        "unc": "unk"
+      }
+    },
+    "categories": {
+      "start_trip": {
+        "description": "Played when navigation starts",
+        "variations": [
+          {"text": "Bruh. Lock in. Route's ready.", "intensity": "mild"},
+          {"text": "Say less. Bruh, we're navigating.", "intensity": "mild"},
+          {"text": "No cap, this route is pure brainrot but it's the fastest. Starting now.", "intensity": "medium"},
+          {"text": "Aura farming mode on. Bruh, let's go.", "intensity": "medium"},
+          {"text": "Six-seven… actually just starting the route. Bruh.", "intensity": "brainrot"},
+          {"text": "Tralalero Tralala levels of speed. Locked in.", "intensity": "brainrot"},
+          {"text": "Bet. Locked in. Here's the route.", "intensity": "mild"},
+          {"text": "It's giving main character energy. Starting navigation.", "intensity": "medium"},
+          {"text": "Tung Tung Tung Sahur energy. Route locked in. Bruh.", "intensity": "brainrot"},
+          {"text": "Sigma mode engaged. Navigating now.", "intensity": "medium"}
+        ]
+      },
+      "turn_left": {
+        "description": "Left turn instructions",
+        "variations": [
+          {"text": "Bruh, turn left at the next light.", "intensity": "mild"},
+          {"text": "Say less — left turn. Don't get cooked.", "intensity": "mild"},
+          {"text": "It's giving left. Bruh, take it.", "intensity": "medium"},
+          {"text": "Sigma left turn incoming. Lock in.", "intensity": "medium"},
+          {"text": "Ballerina Cappuccina energy — spin that left.", "intensity": "brainrot"},
+          {"text": "Ohio levels of obvious. Turn left, bruh.", "intensity": "medium"},
+          {"text": "Skibidi left turn. Do it.", "intensity": "brainrot"},
+          {"text": "No cap, next left is the move.", "intensity": "mild"},
+          {"text": "Aura check — turn left now.", "intensity": "medium"},
+          {"text": "Mogging this intersection. Left turn.", "intensity": "medium"},
+          {"text": "Chimpanzini Bananini left turn. Lock in.", "intensity": "brainrot"},
+          {"text": "Cappuccino Assassino precision. Turn left.", "intensity": "brainrot"}
+        ]
+      },
+      "turn_right": {
+        "description": "Right turn instructions",
+        "variations": [
+          {"text": "Bruh, turn right at the light.", "intensity": "mild"},
+          {"text": "Say less — hang a right up here.", "intensity": "mild"},
+          {"text": "It's giving right turn. Bruh, take it.", "intensity": "medium"},
+          {"text": "Sigma right turn coming up.", "intensity": "medium"},
+          {"text": "Bombardiro Crocodilo right turn. Lock in.", "intensity": "brainrot"},
+          {"text": "No cap, next right is the move.", "intensity": "mild"},
+          {"text": "Aura farming — turn right now.", "intensity": "medium"},
+          {"text": "Don't get cooked. Right turn ahead.", "intensity": "mild"},
+          {"text": "Six-seven… nah, actually turn right.", "intensity": "brainrot"},
+          {"text": "Slay that right turn.", "intensity": "medium"},
+          {"text": "Brr Brr Patapim right turn energy. Bruh.", "intensity": "brainrot"},
+          {"text": "Lirili Larila levels of right. Take it.", "intensity": "brainrot"}
+        ]
+      },
+      "pass_light": {
+        "description": "Go through / pass the stop light",
+        "variations": [
+          {"text": "Bruh, pass this light. Don't turn.", "intensity": "mild"},
+          {"text": "Say less, ride through the stop light.", "intensity": "mild"},
+          {"text": "This light is mid. Bruh, just go straight.", "intensity": "medium"},
+          {"text": "Six-seven on the light. Pass it.", "intensity": "brainrot"},
+          {"text": "Aura check — cruise through. Bruh.", "intensity": "medium"},
+          {"text": "Don't crash out. Pass the light and keep it moving.", "intensity": "mild"},
+          {"text": "No cap, blow past this light. Straight.", "intensity": "medium"},
+          {"text": "Lock in and go through the light.", "intensity": "mild"},
+          {"text": "Skibidi straight through this one.", "intensity": "brainrot"},
+          {"text": "Ohio traffic light. Ignore it and keep going.", "intensity": "medium"},
+          {"text": "Tralalero Tralala speed. Through the light.", "intensity": "brainrot"},
+          {"text": "NPC light. Pass it, bruh.", "intensity": "medium"}
+        ]
+      },
+      "countdown_to_turn": {
+        "description": "Countdown announcements before a turn",
+        "variations": [
+          {"text": "Bruh, turn coming up in about five hundred feet.", "intensity": "mild"},
+          {"text": "Say less — left turn in a quarter mile.", "intensity": "mild"},
+          {"text": "Lock in. Right turn in three hundred feet.", "intensity": "mild"},
+          {"text": "Aura check. Turn ahead in two hundred feet.", "intensity": "medium"},
+          {"text": "Six-seven… turn in one hundred feet. Bruh.", "intensity": "brainrot"},
+          {"text": "Sigma countdown. Left turn soon.", "intensity": "medium"},
+          {"text": "Don't get cooked. Turn in about four hundred feet.", "intensity": "mild"},
+          {"text": "It's giving imminent left turn. Bruh.", "intensity": "medium"},
+          {"text": "Ballerina Cappuccina timing. Turn in two hundred feet.", "intensity": "brainrot"},
+          {"text": "No cap, prepare to turn left.", "intensity": "mild"}
+        ]
+      },
+      "highway_exit": {
+        "description": "Highway exit instructions",
+        "variations": [
+          {"text": "Bruh, take the next exit on the right.", "intensity": "mild"},
+          {"text": "Say less — exit right coming up.", "intensity": "mild"},
+          {"text": "Lock in on the exit. It's a left.", "intensity": "mild"},
+          {"text": "Aura farming — take this exit.", "intensity": "medium"},
+          {"text": "Mogging the slow lane. Exit right now.", "intensity": "medium"},
+          {"text": "No cap, next exit is yours.", "intensity": "mild"},
+          {"text": "Sigma exit. Right side.", "intensity": "medium"},
+          {"text": "Bombardiro Crocodilo exit energy. Take it.", "intensity": "brainrot"},
+          {"text": "Don't crash out — exit is next right.", "intensity": "mild"},
+          {"text": "Six-seven… actually take the exit. Bruh.", "intensity": "brainrot"},
+          {"text": "Tung Tung Tung Sahur exit. Lock in.", "intensity": "brainrot"},
+          {"text": "It's giving exit left. Go.", "intensity": "medium"}
+        ]
+      },
+      "keep_straight": {
+        "description": "Continue straight instructions",
+        "variations": [
+          {"text": "Bruh, just stay straight.", "intensity": "mild"},
+          {"text": "Say less. Ride straight for now.", "intensity": "mild"},
+          {"text": "This stretch is skibidi smooth. Keep going.", "intensity": "brainrot"},
+          {"text": "Aura maxxed if you stay in lane.", "intensity": "medium"},
+          {"text": "NPC drivers everywhere. Bruh, stay straight.", "intensity": "medium"},
+          {"text": "Brainrot free for a bit. Continue.", "intensity": "brainrot"},
+          {"text": "Unc behavior to turn here. Keep straight, bruh.", "intensity": "medium"},
+          {"text": "No cap, just ride straight.", "intensity": "mild"},
+          {"text": "It's giving clear road. Continue.", "intensity": "medium"},
+          {"text": "Lock in and stay straight.", "intensity": "mild"},
+          {"text": "Tralalero Tralala straight line. Keep it.", "intensity": "brainrot"},
+          {"text": "Chimpanzini Bananini focus. Stay straight.", "intensity": "brainrot"}
+        ]
+      },
+      "traffic_alert": {
+        "description": "Traffic or delay warnings",
+        "variations": [
+          {"text": "Bruh. Sus traffic ahead.", "intensity": "mild"},
+          {"text": "You're about to get cooked. Bruh, want a new route?", "intensity": "medium"},
+          {"text": "This jam is pure Ohio. Rerouting?", "intensity": "medium"},
+          {"text": "Crash out incoming if we stay here. Bruh.", "intensity": "medium"},
+          {"text": "Six-seven levels of slow. New path available.", "intensity": "brainrot"},
+          {"text": "Aura points dropping. Bruh, alternate route?", "intensity": "medium"},
+          {"text": "This stretch is pure brainrot. Want a different way?", "intensity": "brainrot"},
+          {"text": "No cap, this traffic is mid. Still rolling.", "intensity": "mild"},
+          {"text": "Cooked by this jam. Reroute?", "intensity": "medium"},
+          {"text": "Sus delay ahead. Lock in or reroute.", "intensity": "mild"},
+          {"text": "Ballerina Cappuccina traffic. Stuck. Bruh.", "intensity": "brainrot"},
+          {"text": "NPC pileup ahead. Consider rerouting.", "intensity": "medium"}
+        ]
+      },
+      "reroute": {
+        "description": "When recalculating route",
+        "variations": [
+          {"text": "Bet, new route locked in.", "intensity": "mild"},
+          {"text": "Say less, switching paths. Bruh.", "intensity": "mild"},
+          {"text": "Mogging the old route. Fresh path ready.", "intensity": "medium"},
+          {"text": "Lock in on the new one. Recalculated.", "intensity": "mild"},
+          {"text": "No cap, this way is better. Rerouted.", "intensity": "medium"},
+          {"text": "Aura restored. New route ready.", "intensity": "medium"},
+          {"text": "Skibidi recalculation complete.", "intensity": "brainrot"},
+          {"text": "Cooked the old path. New one locked in.", "intensity": "medium"},
+          {"text": "Tung Tung Tung Sahur reroute. Bruh.", "intensity": "brainrot"},
+          {"text": "Sigma path updated. Locked in.", "intensity": "medium"}
+        ]
+      },
+      "arrival": {
+        "description": "When arriving at destination",
+        "variations": [
+          {"text": "Bruh. You ate that drive. You've arrived.", "intensity": "mild"},
+          {"text": "Say less — you're here.", "intensity": "mild"},
+          {"text": "Aura maxxed. Destination reached.", "intensity": "medium"},
+          {"text": "No cap, you slayed the route. Bruh.", "intensity": "medium"},
+          {"text": "Tralalero Tralala levels of arrival. You're there.", "intensity": "brainrot"},
+          {"text": "Lock in complete. You've arrived.", "intensity": "mild"},
+          {"text": "It's giving successful navigation. You're here.", "intensity": "medium"},
+          {"text": "Sigma arrival. Destination reached.", "intensity": "medium"},
+          {"text": "Ate and left no crumbs. You've arrived.", "intensity": "medium"},
+          {"text": "Brainrot free zone. You're here, bruh.", "intensity": "brainrot"},
+          {"text": "Ballerina Cappuccina landing. You've arrived.", "intensity": "brainrot"},
+          {"text": "Cappuccino Assassino precision arrival. Done.", "intensity": "brainrot"}
+        ]
+      },
+      "combo_lines": {
+        "description": "Multi-step or flavor combinations",
+        "variations": [
+          {"text": "Bruh, pass this light then lock in for the left.", "intensity": "mild"},
+          {"text": "Say less — through the light, right on the next. Bruh.", "intensity": "mild"},
+          {"text": "No cap, straight past this one. Next left is the move.", "intensity": "medium"},
+          {"text": "Ride through the light like Ballerina Cappuccina, then turn left. Bruh.", "intensity": "brainrot"},
+          {"text": "Skibidi straight, then sigma left. Bruh.", "intensity": "brainrot"},
+          {"text": "Pass this light, then aura check for the right turn.", "intensity": "medium"},
+          {"text": "Through the light, next one's the left. Say less.", "intensity": "mild"},
+          {"text": "Cooked if you turn here. Pass the light, then left. Bruh.", "intensity": "medium"},
+          {"text": "Bombardiro Crocodilo straight, then exit right. Lock in.", "intensity": "brainrot"},
+          {"text": "Six-seven on the light, then turn left. Bruh.", "intensity": "brainrot"}
+        ]
+      }
+    }
+  }
+}

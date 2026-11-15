@@ -1,5 +1,5 @@
-const SHELL='viciniti-shell-v45', ASSETS='viciniti-assets-v1', AUDIO='viciniti-audio-v1';
-const FILES=['./','./index.html','./css/app.css','./css/ui2.css','./css/radial.css','./css/search.css','./css/flyer.css','./css/group.css','./js/offline-map.js','./js/nav.js','./js/voice.js','./js/gauges.js','./js/app.js','./js/voice-tts.js','./js/westcoast.js','./js/ui2.js','./js/radial.js','./js/search.js','./js/flyer.js','./js/group.js','./js/layers.js','./css/layers.css','./js/sb-fallback.js','./css/safety.css','./js/safety.js','./js/piper.js','./audio/manifest.json'];for(let i=0;i<6;i++)FILES.push('./wb'+i+'.bin');FILES.push('./manifest.webmanifest','./icon-192.png','./icon-512.png','./avatars.webp');
+const SHELL='viciniti-shell-v46', ASSETS='viciniti-assets-v1', AUDIO='viciniti-audio-v1';
+const FILES=['./','./index.html','./css/app.css','./css/ui2.css','./css/radial.css','./css/search.css','./css/flyer.css','./css/group.css','./js/offline-map.js','./js/nav.js','./js/voice.js','./js/gauges.js','./js/app.js','./js/voice-tts.js','./js/westcoast.js','./js/ui2.js','./js/radial.js','./js/search.js','./js/flyer.js','./js/group.js','./js/layers.js','./css/layers.css','./js/sb-fallback.js','./css/safety.css','./js/safety.js','./js/piper.js','./audio/manifest.json','./audio/genz/manifest.json'];for(let i=0;i<6;i++)FILES.push('./wb'+i+'.bin');FILES.push('./manifest.webmanifest','./icon-192.png','./icon-512.png','./avatars.webp');
 function part(res,range){const m=range&&res.status===200&&/^bytes=(\d*)-(\d*)$/.exec(range.trim());if(!m)return res;
  return res.arrayBuffer().then(b=>{const n=b.byteLength;let a=m[1]===''?Math.max(0,n-(+m[2]||0)):+m[1],z=m[1]===''||m[2]===''?n-1:Math.min(+m[2],n-1);
   if(a>=n||a>z)return new Response('',{status:416,headers:{'Content-Range':'bytes */'+n}});
@@ -11,7 +11,7 @@ self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;c
  if(u.hostname.endsWith('overpass-api.de'))return;
  if(u.origin===location.origin&&u.pathname.startsWith('/api/'))return;
  if(u.origin===location.origin&&u.pathname.includes('/speedometer/'))return;
- // voice pack clips (js/piper.js): cache-first by path (query ignored), kept across app updates, never a stand-in page when missing.
+ // voice pack clips (js/piper.js; audio/<language>/ and the Gen Z pack in audio/genz/): cache-first by path (query ignored), kept across app updates, never a stand-in page when missing.
  // AUDIO must match Piper.CACHE; bump both when the clips are re-recorded (activate then drops the old one).
  // A media element asks with Range: answer from the full clip with a 206, since iOS will not play a 200 given to a Range request.
  if(u.origin===location.origin&&u.pathname.startsWith('/audio/')&&u.pathname.endsWith('.mp3'))return e.respondWith(caches.open(AUDIO).then(c=>c.match(u.pathname).then(h=>h||fetch(u.pathname).then(res=>{if(res.status===200)e.waitUntil(c.put(u.pathname,res.clone()).catch(()=>{}));return res;})).then(res=>part(res,r.headers.get('range')))).catch(()=>new Response('',{status:504,statusText:'offline'})));
