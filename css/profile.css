@@ -1,0 +1,76 @@
+/* ===== VICINITI profile card =====
+   The rider's profile as a card: a colour cover, the picture overlapping its lower edge in a white ring, social links on
+   the cover, a black pill (EDIT PROFILE on your own card, FOLLOW on another rider's), the name with the verified mark,
+   @username, bio, and the following / followers counts. js/profile.js fills it.
+   The card is light whatever the app's look is: it sits on the dark sheet (your own profile) or on a dimmed screen
+   (another rider's card). Nothing here is upper-cased or letter-spaced like the rest of the app. */
+.pc{--pc-cover:#aee607;--pc-ink:#0b0b0b;position:relative;background:#fff;color:#0b0b0b;border-radius:30px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.34);
+  font-family:'Exo 2',system-ui,-apple-system,'Segoe UI',sans-serif;text-transform:none;letter-spacing:0;text-align:left;margin:0 0 16px;-webkit-font-smoothing:antialiased}
+.pc *{box-sizing:border-box;text-transform:none;letter-spacing:0}
+.pc-cover{position:relative;height:176px;background:var(--pc-cover)}
+/* the picture: a circle in a white ring, half on the cover */
+.pc .pc-av{position:absolute;left:22px;top:110px;width:112px;height:112px;border-radius:50%;border:6px solid #fff;background-color:#0b0b0b;box-shadow:none;display:grid;place-items:center;
+  color:#fff;font:800 46px/1 'Exo 2',sans-serif;z-index:2}
+/* change picture / cover (your own card only) */
+.pc-cam{position:absolute;left:142px;bottom:8px;width:44px;height:44px;border:0;background:none;color:#fff;display:grid;place-items:center;padding:0;cursor:pointer;filter:drop-shadow(0 1px 2px rgba(0,0,0,.28));-webkit-tap-highlight-color:transparent}
+.pc-cam svg{width:30px;height:30px}
+.pc-soc{position:absolute;right:16px;bottom:8px;display:flex;gap:2px;align-items:center}
+.pc-soc a,.pc-soc button{width:44px;height:44px;display:grid;place-items:center;color:var(--pc-ink);background:none;border:0;padding:0;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.pc-soc svg{width:24px;height:24px}
+.pc-soc .off{opacity:.34}
+.pc-body{padding:14px 22px 24px}
+.pc-top{display:flex;justify-content:flex-end;min-height:52px}
+/* the pill: EDIT PROFILE, FOLLOW, FOLLOWING */
+.pc-act{min-width:148px;height:50px;padding:0 24px;border-radius:999px;border:2px solid #0b0b0b;background:#0b0b0b;color:#fff;font:700 16.5px/1 'Exo 2',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,color .15s}
+.pc-act.on{background:#fff;color:#0b0b0b}
+.pc-act:disabled{opacity:.5}
+.pc-act:active{transform:scale(.98)}
+.pc-name{display:flex;align-items:center;gap:8px;margin:10px 0 0;font:800 27px/1.15 'Exo 2',sans-serif;color:#0b0b0b;word-break:break-word}
+.pc-name svg{width:24px;height:24px;flex:none}
+.pc-handle{margin-top:4px;font:500 16.5px/1.3 'Exo 2',sans-serif;color:#8a8a8a;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.pc-handle button{border:0;background:none;padding:0;font:inherit;color:#8a8a8a;text-decoration:underline;cursor:pointer}
+.pc-fy{font:700 11.5px/1 'Exo 2',sans-serif;color:#5b5b5b;background:#efefef;border-radius:999px;padding:5px 9px}
+.pc-bio{margin:16px 0 0;font:400 14.5px/1.5 'Exo 2',sans-serif;color:#1c1c1c;white-space:pre-line;word-break:break-word}
+.pc-bio.empty{color:#9a9a9a}
+.pc-bio.empty button{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;text-align:left}
+.pc-stats{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:20px}
+.pc-stats button,.pc-stats span{border:0;background:none;padding:6px 0;font:400 17px/1.2 'Exo 2',sans-serif;color:#7d7d7d;cursor:default}
+.pc-stats button{cursor:pointer}
+.pc-stats b{font-weight:700;color:#0b0b0b;margin-right:4px}
+.pc-note{margin:14px 0 0;font:500 12.5px/1.4 'Exo 2',sans-serif;color:#9a9a9a}
+
+/* ---------- another rider's card, and the followers / following lists: over the whole screen ---------- */
+.pc-ov{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.66);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 18px) 16px calc(env(safe-area-inset-bottom,0px) + 18px);overflow:auto;-webkit-overflow-scrolling:touch}
+.pc-ov[hidden]{display:none}
+.pc-ov .pc{width:min(390px,100%);margin:auto}
+.pc-x{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#0b0b0b;font:700 18px/1 'Exo 2',sans-serif;display:grid;place-items:center;cursor:pointer;z-index:3;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.pc-list{padding:20px 18px 18px}
+.pc-list h3{margin:0 44px 10px 4px;font:800 21px/1.2 'Exo 2',sans-serif;color:#0b0b0b}
+.pc-list ul{list-style:none;margin:0;padding:0;max-height:min(60vh,460px);overflow:auto;-webkit-overflow-scrolling:touch}
+.pc-list li{display:flex;align-items:center;gap:12px;padding:9px 4px;border-top:1px solid #eee}
+.pc-list li:first-child{border-top:0}
+.pc-list .pc-who{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:0;background:none;padding:0;text-align:left;cursor:pointer;color:#0b0b0b;min-height:48px}
+.pc-list .av{width:44px;height:44px;flex:none;background-color:#0b0b0b;display:grid;place-items:center;color:#fff;font:800 18px/1 'Exo 2',sans-serif;box-shadow:none}
+.pc-list .pc-who b{display:flex;align-items:center;gap:5px;font:700 15.5px/1.2 'Exo 2',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-list .pc-who b svg{width:16px;height:16px;flex:none}
+.pc-list .pc-who small{display:block;font:500 13px/1.2 'Exo 2',sans-serif;color:#8a8a8a;margin-top:2px}
+.pc-list .pc-act{min-width:0;height:40px;padding:0 16px;font-size:14px}
+.pc-list .pc-empty{padding:18px 4px;font:400 14.5px/1.5 'Exo 2',sans-serif;color:#7d7d7d}
+
+/* ---------- the fields that fill the card (in the profile form under it) ---------- */
+.pf-at{display:flex;align-items:center;gap:0}
+.pf-at span{flex:none;font:700 18px/1 'Exo 2',sans-serif;color:#8f8f8f;padding:0 2px 0 4px}
+.pf-at input{flex:1;min-width:0;text-transform:none!important;letter-spacing:0!important}
+#pf-bio,#pf-ig,#pf-x,#pf-fb{text-transform:none!important;letter-spacing:0!important}
+.pf-covers{display:flex;flex-wrap:wrap;gap:10px}
+.pf-covers button{width:46px;height:46px;border-radius:50%;border:3px solid transparent;padding:0;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.22)}
+.pf-covers button.on{border-color:#fff;box-shadow:0 0 0 2px #0b0b0b,0 0 0 4px #fff}
+.pf-h{margin:6px 0 -4px;font:800 13px/1 'Exo 2',sans-serif;letter-spacing:.2em;color:#b6d64a}
+/* an avatar that opens a rider's card */
+[data-card]{cursor:pointer}
+
+/* phone held sideways: the card is narrower in the side panel, so the picture and the pill take less room */
+body.ui2.u2-side .pc-cover{height:118px}
+body.ui2.u2-side .pc .pc-av{top:66px;width:96px;height:96px;font-size:38px}
+body.ui2.u2-side .pc-cam{left:124px}
+@media (max-width:359px){.pc .pc-av{left:16px;width:100px;height:100px;top:116px}.pc-cam{left:122px}.pc-act{min-width:124px;padding:0 18px}.pc-body{padding:14px 18px 22px}}

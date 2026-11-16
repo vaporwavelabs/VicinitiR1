@@ -106,6 +106,26 @@ large type ("LEFT TURN ON" / "OLYMPIC PARKWAY"). Both come from `js/navicon.js` 
 Olympic Parkway.", "Prepare for a left turn on Olympic Parkway." at 500 feet, "Left turn now." at the turn. `js/nav.js`
 decides when to speak.
 
+## Profile card
+
+The rider's profile is a card (`js/profile.js`, `css/profile.css`): a colour cover, the picture in a white ring over
+its lower edge, social links on the cover, a black pill (EDIT PROFILE on your own card, FOLLOW on another rider's), the
+name with the verified mark, @username, bio, and following / followers.
+
+- **Your own card** is the top of the PROFILE screen. The form under it fills it in and it redraws as you type:
+  username (3 to 20 lower-case letters, numbers, dots, underscores), bio (160), cover colour, Instagram / X / Facebook.
+- **Another rider's card** opens over the screen when you tap their picture in a rider list (`data-card="<id>"`).
+- **Follow**: you can follow riders you have shared a ride with. Your own card lists who follows you and who you follow.
+- **Social links are usernames only.** The web address is built in the app for those three sites; nothing else can be
+  linked. Everything a rider types is shown as text.
+- **Verified** is a column only the owner can set (SQL editor: `update public.profiles set verified = true where handle = '…';`).
+  A rider cannot give it to themself.
+
+It needs `db/2026-11-16-profile-card.sql` (card columns on `profiles`, the `follows` table with its rules, and the
+`rider_card` / `rider_follows` functions, which never return the emergency contact or the medical notes). **Until that
+script is run** the card still works: username, bio, links and cover are kept with the rider's own account
+(`user_metadata.card`, only they see them), and FOLLOW and the counts stay hidden. `tests/profile.js` covers both.
+
 ## One voice
 
 The rider hears the Piper voice they chose and no other, in every part of the app, until they change it

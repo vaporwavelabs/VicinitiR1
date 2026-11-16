@@ -126,7 +126,7 @@
   }
   function callContact() {
     tap(); const to = digits(prof().emergency_contact_phone); X.hide();
-    if (!to) { toast('Add an emergency contact in your profile first.', 4000); try { S.backTo = 'ride'; V.go('profile'); } catch (_) {} return; }
+    if (!to) { toast('Add an emergency contact in your profile first.', 4000); try { S.backTo = 'ride'; V.go('profile'); window.ProfileCard && ProfileCard.to('pf-ecn'); } catch (_) {} return; }
     leave('tel:' + to);
   }
   $$('[data-so]', menu).forEach((b) => (b.onclick = () => (b.dataset.so === 'contact' ? callContact() : less(b.dataset.so))));
@@ -140,7 +140,7 @@
     $('#sc-sub').textContent = pr ? 'In a real emergency this screen calls 911. Use the red button to call for real.' : 'Tell the dispatcher these details.' + (inGroup() ? ' Your riders have been alerted.' : '');
     $('#sc-name').textContent = myName();
     $('#sc-phone').innerHTML = ph ? esc(ph) : `<button type='button' id='sc-addph'>ADD YOUR NUMBER IN PROFILE</button>`;
-    const ap = $('#sc-addph'); if (ap) ap.onclick = () => { hideCard(); try { S.backTo = 'ride'; V.go('profile'); } catch (_) {} };
+    const ap = $('#sc-addph'); if (ap) ap.onclick = () => { hideCard(); try { S.backTo = 'ride'; V.go('profile'); window.ProfileCard && ProfileCard.to('pf-phone'); } catch (_) {} };
     $('#sc-loc').textContent = p ? coord(p) + acc(p) : 'Waiting for GPS…';
     $('#sc-addr').textContent = AD.label ? 'Near ' + AD.label : '';
     $('#sc-what').textContent = what();

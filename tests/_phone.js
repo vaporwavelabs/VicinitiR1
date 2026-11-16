@@ -17,11 +17,32 @@ exports.open = async (o = {}) => {
   await ctx.route('**/auth/v1/user**', (r) => { const q = r.request(); if (q.method() !== 'GET') { try { const d = JSON.parse(q.postData() || 'null'); db.auth.push(d); if (d && d.data) Object.assign(session.user.user_metadata, d.data); } catch (_) {} }
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(session.user) }); });
   await ctx.route('**/rest/v1/**', (r) => { const q = r.request(), u = new URL(q.url()), t = u.pathname.split('/').pop(), m = q.method(), one = /vnd\.pgrst\.object/.test(q.headers()['accept'] || ''); let body = null; try { body = JSON.parse(q.postData() || 'null'); } catch (_) {}
+    // ---- the profile card (js/profile.js). o.card = { riders: { id: { display_name, avatar, handle, … , stranger } }, follows: [[follower, followee]] }
+    const CARD = o.card || null, FIELDS = ['handle', 'bio', 'links', 'cover'], no = (code, message, status) => r.fulfill({ status: status || 404, contentType: 'application/json', body: JSON.stringify({ code, message, details: null, hint: null }) });
+    if (CARD && !db.cards) { db.cards = Object.assign({}, CARD.riders); db.cards[UID] = Object.assign({ display_name: 'Tess', avatar: 3 }, CARD.me); db.follows = (CARD.follows || []).map((x) => x.slice()); }
+    const count = (k, id) => db.follows.filter((f) => f[k] === id).length, has = (a, b2) => db.follows.some((f) => f[0] === a && f[1] === b2);
+    if (/\/rpc\//.test(u.pathname)) { db.writes.push({ m, t, body });
+      if (!CARD || !/^rider_(card|follows)$/.test(t)) return no('PGRST202', 'Could not find the function public.' + t + ' in the schema cache');
+      if (t === 'rider_card') { const id = body && body.p_id, c = db.cards[id]; if (!c || (id !== UID && c.stranger && !has(UID, id) && !has(id, UID))) return r.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
+        return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id, display_name: c.display_name, avatar: c.avatar ?? null, vehicle_class: c.vehicle_class || null, handle: c.handle || null, bio: c.bio || null, links: c.links || {}, cover: c.cover || null, verified: !!c.verified,
+          followers: count(1, id), following: count(0, id), i_follow: has(UID, id), follows_me: has(id, UID), can_follow: id !== UID && !c.stranger }) }); }
+      const fl = body && body.p_kind === 'followers', ids = db.follows.filter((f) => f[fl ? 1 : 0] === UID).map((f) => f[fl ? 0 : 1]).reverse();
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ids.map((id) => { const c = db.cards[id] || {}; return { id, display_name: c.display_name || 'Rider', avatar: c.avatar ?? null, handle: c.handle || null, verified: !!c.verified, i_follow: has(UID, id), can_follow: !c.stranger }; })) }); }
+    if (t === 'follows') { db.writes.push({ m, t, body, q: u.search });
+      if (!CARD) return no('PGRST205', "Could not find the table 'public.follows' in the schema cache");
+      if (m === 'POST') { const row = Array.isArray(body) ? body[0] : body, c = db.cards[row.followee]; if (row.follower !== UID || !c || c.stranger) return no('42501', 'new row violates row-level security policy for table "follows"', 403);
+        if (has(row.follower, row.followee)) return no('23505', 'duplicate key value violates unique constraint "follows_pkey"', 409); db.follows.push([row.follower, row.followee]); return r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); }
+      if (m === 'DELETE') { const a = (u.searchParams.get('follower') || '').replace(/^eq\./, ''), b2 = (u.searchParams.get('followee') || '').replace(/^eq\./, ''); if (a === UID) db.follows = db.follows.filter((f) => !(f[0] === a && f[1] === b2)); return r.fulfill({ status: 204, body: '' }); }
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(db.follows.filter((f) => f[0] === UID || f[1] === UID).map((f) => ({ follower: f[0], followee: f[1] }))) }); }
+    if (t === 'profiles' && m !== 'GET') { const row = Array.isArray(body) ? body[0] : body || {}, extra = FIELDS.filter((k) => k in row);
+      if (extra.length && !CARD) { db.writes.push({ m, t, body, refused: true }); return no('PGRST204', "Could not find the '" + extra[0] + "' column of 'profiles' in the schema cache", 400); }
+      if (CARD) { if (row.handle && Object.keys(db.cards).some((id) => id !== UID && db.cards[id].handle === row.handle)) { db.writes.push({ m, t, body, refused: true }); return no('23505', 'duplicate key value violates unique constraint "profiles_handle_key"', 409); }
+        const mine = db.cards[UID]; for (const k of FIELDS.concat(['display_name', 'avatar'])) if (k in row) mine[k] = row[k]; } }
     if (m !== 'GET') { db.writes.push({ m, t, body });
       if (t === 'rides' && m === 'POST') { const row = Object.assign({ id: '22222222-2222-4222-8222-222222222222', created_at: new Date().toISOString() }, Array.isArray(body) ? body[0] : body); db.rides.push(row); return r.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(one ? row : [row]) }); }
       return r.fulfill({ status: 201, contentType: 'application/json', body: one ? '{}' : '[]' }); }
     let out = [];
-    if (t === 'profiles') out = [{ id: UID, display_name: 'Tess', onboarded: true, avatar: 3 }];
+    if (t === 'profiles') out = [Object.assign({ id: UID, display_name: 'Tess', onboarded: true, avatar: 3 }, CARD ? (({ handle = null, bio = null, links = {}, cover = null, verified = false, display_name = 'Tess', avatar = 3 }) => ({ handle, bio, links, cover, verified, display_name, avatar }))(db.cards[UID]) : null)];
     if (t === 'rides') out = db.rides;
     if (t === 'ride_members') out = db.rides.length ? [{ ride_id: db.rides[0].id, user_id: UID, role: 'host', status: 'synced', rsvp: 'going', profile: { id: UID, display_name: 'Tess', avatar: 3 } }] : [];
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(one ? out[0] || null : out) }); });

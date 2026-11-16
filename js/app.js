@@ -1045,7 +1045,7 @@
     for (const m of S.members.values()) {
       if (m.status === 'left' || m.role === 'host') continue;
       const d = document.createElement('div'); d.className = 'member'; const g = S.groups.get(m.subgroup_id);
-      d.innerHTML = `<span class="av av-sm" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}</span>
+      d.innerHTML = `<span class="av av-sm" data-card="${esc(m.user_id)}" role="button" tabindex="0" aria-label="Open ${esc(m.profile?.display_name || 'Rider')}’s profile" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}</span>
         <select data-grp="${m.user_id}"><option value="">No group</option>${[...S.groups.values()].map((x) => `<option value="${x.id}"${x.id === m.subgroup_id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
         <select data-role="${m.user_id}">${['rider', 'subhost', 'medic', 'mechanic', 'sweep', 'spectator'].map((r) => `<option value="${r}"${r === m.role ? ' selected' : ''}>${r === 'subhost' ? 'sub-officer' : r}</option>`).join('')}</select>`;
       ml.appendChild(d);
@@ -1060,7 +1060,7 @@
     const dm = pos ? distToMeet(pos.lat, pos.lng) : null;
     const where = rs === 'checked_in' ? 'AT MEET' : dm != null ? fmtDist(dm) + ' away' : '';
     const role = m.role === 'subhost' ? 'SUB-OFFICER' : m.role.toUpperCase();
-    d.innerHTML = `<span class="av av-sm" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}" title="${g ? esc(g.name) : ''}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}<br><small class="role" style="color:${ROLE_COLORS[m.role]}">${role}${g ? ' · ' + esc(g.name) : ''}</small></span><span class="st" style="text-align:right"><b style="color:${RSVP_COL[rs]}">${RSVP_TXT[rs]}</b><br><small class="dim">${where}</small>${seenLine(m.user_id)}</span>`;
+    d.innerHTML = `<span class="av av-sm" data-card="${esc(m.user_id)}" role="button" tabindex="0" aria-label="Open ${esc(m.profile?.display_name || 'Rider')}’s profile" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}" title="${g ? esc(g.name) : ''}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}<br><small class="role" style="color:${ROLE_COLORS[m.role]}">${role}${g ? ' · ' + esc(g.name) : ''}</small></span><span class="st" style="text-align:right"><b style="color:${RSVP_COL[rs]}">${RSVP_TXT[rs]}</b><br><small class="dim">${where}</small>${seenLine(m.user_id)}</span>`;
     return d;
   }
   /* ---------- share event: text / social / print / calendar ---------- */
@@ -1668,7 +1668,7 @@
       t++; const pos = posOf(m.user_id), dm = pos ? distToMeet(pos.lat, pos.lng) : null;
       const inside = (m.rsvp === 'checked_in') || (dm != null && dm <= radiusM) || S.responses.has(m.user_id); if (inside) n++;
       const g = S.groups.get(m.subgroup_id), d = document.createElement('div'); d.className = 'member';
-      d.innerHTML = `<span class="av av-sm" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}<br><small class="dim">${RSVP_TXT[m.rsvp || 'going']}${m.rsvp_note ? ' · ' + esc(m.rsvp_note) : ''}</small></span><span class="st" style="text-align:right"><b class="badge ${inside ? 'in' : 'out'}">${inside ? 'IN' : 'OUT'}</b><br><small class="dim">${dm != null ? fmtDist(dm) : 'no location'}</small>${seenLine(m.user_id)}</span>`;
+      d.innerHTML = `<span class="av av-sm" data-card="${esc(m.user_id)}" role="button" tabindex="0" aria-label="Open ${esc(m.profile?.display_name || 'Rider')}’s profile" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}<br><small class="dim">${RSVP_TXT[m.rsvp || 'going']}${m.rsvp_note ? ' · ' + esc(m.rsvp_note) : ''}</small></span><span class="st" style="text-align:right"><b class="badge ${inside ? 'in' : 'out'}">${inside ? 'IN' : 'OUT'}</b><br><small class="dim">${dm != null ? fmtDist(dm) : 'no location'}</small>${seenLine(m.user_id)}</span>`;
       el.appendChild(d);
     });
     $('#rc-count').textContent = n + '/' + t;
@@ -1763,12 +1763,20 @@
   }
 
   /* ---------- profile ---------- */
-  function fillProfile() { const p = S.profile || {}; S.pfAv = p.avatar ?? null; $('#pf-av').setAttribute('style', avStyle(S.pfAv)); avatarGrid($('#pf-avatars'), S.pfAv, (i) => { S.pfAv = i; $('#pf-av').setAttribute('style', avStyle(i)); }); updatePushUI(S.pushOn); $('#pf-name').value = p.display_name || ''; { let ph = ''; try { ph = localStorage.getItem('myPhone') || ''; } catch (_) {} $('#pf-phone').value = ph; } $('#pf-ecn').value = p.emergency_contact_name || ''; $('#pf-ecp').value = p.emergency_contact_phone || ''; $('#pf-med').value = p.medical_notes || ''; $$('#pf-vehicle button').forEach((b) => b.classList.toggle('on', b.dataset.v === (p.vehicle_class || 'motorbike'))); }
+  function fillProfile() { const p = S.profile || {}; S.pfAv = p.avatar ?? null; $('#pf-av').setAttribute('style', avStyle(S.pfAv)); avatarGrid($('#pf-avatars'), S.pfAv, (i) => { S.pfAv = i; $('#pf-av').setAttribute('style', avStyle(i)); }); updatePushUI(S.pushOn); $('#pf-name').value = p.display_name || ''; { let ph = ''; try { ph = localStorage.getItem('myPhone') || ''; } catch (_) {} $('#pf-phone').value = ph; } $('#pf-ecn').value = p.emergency_contact_name || ''; $('#pf-ecp').value = p.emergency_contact_phone || ''; $('#pf-med').value = p.medical_notes || ''; $$('#pf-vehicle button').forEach((b) => b.classList.toggle('on', b.dataset.v === (p.vehicle_class || 'motorbike'))); try { window.ProfileCard && ProfileCard.fill(); } catch (_) {} }
   $$('#pf-vehicle button').forEach((b) => (b.onclick = () => $$('#pf-vehicle button').forEach((x) => x.classList.toggle('on', x === b))));
   $('#btn-save-profile').onclick = async () => {
     const row = { id: S.user.id, display_name: $('#pf-name').value.trim() || 'Rider', vehicle_class: $('#pf-vehicle .on').dataset.v, emergency_contact_name: $('#pf-ecn').value.trim() || null, emergency_contact_phone: $('#pf-ecp').value.trim() || null, medical_notes: $('#pf-med').value.trim() || null, avatar: S.pfAv, onboarded: true, updated_at: new Date().toISOString() };
     try { localStorage.setItem('myPhone', $('#pf-phone').value.trim()); } catch (_) {}   // own number: kept on this phone only, for the 911 details
-    const { error } = await sb.from('profiles').upsert(row); $('#pf-err').textContent = error ? error.message : ''; if (!error) { S.profile = row; setTopAvatar(); fx('done'); toast('Profile saved'); const t = S.backTo; S.backTo = null; go(t && (S.ride || S.solo) ? t : 'home'); }
+    // the card's own fields (username, bio, social links, cover: js/profile.js). They are saved with the profile; if the
+    // database has no room for them yet (db/2026-11-16-profile-card.sql not run), they are kept with the rider's own account.
+    const PC = window.ProfileCard, card = PC ? PC.fields() : null; if (PC && !card) return;
+    let { error } = await sb.from('profiles').upsert(card ? Object.assign({}, row, card) : row), kept = false;
+    if (error && card && PC.missing(error)) { ({ error } = await sb.from('profiles').upsert(row)); kept = !error; }
+    if (error && /profiles_handle_key|duplicate key/i.test(error.message || '')) error = { message: 'That username is taken. Try another.' };
+    else if (error && /profiles_(handle|bio|cover|links)_ok/.test(error.message || '')) error = { message: 'Check your username, bio and social names, then save again.' };
+    $('#pf-err').textContent = error ? error.message : '';
+    if (!error) { if (card) PC.keepLocal(card); S.profile = Object.assign({}, S.profile, row, card && !kept ? card : null); setTopAvatar(); fx('done'); toast('Profile saved'); const t = S.backTo; S.backTo = null; go(t && (S.ride || S.solo) ? t : 'home'); }
   };
 
   /* ---------- settings ---------- */
