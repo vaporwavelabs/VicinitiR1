@@ -59,7 +59,10 @@ body.ui2.u2-side #recenter{left:var(--mid)!important;bottom:66px!important;displ
 body.ui2.u2-side #gc-nav,body.ui2.u2-side #rd-chips{left:calc(var(--sl) + 72px)!important;bottom:10px!important}
 body.ui2.u2-side #u2-credit{left:calc(var(--sl) + 12px)!important;bottom:62px!important}
 body.ui2.u2-side #sim-bar,body.ui2.u2-side.sr-navon #sim-bar,body.ui2.u2-side.rd-on #sim-bar,body.ui2.u2-side.wv-holding #sim-bar{top:auto!important;bottom:13px!important;left:calc(var(--sl) + 72px)!important;right:calc(var(--side-w,176px) + var(--sr) + 232px)!important;display:flex}
-body.ui2.u2-side #ow-chip{left:var(--mid)!important;top:auto!important;bottom:64px!important;margin-top:0!important;max-width:calc(100vw - var(--side-full,0px) - 180px)}
+/* the "live link down" notice: just under the directions (top centre when there are none), never on the rider's arrow */
+body.ui2.u2-side #ow-chip{left:var(--mid)!important;bottom:auto!important;top:calc(var(--safe-t) + 12px)!important;margin-top:0!important;max-width:calc(100vw - var(--side-full,0px) - 180px)}
+body.ui2.u2-side.sr-navon #ow-chip{top:calc(var(--safe-t) + var(--nav-h,88px) + 12px)!important}
+body.ui2.u2-side.rd-on #ow-chip,body.ui2.u2-side.wv-holding #ow-chip{top:calc(var(--safe-t) + 70px)!important}
 
 /* ---------- panels and cards: a column on the left, as tall as the screen allows ---------- */
 body.ui2.u2-side #sr-pan,body.ui2.u2-side #gc-pan{left:calc(var(--sl) + 8px)!important;right:auto!important;top:calc(var(--safe-t) + 8px)!important;width:min(440px,56vw)!important;max-width:none!important;max-height:calc(var(--app-h,100vh) - 16px)!important}
