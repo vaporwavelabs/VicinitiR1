@@ -64,7 +64,7 @@ exports.open = async (o = {}) => {
   const pg = await ctx.newPage(); const errs = []; const dlg = { accept: true, seen: [] }; pg.on('dialog', (d) => { dlg.seen.push(d.message()); return dlg.accept ? d.accept() : d.dismiss(); });
   pg.on('pageerror', (e) => errs.push('PE ' + (e.stack || e.message).slice(0, 400)));
   pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|WebSocket|net::/.test(m.text())) errs.push('CE ' + m.text().slice(0, 200)); });
-  await pg.goto('http://localhost:8080/'); await pg.waitForFunction(() => window.__V, null, { timeout: 20000 }); await pg.waitForTimeout(2500);
+  await pg.goto('http://localhost:8080' + (o.path || '/')); await pg.waitForFunction(() => window.__V, null, { timeout: 20000 }); await pg.waitForTimeout(2500);
   if (!o.signedOut) { await pg.fill('#li-email', 't@example.com'); await pg.fill('#li-pass', 'pw123456'); await pg.tap('#btn-login'); await pg.waitForTimeout(4500); }
   return { b, ctx, pg, errs, db, dlg };
 };

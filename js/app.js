@@ -203,7 +203,9 @@
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   function startOnboarding() {
     const p = S.profile || {}; go('onboard'); obStep(1);
-    $('#ob-name').value = p.display_name && p.display_name !== 'Rider' ? p.display_name : '';
+    // the name typed when signing up (kept with the account) when the profile does not have one yet
+    const metaName = String((S.user && S.user.user_metadata && S.user.user_metadata.display_name) || '').trim();
+    $('#ob-name').value = p.display_name && p.display_name !== 'Rider' ? p.display_name : metaName && metaName !== 'Rider' ? metaName : '';
     OB.av = p.avatar ?? Math.floor(Math.random() * AV_N); $('#ob-av').setAttribute('style', avStyle(OB.av));
     avatarGrid($('#ob-avatars'), OB.av, (i) => { OB.av = i; $('#ob-av').setAttribute('style', avStyle(i)); });
     $$('#ob-vehicle button').forEach((b) => b.classList.toggle('on', b.dataset.v === (p.vehicle_class || 'motorbike')));

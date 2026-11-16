@@ -187,6 +187,23 @@
   sh.addEventListener('focusout', () => { clearTimeout(typeT); typeT = setTimeout(() => { if (typing(document.activeElement)) return; document.body.classList.remove('u2-typing'); try { window.scrollTo(0, 0); } catch (_) {} setState(U.state, false); }, 160); });
   if (vv) vv.addEventListener('resize', () => { if (document.body.classList.contains('u2-typing')) typeH(); else if (window.scrollY) { try { window.scrollTo(0, 0); } catch (_) {} } });
   U.typing = () => document.body.classList.contains('u2-typing');
+  /* SIGN-IN, SIGN-UP AND SETUP SCREENS WITH THE KEYBOARD UP (iPhone).
+     These screens are fixed to the whole window. When the keyboard opens, iOS slides the visible part of the page
+     instead of shrinking it, and taps can then land lower than the button the rider sees: the form looks fine but
+     buttons and fields do not respond. So while the keyboard is up the screen is made exactly the visible area above
+     the keyboard (it scrolls inside that), and the focused field is brought into view; when it closes, back to normal. */
+  function authFit() {
+    const v = window.visualViewport, sc = document.querySelector('#device>section.screen.active');
+    if (!sc) return; const auth = document.body.classList.contains('ui2-auth');
+    const up = auth && v && v.height < window.innerHeight - 80;   // the keyboard (or a large toolbar change) is taking room
+    if (up) { sc.style.top = Math.round(v.offsetTop) + 'px'; sc.style.height = Math.round(v.height) + 'px'; sc.style.bottom = 'auto'; sc.classList.add('u2-kb'); }
+    else if (sc.classList.contains('u2-kb')) { sc.style.top = sc.style.height = sc.style.bottom = ''; sc.classList.remove('u2-kb'); try { window.scrollTo(0, 0); } catch (_) {} }
+    if (up) { const f = document.activeElement; if (f && sc.contains(f) && /INPUT|TEXTAREA|SELECT/.test(f.tagName)) { try { f.scrollIntoView({ block: 'nearest' }); } catch (_) {} } }
+  }
+  U.authFit = authFit;
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', authFit); window.visualViewport.addEventListener('scroll', authFit); }
+  document.addEventListener('focusin', () => setTimeout(authFit, 350), true);
+  document.addEventListener('focusout', () => setTimeout(authFit, 400), true);
 
   /* map: always on screen */
   const R = Math.PI / 180;
@@ -337,6 +354,7 @@
     const prev = U.screen; U.screen = n;
     const auth = !n || AUTH.includes(n);
     document.body.classList.toggle('ui2-auth', auth); document.documentElement.classList.toggle('u2-fit', !auth); if (!auth) fit();
+    document.querySelectorAll('#device>section.screen.u2-kb').forEach((x) => { x.style.top = x.style.height = x.style.bottom = ''; x.classList.remove('u2-kb'); }); setTimeout(() => { try { U.authFit && U.authFit(); } catch (_) {} }, 0);
     liveCls(); document.body.dataset.scr = n || '';
     if (auth) { stopGps(); return; }
     startGps(); ensureMap();
