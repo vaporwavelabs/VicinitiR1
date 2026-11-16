@@ -108,23 +108,34 @@ decides when to speak.
 
 ## Profile card
 
-The rider's profile is a card (`js/profile.js`, `css/profile.css`): a colour cover, the picture in a white ring over
-its lower edge, social links on the cover, a black pill (EDIT PROFILE on your own card, FOLLOW on another rider's), the
-name with the verified mark, @username, bio, and following / followers.
+The rider's profile is a card (`js/profile.js`, `css/profile.css`): a colour cover with the social links and the
+**distance logged** on it, the picture in a white ring over its lower edge, then a two-page carousel (swipe, or tap the
+dots): **1** name with the verified mark, @username, bio, affiliation (and following / followers once the database
+script is run); **2** the **ride log** (the newest four rides as little maps with their dates) and **accolades**. Under
+the pages: the pill (EDIT on your own card, FOLLOW on another rider's).
 
-- **Your own card** is the top of the PROFILE screen. The form under it fills it in and it redraws as you type:
-  username (3 to 20 lower-case letters, numbers, dots, underscores), bio (160), cover colour, Instagram / X / Facebook.
+- **The form is hidden until EDIT.** EDIT shows it and SAVE under the card (the card redraws as you type); CANCEL or
+  SAVE goes back to the card. Crash detection stays visible (it acts at once). The SOS shortcuts open the form at the
+  field they need.
+- **Distance logged** is every real ride that ended in the app on this phone, group or solo (never a practice run),
+  plus the rides from before the log existed (solo rides and group-ride history), in miles or km as set. Each ride
+  is kept in `localStorage.rideLog` (when, how far, name, whether you led, and a thinned line for the newest 12).
+  The totals also go with your account (`user_metadata.stats`), so a new phone starts from them; the ride log itself
+  stays on the phone it was ridden with.
+- **Accolades** come from the totals: First Ride, Pack Leader, 100 Miles, 10 Rides, Century Ride (one ride of 100+
+  miles), 1,000 Miles, 50 Rides, 5,000 Miles. Earned ones are gold, the next ones grey.
 - **Another rider's card** opens over the screen when you tap their picture in a rider list (`data-card="<id>"`).
-- **Follow**: you can follow riders you have shared a ride with. Your own card lists who follows you and who you follow.
-- **Social links are usernames only.** The web address is built in the app for those three sites; nothing else can be
-  linked. Everything a rider types is shown as text.
+  Their distance and accolades show once the database script is run (the ride log is never shared).
+- **Follow**: riders you have shared a ride with. Your card lists who follows you and who you follow.
+- **Social links are usernames only**; the address is built in the app for Instagram, X and Facebook. Everything a
+  rider types is shown as text.
 - **Verified** is a column only the owner can set (SQL editor: `update public.profiles set verified = true where handle = '…';`).
-  A rider cannot give it to themself.
+  The mark also shows next to the affiliation.
 
-It needs `db/2026-11-16-profile-card.sql` (card columns on `profiles`, the `follows` table with its rules, and the
-`rider_card` / `rider_follows` functions, which never return the emergency contact or the medical notes). **Until that
-script is run** the card still works: username, bio, links and cover are kept with the rider's own account
-(`user_metadata.card`, only they see them), and FOLLOW and the counts stay hidden. `tests/profile.js` covers both.
+It needs `db/2026-11-16-profile-card.sql` (card columns and distance totals on `profiles`, the `follows` table with
+its rules, and the `rider_card` / `rider_follows` functions, which never return the emergency contact or the medical
+notes). **Until that script is run** the card still works: username, bio, affiliation, links and cover are kept with
+the rider's own account (only they see them), and FOLLOW and the counts stay hidden. `tests/profile.js` covers both.
 
 ## One voice
 

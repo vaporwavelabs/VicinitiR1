@@ -49,26 +49,26 @@
   const metaCard = () => (S.user && S.user.user_metadata && S.user.user_metadata.card) || {};
   const full = (v) => v !== undefined && v !== null && v !== '';
   // my own card from what the app already holds (and, until the database script is run, from my account record)
-  const blank = (c) => !c || (!full(c.handle) && !full(c.bio) && !full(c.cover) && !Object.keys(cleanLinks(c.links)).length);
+  const blank = (c) => !c || (!full(c.handle) && !full(c.bio) && !full(c.cover) && !full(c.affiliation) && !Object.keys(cleanLinks(c.links)).length);
   function ownLocal() {
     // the copy kept with my account counts only while the profile itself holds none of these fields
     const p = S.profile || {}, m = blank(p) ? metaCard() : {}, pl = cleanLinks(p.links), ml = cleanLinks(m.links);
     return { id: meId(), own: true, display_name: p.display_name || 'Rider', avatar: p.avatar ?? null, handle: full(p.handle) ? p.handle : m.handle || null, bio: full(p.bio) ? p.bio : m.bio || null,
-      links: Object.keys(pl).length ? pl : ml, cover: full(p.cover) ? p.cover : m.cover || null, verified: p.verified === true, followers: 0, following: 0 };
+      links: Object.keys(pl).length ? pl : ml, cover: full(p.cover) ? p.cover : m.cover || null, affiliation: full(p.affiliation) ? p.affiliation : m.affiliation || null, verified: p.verified === true, followers: 0, following: 0 };
   }
   // The script is now in place and what I typed before it is still only with my account: move it into my profile, once,
   // so other riders see it. A username someone took in the meantime is left out (the rest still moves).
   let moved = false;
   async function moveIn(c) {
     if (moved || !c || blank(c)) return; moved = true;
-    const row = { handle: c.handle || null, bio: c.bio || null, links: c.links || {}, cover: c.cover || null };
+    const row = { handle: c.handle || null, bio: c.bio || null, links: c.links || {}, cover: c.cover || null, affiliation: c.affiliation || null };
     try { let { error } = await sb().from('profiles').update(row).eq('id', meId());
       if (error && /profiles_handle_key|duplicate key/i.test(error.message || '')) { row.handle = null; ({ error } = await sb().from('profiles').update(row).eq('id', meId())); }
       if (!error) S.profile = Object.assign({}, S.profile, row); } catch (_) {}
   }
   function otherLocal(uid) {
     const m = S.members && S.members.get(uid), p = (m && m.profile) || {};
-    return { id: uid, own: false, display_name: p.display_name || 'Rider', avatar: p.avatar ?? null, handle: p.handle || null, bio: p.bio || null, links: cleanLinks(p.links), cover: p.cover || null, verified: p.verified === true, followers: 0, following: 0 };
+    return { id: uid, own: false, display_name: p.display_name || 'Rider', avatar: p.avatar ?? null, handle: p.handle || null, bio: p.bio || null, links: cleanLinks(p.links), cover: p.cover || null, affiliation: p.affiliation || null, verified: p.verified === true, followers: 0, following: 0 };
   }
   const missing = (e) => /PGRST202|PGRST204|42883|42P01|404/.test(String((e && (e.code || e.status)) || '')) || /could not find|does not exist|schema cache/i.test(String((e && e.message) || ''));
   C.load = async (uid) => {
@@ -80,10 +80,79 @@
       C.db = true; if (!data) return base;
       const c = Object.assign({}, base, data, { own, links: cleanLinks(data.links) });
       // what I filled in before the script was run is still mine: shown, and moved into the profile
-      if (own && blank(data) && !blank(base)) { for (const k of ['handle', 'bio', 'cover', 'links']) c[k] = base[k]; moveIn(c); }
+      if (own && blank(data) && !blank(base)) { for (const k of ['handle', 'bio', 'cover', 'links', 'affiliation']) c[k] = base[k]; moveIn(c); }
       return c;
     } catch (_) { return base; }
   };
+
+  /* ---------- distance logged, the ride log, accolades ----------
+     Every real ride that ends on this phone (group or solo; never a practice run) is added to rideLog: when, how far, its
+     name, whether you led, and a thinned copy of the line you rode (kept for the newest 12, for the little maps).
+     Rides from before this log existed (solo rides and group-ride history) are counted once, the first time.
+     The totals also go with your account (user_metadata.stats), so a new phone starts from them; once the database
+     script is run they go on your profile too, so other riders see your distance and accolades. */
+  const lsJ = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (_) { return d; } };
+  const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const thin = (t) => { if (!Array.isArray(t) || t.length < 2) return null; const n = Math.min(32, t.length), out = []; for (let i = 0; i < n; i++) { const p = t[Math.round(i * (t.length - 1) / (n - 1))]; if (p && isFinite(p[0]) && isFinite(p[1])) out.push([+(+p[0]).toFixed(5), +(+p[1]).toFixed(5)]); } return out.length > 1 ? out : null; };
+  function rideLog() {
+    if (!localStorage.getItem('rideLogV')) {
+      const out = [];
+      for (const r of lsJ('soloRides', [])) if (r && r.meters > 0) out.push({ at: +new Date(r.at) || Date.now(), m: Math.round(r.meters), name: 'Solo ride', solo: 1, t: thin(r.track) });
+      for (const h of lsJ('rideHistory', [])) if (h && h.meters > 0) out.push({ at: +new Date(h.at) || Date.now(), m: Math.round(h.meters), name: h.name || 'Group ride' });
+      out.sort((a, b) => b.at - a.at); lsS('rideLog', out.slice(0, 200)); try { localStorage.setItem('rideLogV', '1'); } catch (_) {}
+    }
+    return lsJ('rideLog', []);
+  }
+  // my totals: this phone's log, or what my account says if that is more (a new phone, a cleared browser)
+  C.stats = () => {
+    const log = rideLog(), a = (S.user && S.user.user_metadata && S.user.user_metadata.stats) || {};
+    const local = { m: log.reduce((t, r) => t + (r.m || 0), 0), n: log.length, l: log.filter((r) => r.lead).length, top: log.reduce((t, r) => Math.max(t, r.m || 0), 0) };
+    return (+a.m || 0) > local.m ? { m: +a.m || 0, n: Math.max(+a.n || 0, local.n), l: Math.max(+a.l || 0, local.l), top: Math.max(+a.top || 0, local.top) } : local;
+  };
+  function syncStats() {
+    const st = C.stats(), c = sb(); if (S.demo || !c || !S.user) return;
+    S.user.user_metadata = Object.assign({}, S.user.user_metadata, { stats: st });
+    setTimeout(() => { try { c.auth.updateUser({ data: { stats: st } }).then(() => {}, () => {}); } catch (_) {}
+      try { c.from('profiles').update({ meters: Math.round(st.m), rides: st.n, led: st.l, longest: Math.round(st.top) }).eq('id', meId()).then(() => {}, () => {}); } catch (_) {} }, 0);
+  }
+  // js/app.js calls this when a ride ends
+  C.logRide = (r) => {
+    if (!r || !(r.meters > 30)) return;
+    const log = rideLog(); log.unshift({ at: Date.now(), m: Math.round(r.meters), name: String(r.name || (r.solo ? 'Solo ride' : 'Group ride')).slice(0, 60), solo: r.solo ? 1 : 0, lead: r.lead ? 1 : 0, t: thin(r.track) });
+    log.forEach((x, i) => { if (i >= 12) delete x.t; }); lsS('rideLog', log.slice(0, 200)); syncStats();
+  };
+  const MI = 1609.344, km = () => S.units === 'kmh';
+  const distNum = (m) => { const v = km() ? m / 1000 : m / MI; return v < 10 ? (Math.round(v * 10) / 10).toString() : String(Math.round(v)); };
+  // accolades: earned from the totals (gold), the next ones to earn shown greyed
+  const ACC = [
+    ['first', 'flag', 'First Ride', (s) => s.n >= 1], ['lead', 'star', 'Pack Leader', (s) => s.l >= 1], ['m100', 'trophy', () => (km() ? '160 km' : '100 Miles'), (s) => s.m >= 100 * MI],
+    ['r10', 'medal', '10 Rides', (s) => s.n >= 10], ['century', 'road', 'Century Ride', (s) => s.top >= 100 * MI], ['m1000', 'trophy', () => (km() ? '1,600 km' : '1,000 Miles'), (s) => s.m >= 1000 * MI],
+    ['r50', 'medal', '50 Rides', (s) => s.n >= 50], ['m5000', 'trophy', () => (km() ? '8,000 km' : '5,000 Miles'), (s) => s.m >= 5000 * MI]
+  ];
+  const GOLD = '#e8b437', GOLD_D = '#b07f1c', GOLD_L = '#ffdb72';
+  const BADGE = {
+    trophy: '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="' + GOLD_D + '" d="M14 14h-7v6c0 8 6 13 13 13v-5c-4 0-6-3-6-7zm36 0h7v6c0 8-6 13-13 13v-5c4 0 6-3 6-7z"/><path fill="' + GOLD + '" d="M16 8h32v14c0 10-7 17-16 17S16 32 16 22z"/><path fill="' + GOLD_L + '" d="M21 11h5v12c0 4 1 7 3 9-5-1-8-5-8-10z"/><path fill="' + GOLD_D + '" d="M28 38h8v8h-8z"/><path fill="' + GOLD + '" d="M20 46h24v6H20z"/><path fill="#6b4310" d="M16 52h32v6H16z"/></svg>',
+    flag: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="' + GOLD + '"/><circle cx="32" cy="32" r="23" fill="#4a4030"/><path fill="#e9e9e9" d="M24 18h4v32h-4z"/><path fill="#fff" d="M28 18h20v16H28z"/><path fill="#111" d="M28 18h5v4h-5zm10 0h5v4h-5zm-5 4h5v4h-5zm10 0h5v4h-5zm-15 4h5v4h-5zm10 0h5v4h-5zm-5 4h5v4h-5zm10 0h5v4h-5z"/></svg>',
+    star: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="' + GOLD_D + '"/><circle cx="32" cy="32" r="25" fill="' + GOLD + '"/><path fill="' + GOLD_L + '" d="m32 13 5.6 12 13 1.5-9.7 8.8 2.7 12.9L32 41.6 20.4 48.2l2.7-12.9-9.7-8.8 13-1.5z"/><path fill="' + GOLD_D + '" d="M32 41.6 20.4 48.2l2.7-12.9-9.7-8.8 13-1.5L32 13z" opacity=".35"/></svg>',
+    medal: '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#c0392b" d="M18 4h10l6 18h-10zm28 0H36l-6 18h10z"/><circle cx="32" cy="40" r="20" fill="' + GOLD_D + '"/><circle cx="32" cy="40" r="16" fill="' + GOLD + '"/><path fill="' + GOLD_L + '" d="m32 29 3.2 6.6 7.3.9-5.3 5 1.3 7.2L32 45.2l-6.5 3.5 1.3-7.2-5.3-5 7.3-.9z"/></svg>',
+    road: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="' + GOLD + '"/><circle cx="32" cy="32" r="23" fill="#3d3a33"/><path fill="#5d584d" d="M27 12h10l9 40H18z"/><path fill="' + GOLD_L + '" d="M31 16h2v6h-2zm0 10h2v7h-2zm-.5 11h3v8h-3z"/></svg>'
+  };
+  function accolades(s) {
+    const all = ACC.map(([id, icon, name, ok]) => ({ id, icon, name: typeof name === 'function' ? name() : name, on: !!ok(s) }));
+    const won = all.filter((a) => a.on), next = all.filter((a) => !a.on);
+    return won.concat(next).slice(0, Math.max(3, Math.min(6, won.length + 2)));
+  }
+  // a ride's line as a little map tile
+  function tile(t) {
+    const bg = '<path d="M-4 40 C 14 30, 22 52, 40 44 S 62 30, 70 36" stroke="#3b4350" stroke-width="1.4" fill="none"/><path d="M18 -4 C 22 16, 10 30, 24 46 S 26 62, 30 70" stroke="#3b4350" stroke-width="1.4" fill="none"/><path d="M70 10 C 50 18, 52 28, 40 30" stroke="#3b4350" stroke-width="1.2" fill="none"/>';
+    if (!t || t.length < 2) return '<svg viewBox="0 0 64 64" aria-hidden="true">' + bg + '<circle cx="32" cy="32" r="4" fill="#fff"/></svg>';
+    const xs = t.map((p) => p[0]), ys = t.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const k = Math.cos(((y0 + y1) / 2) * Math.PI / 180) || 1, w = Math.max((x1 - x0) * k, 1e-6), h = Math.max(y1 - y0, 1e-6), sc = 44 / Math.max(w, h), ox = 32 - ((x0 + x1) / 2 - x0) * k * sc, oy = 32 + ((y0 + y1) / 2 - y0) * sc;
+    const P = t.map((p) => [ox + (p[0] - x0) * k * sc, oy - (p[1] - y0) * sc].map((v) => v.toFixed(1)));
+    return '<svg viewBox="0 0 64 64" aria-hidden="true">' + bg + '<polyline points="' + P.map((p) => p.join(',')).join(' ') + '" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<circle cx="' + P[0][0] + '" cy="' + P[0][1] + '" r="3.6" fill="#252b33" stroke="#fff" stroke-width="2"/></svg>';
+  }
+  const dateOf = (at) => { try { return new Date(at).toLocaleDateString('en-US', { month: 'short', day: '2-digit' }); } catch (_) { return ''; } };
 
   /* ---------- drawing it ---------- */
   function html(c) {
@@ -92,20 +161,42 @@
       ? '<a href="' + esc(SITES[k].url + encodeURIComponent(ls[k])) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(SITES[k].name + ': ' + ls[k]) + '">' + ICON[k] + '</a>'
       : c.own && !any ? '<button type="button" class="off" data-pc="links" aria-label="Add your ' + esc(SITES[k].name) + '">' + ICON[k] + '</button>' : '')).join('');
     const init = esc((String(c.display_name || 'R').trim()[0] || 'R').toUpperCase());
-    const act = c.own ? '<button type="button" class="pc-act" data-pc="edit">Edit profile</button>'
+    const act = c.own ? (C.editing ? '<button type="button" class="pc-act on" data-pc="cancel">Cancel</button>' : '<button type="button" class="pc-act" data-pc="edit">Edit</button>')
       : c.can_follow || c.i_follow ? '<button type="button" class="pc-act' + (c.i_follow ? ' on' : '') + '" data-pc="follow" aria-pressed="' + (c.i_follow ? 'true' : 'false') + '">' + (c.i_follow ? 'Following' : 'Follow') + '</button>' : '';
     const handle = c.handle ? '<span>@' + esc(c.handle) + '</span>' : c.own ? '<button type="button" data-pc="handle">Add a username</button>' : '';
     const bio = c.bio ? '<p class="pc-bio">' + esc(c.bio) + '</p>' : c.own ? '<p class="pc-bio empty"><button type="button" data-pc="bio">Add a short bio so riders know who you are.</button></p>' : '';
     const stat = (k, n, w) => (c.own && C.db === true ? '<button type="button" data-pc="' + k + '"><b>' + fmtN(n) + '</b>' + w + '</button>' : '<span><b>' + fmtN(n) + '</b>' + w + '</span>');
     // following only exists once the database script is in place; until then the counts would be an invented zero
     const stats = C.db === true ? '<div class="pc-stats">' + stat('following', c.following, 'Following') + stat('followers', c.followers, 'Followers') + '</div>' : '';
-    return '<div class="pc-cover">' + (c.own ? '<button type="button" class="pc-cam" data-pc="photo" aria-label="Change your picture and cover colour">' + ICON.camera + '</button>' : '') + '<div class="pc-soc">' + soc + '</div></div>' +
+    // distance logged: mine from the ride log; another rider's once the database script is in place
+    const st = c.own ? C.stats() : c.meters != null ? { m: +c.meters || 0, n: +c.rides || 0, l: +c.led || 0, top: +c.longest || 0 } : null;
+    const miles = st ? '<div class="pc-miles"><b>' + distNum(st.m) + '</b><small>' + (km() ? 'Km Logged' : 'Miles Logged') + '</small></div>' : '';
+    const aff = c.affiliation ? '<p class="pc-aff">Affiliation: <span>' + esc(c.affiliation) + '</span>' + (c.verified ? ICON.verified : '') + '</p>' : c.own ? '<p class="pc-aff empty"><button type="button" data-pc="aff">Add your club or affiliation</button></p>' : '';
+    const pages = ['<div class="pc-page" data-p="0"><h2 class="pc-name"><span>' + esc(c.display_name || 'Rider') + '</span>' + (c.verified ? ICON.verified : '') + '</h2>' +
+      '<div class="pc-handle">' + handle + (c.follows_me && !c.own ? '<span class="pc-fy">Follows you</span>' : '') + '</div>' + bio + aff + stats + '</div>'];
+    if (st) {
+      const log = c.own ? rideLog().slice(0, 4) : null;
+      const rl = c.own ? '<h3 class="pc-h">RIDE LOG</h3>' + (log.length ? '<div class="pc-log">' + log.map((r) => '<figure><div class="pc-tile">' + tile(r.t) + '</div><figcaption>' + esc(dateOf(r.at)) + '</figcaption></figure>').join('') + '</div>'
+        : '<p class="pc-none">Your rides show here after your first ride.</p>') : '';
+      pages.push('<div class="pc-page" data-p="1">' + rl + '<h3 class="pc-h">ACCOLADES</h3><div class="pc-acc">' + accolades(st).map((a) => '<figure class="' + (a.on ? 'on' : 'off') + '" title="' + esc(a.name + (a.on ? '' : ' (not yet)')) + '">' + BADGE[a.icon] + '<figcaption>' + esc(a.name) + '</figcaption></figure>').join('') + '</div></div>');
+    }
+    const dots = pages.length > 1 ? '<div class="pc-dots" role="tablist">' + pages.map((_, i) => '<button type="button" role="tab" data-pc="dot" data-i="' + i + '" aria-label="Page ' + (i + 1) + ' of ' + pages.length + '"' + (i === 0 ? ' class="on" aria-selected="true"' : ' aria-selected="false"') + '></button>').join('') + '</div>' : '';
+    return '<div class="pc-cover">' + (c.own ? '<button type="button" class="pc-cam" data-pc="photo" aria-label="Change your picture and cover colour">' + ICON.camera + '</button>' : '') + '<div class="pc-right"><div class="pc-soc">' + soc + '</div>' + miles + '</div></div>' +
       '<span class="av pc-av" style="' + esc(avStyle(c.avatar)) + (c.avatar == null ? ';background-color:#0b0b0b' : '') + '" aria-hidden="true">' + (c.avatar == null ? init : '') + '</span>' +
-      '<div class="pc-body"><div class="pc-top">' + act + '</div>' +
-      '<h2 class="pc-name"><span>' + esc(c.display_name || 'Rider') + '</span>' + (c.verified ? ICON.verified : '') + '</h2>' +
-      '<div class="pc-handle">' + handle + (c.follows_me && !c.own ? '<span class="pc-fy">Follows you</span>' : '') + '</div>' + bio + stats + '</div>';
+      '<div class="pc-pages">' + pages.join('') + '</div><div class="pc-foot">' + act + '</div>' + dots;
   }
-  function draw(el, c) { if (!el) return; const cover = /^#[0-9a-f]{6}$/i.test(c.cover || '') ? c.cover : COVERS[0]; el.style.setProperty('--pc-cover', cover); el.style.setProperty('--pc-ink', inkOn(cover)); el.innerHTML = html(c); el._card = c; }
+  // which page is showing follows the swipe (and the dots move the carousel)
+  function pager(el) {
+    const box = $('.pc-pages', el); if (!box || box._pg) return; box._pg = 1;
+    const fit = () => { const pg = box.children[el._page || 0]; if (pg) box.style.height = pg.offsetHeight + 'px'; };
+    box._fit = fit; requestAnimationFrame(fit);
+    const mark = () => { const i = Math.round(box.scrollLeft / Math.max(1, box.clientWidth)); el._page = i; fit(); $$('.pc-dots button', el).forEach((b, j) => { b.classList.toggle('on', i === j); b.setAttribute('aria-selected', i === j ? 'true' : 'false'); }); };
+    box.addEventListener('scroll', () => { clearTimeout(box._t); box._t = setTimeout(mark, 60); }, { passive: true });
+  }
+  C.page = (el, i) => { const box = $('.pc-pages', el); if (!box) return; el._page = i; box._fit && box._fit(); box.scrollTo({ left: i * box.clientWidth, behavior: 'smooth' }); };
+  function draw(el, c) { if (!el) return; const cover = /^#[0-9a-f]{6}$/i.test(c.cover || '') ? c.cover : COVERS[0], pg = el._page || 0; el.style.setProperty('--pc-cover', cover); el.style.setProperty('--pc-ink', inkOn(cover)); el.innerHTML = html(c); el._card = c; pager(el);
+    // a redraw (typing in the form) keeps the page that was showing
+    if (pg) { const box = $('.pc-pages', el); if (box) { box.scrollLeft = pg * box.clientWidth; box._fit && box._fit(); $$('.pc-dots button', el).forEach((b, j) => b.classList.toggle('on', j === pg)); } } }
   C.html = html;
 
   /* ---------- my own card, on the PROFILE screen ---------- */
@@ -122,20 +213,22 @@
       if (!SITES[k].ok.test(v)) { error = error || SITES[k].name + ': enter your username only.'; continue; }
       links[k] = v;
     }
-    const on = $('#pf-covers button.on');
-    return { handle: handle || null, bio: bio || null, links, cover: on ? on.dataset.c : null, error };
+    const on = $('#pf-covers button.on'), affiliation = g('pf-aff').replace(/\s+/g, ' ').slice(0, 60);
+    return { handle: handle || null, bio: bio || null, links, cover: on ? on.dataset.c : null, affiliation: affiliation || null, error };
   }
   function preview() {
     const el = mine(); if (!el) return; const r = read(), c = Object.assign({}, el._card || ownLocal());
     c.display_name = ($('#pf-name') && $('#pf-name').value.trim()) || 'Rider'; if (S.pfAv !== undefined) c.avatar = S.pfAv;
-    c.handle = r.handle && HANDLE.test(r.handle) ? r.handle : null; c.bio = r.bio; c.links = r.links; c.cover = r.cover;
+    c.handle = r.handle && HANDLE.test(r.handle) ? r.handle : null; c.bio = r.bio; c.links = r.links; c.cover = r.cover; c.affiliation = r.affiliation;
     draw(el, c); const n = $('#pf-bio-n'), b = $('#pf-bio'); if (n && b) n.textContent = b.value.length + ' / ' + BIO_MAX;
   }
   // called by js/app.js each time the PROFILE screen opens
   C.fill = () => {
-    const el = mine(); if (!el) return; const c = ownLocal(); draw(el, c);
+    const el = mine(); if (!el) return; const c = ownLocal(); C.edit(false, true); el._page = 0; draw(el, c);
     const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v || ''; };
-    set('pf-handle', c.handle); set('pf-bio', c.bio); for (const k in SITES) set(SITES[k].field, c.links[k]);
+    set('pf-handle', c.handle); set('pf-bio', c.bio); set('pf-aff', c.affiliation);
+    if (C.stats().m > 0 && !(S.user && S.user.user_metadata && S.user.user_metadata.stats)) syncStats();   // the first time: my totals go with my account
+    for (const k in SITES) set(SITES[k].field, c.links[k]);
     const box = $('#pf-covers'); if (box && !box.dataset.built) { box.dataset.built = '1'; box.innerHTML = COVERS.map((h) => '<button type="button" data-c="' + h + '" style="background:' + h + '" aria-label="Cover colour ' + h + '"></button>').join('');
       $$('button', box).forEach((b) => (b.onclick = () => { $$('button', box).forEach((x) => x.classList.toggle('on', x === b)); preview(); })); }
     const cv = (c.cover || COVERS[0]).toLowerCase(); $$('#pf-covers button').forEach((b) => b.classList.toggle('on', b.dataset.c === cv));
@@ -144,15 +237,24 @@
     C.load(c.id).then((d) => { if (mine() && document.body.contains(el) && S.user && S.user.id === d.id) { el._card = d; preview(); } });
   };
   // for js/app.js when SAVE is tapped: the card's fields, or null when one of them is wrong (the reason is shown)
-  C.fields = () => { const r = read(), err = $('#pf-err'); if (r.error) { if (err) { err.textContent = r.error; err.scrollIntoView({ block: 'center' }); } return null; } return { handle: r.handle, bio: r.bio, links: r.links, cover: r.cover }; };
+  C.fields = () => { const r = read(), err = $('#pf-err'); if (r.error) { if (err) { err.textContent = r.error; err.scrollIntoView({ block: 'center' }); } return null; } return { handle: r.handle, bio: r.bio, links: r.links, cover: r.cover, affiliation: r.affiliation }; };
   // the database has no room for them yet: keep them with my own account
   C.keepLocal = (f) => { try { if (S.user) { S.user.user_metadata = Object.assign({}, S.user.user_metadata, { card: f }); } const c = sb(); if (c && c.auth && c.auth.updateUser && !S.demo) setTimeout(() => { try { c.auth.updateUser({ data: { card: f } }).then(() => {}, () => {}); } catch (_) {} }, 0); } catch (_) {} };
   C.missing = missing;
-  ['pf-name', 'pf-handle', 'pf-bio', 'pf-ig', 'pf-x', 'pf-fb'].forEach((id) => { const e = document.getElementById(id); if (e) e.addEventListener('input', preview); });
+  ['pf-name', 'pf-handle', 'pf-bio', 'pf-aff', 'pf-ig', 'pf-x', 'pf-fb'].forEach((id) => { const e = document.getElementById(id); if (e) e.addEventListener('input', preview); });
   const av = $('#pf-avatars'); if (av) av.addEventListener('click', () => setTimeout(preview, 0));
   // open the profile at one field (a flow that needs just that: the emergency contact, the rider's phone number)
-  C.to = (id) => { setTimeout(() => toField(id), 520); };
-  const toField = (id) => { const e = document.getElementById(id); if (!e) return; try { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { e.scrollIntoView(); } if (e.focus && /INPUT|TEXTAREA/.test(e.tagName)) setTimeout(() => { try { e.focus({ preventScroll: true }); } catch (_) {} }, 350); };
+  C.to = (id) => { C.edit(true); setTimeout(() => toField(id, true), 520); };
+  /* EDIT: the form under the card (and SAVE) show only while editing. CANCEL puts the saved values back.
+     Opening the profile always starts on the card. */
+  C.editing = false;
+  C.edit = (on, quiet) => {
+    on = !!on; const sec = $('[data-screen=profile]'); if (sec) sec.classList.toggle('pf-editing', on);
+    if (C.editing === on) return; C.editing = on; if (quiet) return;
+    if (!on) { C.fill(); return; }
+    const el = mine(); if (el) draw(el, el._card || ownLocal());
+  };
+  const toField = (id, focus) => { const e = document.getElementById(id); if (!e) return; try { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { e.scrollIntoView(); } if (focus && e.focus && /INPUT|TEXTAREA/.test(e.tagName)) setTimeout(() => { try { e.focus({ preventScroll: true }); } catch (_) {} }, 350); };
 
   /* ---------- another rider's card, and my lists: over the screen ---------- */
   let ov = null, lastFocus = null;
@@ -205,11 +307,10 @@
     if (t) {
       const k = t.dataset.pc, card = t.closest('.pc'), c = card && card._card;
       if (k === 'close') return C.close();
-      if (k === 'edit') return toField('pf-name');
-      if (k === 'photo') return toField('pf-avatars');
-      if (k === 'handle') return toField('pf-handle');
-      if (k === 'bio') return toField('pf-bio');
-      if (k === 'links') return toField('pf-ig');
+      if (k === 'dot') return C.page(card, +t.dataset.i || 0);
+      if (k === 'cancel') return C.edit(false);
+      const f = { edit: 'pf-name', photo: 'pf-avatars', handle: 'pf-handle', bio: 'pf-bio', aff: 'pf-aff', links: 'pf-ig' }[k];
+      if (f) { C.edit(true); return setTimeout(() => toField(f), 60); }
       if (k === 'following' || k === 'followers') return C.list(k);
       if (k === 'who') return C.open(t.dataset.id);
       if (k === 'follow' && c && !t.disabled) {

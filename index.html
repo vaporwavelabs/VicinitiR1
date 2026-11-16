@@ -572,13 +572,15 @@
   <section data-screen="profile" class="screen">
     <!-- the rider's card (js/profile.js fills it; the form under it is what it shows) -->
     <div class="pc" id="pc-me" aria-label="Your profile card"></div>
-    <div class="panel form">
+    <!-- shown only while editing (EDIT on the card) -->
+    <div class="panel form pf-form">
       <div class="ob-me"><span class="av av-lg" id="pf-av"></span><label style="flex:1">RIDER NAME<input id="pf-name"></label></div>
       <div class="av-grid" id="pf-avatars"></div>
       <label>USERNAME
         <div class="pf-at"><span aria-hidden="true">@</span><input id="pf-handle" maxlength="21" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="yourname" aria-label="Username"></div>
       </label>
       <label>BIO <small class="st-sub" id="pf-bio-n">0 / 160</small><textarea id="pf-bio" rows="3" maxlength="160" placeholder="A line or two about you and how you ride."></textarea></label>
+      <label>AFFILIATION <small class="st-sub">Club and role</small><input id="pf-aff" maxlength="60" placeholder="Cavite Big Bikes (VP)"></label>
       <label>COVER COLOUR
         <div class="pf-covers" id="pf-covers"></div>
       </label>
@@ -595,8 +597,10 @@
       <label>MEDICAL NOTES (shown to riders only during SOS)<textarea id="pf-med" rows="3"></textarea></label>
       <div class="err" id="pf-err"></div>
     </div>
+    <!-- always shown: switches that act at once (crash detection, js/safety.js) -->
+    <div class="panel form pf-quick" id="pf-quick"></div>
     <div class="keys">
-      <button class="key wide primary" id="btn-save-profile">SAVE</button>
+      <button class="key wide primary pf-only-edit" id="btn-save-profile">SAVE</button>
       <button class="key wide" id="btn-pf-push">TURN ON RIDE ALERTS</button>
       <button class="key wide ghost" id="btn-signout">SIGN OUT</button>
       <button class="key wide ghost" data-back>BACK</button>

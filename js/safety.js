@@ -24,11 +24,11 @@
 <div class='cd-ab'><button type='button' id='cd-yes'>TURN ON</button><button type='button' id='cd-no'>NOT NOW</button></div>`;
   document.body.appendChild(ask);
   // the switch lives on the profile screen
-  const pf = $('[data-screen=profile] .panel.form');
+  const pf = $('#pf-quick') || $('[data-screen=profile] .panel.form');   // with the always-visible switches (not the edit form)
   if (pf) {
     const row = document.createElement('div'); row.className = 'cd-row'; row.id = 'cd-row';
     row.innerHTML = `<div class='cd-rt'><b>CRASH DETECTION</b><small id='cd-note'></small></div><button type='button' id='cd-sw' role='switch' aria-checked='false' aria-label='Crash detection'><i></i></button>`;
-    pf.insertBefore(row, $('#pf-err'));
+    if (pf.id === 'pf-quick') pf.appendChild(row); else pf.insertBefore(row, $('#pf-err'));
   }
 
   /* ---------- state ---------- */

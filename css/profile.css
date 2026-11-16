@@ -74,3 +74,52 @@ body.ui2.u2-side .pc-cover{height:118px}
 body.ui2.u2-side .pc .pc-av{top:66px;width:96px;height:96px;font-size:38px}
 body.ui2.u2-side .pc-cam{left:124px}
 @media (max-width:359px){.pc .pc-av{left:16px;width:100px;height:100px;top:116px}.pc-cam{left:122px}.pc-act{min-width:124px;padding:0 18px}.pc-body{padding:14px 18px 22px}}
+
+/* ===== v2: carousel, distance logged, ride log, accolades, edit mode ===== */
+/* the form and SAVE only while editing; the always-on switches (crash detection) stay */
+[data-screen=profile]:not(.pf-editing) .pf-form,[data-screen=profile]:not(.pf-editing) .pf-only-edit{display:none!important}
+.pf-quick:empty{display:none}
+.pf-quick{padding-top:14px;padding-bottom:14px}
+/* the cover's right side: social links, then the distance logged */
+.pc-right{position:absolute;right:20px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start}
+.pc-right .pc-soc{position:static;margin:0 0 2px -10px}
+.pc-miles{display:flex;flex-direction:column;align-items:flex-start;color:var(--pc-ink)}
+.pc-miles b{font:800 50px/0.95 'Exo 2',sans-serif;letter-spacing:-.02em}
+.pc-miles small{font:600 15px/1.2 'Exo 2',sans-serif;margin-top:2px}
+.pc-cover{height:206px}
+.pc .pc-av{top:140px}
+/* the carousel: one page at a time, swiped sideways, snapping */
+.pc-pages{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-top:58px;transition:height .25s ease;align-items:flex-start;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
+.pc-pages::-webkit-scrollbar{display:none}
+.pc-page{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;padding:4px 24px 6px}
+.pc-page .pc-name{margin-top:0}
+.pc-aff{margin:16px 0 0;font:600 15.5px/1.4 'Exo 2',sans-serif;color:#0b0b0b;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.pc-aff span{font-weight:700}
+.pc-aff svg{width:20px;height:20px;flex:none}
+.pc-aff.empty{color:#9a9a9a;font-weight:400}
+.pc-aff.empty button{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
+.pc-h{margin:6px 0 10px;font:800 19px/1.2 'Exo 2',sans-serif;color:#0b0b0b}
+.pc-log{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.pc-log figure,.pc-acc figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.pc-tile{width:100%;aspect-ratio:1;border-radius:14px;background:#252b33;overflow:hidden}
+.pc-tile svg{width:100%;height:100%;display:block}
+.pc-log figcaption{font:500 13px/1.2 'Exo 2',sans-serif;color:#1c1c1c;white-space:nowrap}
+.pc-none{margin:0 0 16px;font:400 14px/1.5 'Exo 2',sans-serif;color:#7d7d7d}
+.pc-acc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
+.pc-acc svg{width:62px;height:62px;filter:drop-shadow(0 3px 6px rgba(150,100,0,.28))}
+.pc-acc figcaption{font:600 12px/1.2 'Exo 2',sans-serif;color:#1c1c1c;text-align:center}
+.pc-acc .off svg{filter:grayscale(1);opacity:.28}
+.pc-acc .off figcaption{color:#a0a0a0}
+/* the pill under the pages (EDIT, CANCEL, FOLLOW), then the dots */
+.pc-foot{display:flex;justify-content:flex-start;padding:14px 24px 4px}
+.pc-foot .pc-act{min-width:0;height:44px;padding:0 26px;font-size:16px}
+.pc-dots{display:flex;justify-content:center;gap:4px;padding:8px 0 14px}
+.pc-dots button{width:28px;height:28px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+.pc-dots button::after{content:'';width:9px;height:9px;border-radius:50%;background:#cfcfcf;transition:background .2s,transform .2s}
+.pc-dots button.on::after{background:#0b0b0b;transform:scale(1.1)}
+.pc-body,.pc-top{display:none}
+body.ui2.u2-side .pc-cover{height:150px}
+body.ui2.u2-side .pc .pc-av{top:86px}
+body.ui2.u2-side .pc-pages{margin-top:70px}
+body.ui2.u2-side .pc-miles b{font-size:38px}
+@media (max-width:359px){.pc .pc-av{top:146px}.pc-miles b{font-size:42px}.pc-page{padding:4px 18px 6px}.pc-log{gap:7px}}

@@ -1744,6 +1744,7 @@
   /* end */
   function showEnd() {
     fx('end'); if (S.startedAt) cue('ride_complete_' + (1 + Math.floor(Math.random() * 3)), 'Ride complete.');
+    try { if (!S.sim && !S.demo && window.ProfileCard) ProfileCard.logRide({ meters: S.trip, name: S.solo ? 'Solo ride' : S.ride?.name, solo: S.solo, lead: !S.solo && leaderId() === S.user?.id, track: S.track }); } catch (_) {}
     const mi = Geo.metersToMiles(S.trip); if (!S.sim) localStorage.setItem('odo', ((+localStorage.getItem('odo') || 0) + (S.units === 'kmh' ? S.trip / 1000 : mi)).toFixed(1));
     if (S.solo) { const r = saveSoloRide(); leaveRide(); S.solo = false; document.body.classList.remove('solo'); return showSoloStats(r); }
     $('#en-extra').hidden = true; $('#en-acts').hidden = true;
@@ -1776,7 +1777,7 @@
     if (error && /profiles_handle_key|duplicate key/i.test(error.message || '')) error = { message: 'That username is taken. Try another.' };
     else if (error && /profiles_(handle|bio|cover|links)_ok/.test(error.message || '')) error = { message: 'Check your username, bio and social names, then save again.' };
     $('#pf-err').textContent = error ? error.message : '';
-    if (!error) { if (card) PC.keepLocal(card); S.profile = Object.assign({}, S.profile, row, card && !kept ? card : null); setTopAvatar(); fx('done'); toast('Profile saved'); const t = S.backTo; S.backTo = null; go(t && (S.ride || S.solo) ? t : 'home'); }
+    if (!error) { if (card) PC.keepLocal(card); S.profile = Object.assign({}, S.profile, row, card && !kept ? card : null); setTopAvatar(); fx('done'); toast('Profile saved'); const t = S.backTo; S.backTo = null; if (t && (S.ride || S.solo)) go(t); else if (PC) { PC.fill(); try { $('#sh-body').scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {} } else go('home'); }
   };
 
   /* ---------- settings ---------- */

@@ -1,4 +1,4 @@
--- Viciniti profile card: username, bio, social links, cover colour, the verified mark, and following.
+-- Viciniti profile card: username, bio, affiliation, social links, cover colour, the verified mark, distance logged, and following.
 -- Safe to run more than once. The app works without it (the card shows, the new fields stay on the rider's own
 -- account, and FOLLOW is hidden); running it turns the rest on.
 
@@ -8,7 +8,13 @@ alter table public.profiles
   add column if not exists bio      text,
   add column if not exists links    jsonb not null default '{}'::jsonb,
   add column if not exists cover    text,
-  add column if not exists verified boolean not null default false;
+  add column if not exists verified boolean not null default false,
+  add column if not exists affiliation text,
+  -- distance and rides logged in the app (the app writes them when a ride ends; shown on the card)
+  add column if not exists meters  bigint  not null default 0,
+  add column if not exists rides   integer not null default 0,
+  add column if not exists led     integer not null default 0,
+  add column if not exists longest bigint  not null default 0;
 
 -- links hold usernames only (the app builds the web address), for these three sites and nothing else
 create or replace function public.card_links_ok(l jsonb) returns boolean
@@ -28,6 +34,10 @@ alter table public.profiles drop constraint if exists profiles_cover_ok;
 alter table public.profiles add  constraint profiles_cover_ok  check (cover is null or cover ~ '^#[0-9a-f]{6}$');
 alter table public.profiles drop constraint if exists profiles_links_ok;
 alter table public.profiles add  constraint profiles_links_ok  check (public.card_links_ok(links));
+alter table public.profiles drop constraint if exists profiles_affiliation_ok;
+alter table public.profiles add  constraint profiles_affiliation_ok check (affiliation is null or char_length(affiliation) <= 60);
+alter table public.profiles drop constraint if exists profiles_stats_ok;
+alter table public.profiles add  constraint profiles_stats_ok check (meters between 0 and 100000000 and rides between 0 and 100000 and led between 0 and 100000 and longest between 0 and 10000000);
 create unique index if not exists profiles_handle_key on public.profiles (handle);
 
 -- a rider cannot give themself the verified mark (only the owner can, in the SQL editor:
@@ -92,6 +102,7 @@ begin
   select jsonb_build_object(
     'id', p.id, 'display_name', p.display_name, 'avatar', p.avatar, 'vehicle_class', p.vehicle_class,
     'handle', p.handle, 'bio', p.bio, 'links', p.links, 'cover', p.cover, 'verified', p.verified,
+    'affiliation', p.affiliation, 'meters', p.meters, 'rides', p.rides, 'led', p.led, 'longest', p.longest,
     'followers', (select count(*) from public.follows f where f.followee = p.id),
     'following', (select count(*) from public.follows f where f.follower = p.id),
     'i_follow',   exists (select 1 from public.follows f where f.follower = v_uid and f.followee = p.id),

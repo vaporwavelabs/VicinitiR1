@@ -26,11 +26,15 @@ const set = ([id, v]) => { const e = document.getElementById(id); e.value = v; e
   let { b, ctx, pg, errs, db } = await H.open({ h: 844 }); let E = (f, a) => pg.evaluate(f, a);
   await pg.waitForTimeout(1200); await E(() => __V.go('profile')); await pg.waitForTimeout(1200);
   let g = await E(GEO);
-  check('the profile opens on the card: a light card with a lime cover, above the form', g.card && g.cover && g.form && g.card[1] < g.form[1] && g.bg === 'rgb(255, 255, 255)' && g.coverBg === 'rgb(174, 230, 7)' && g.card[2] >= g.vw - 40, { card: g.card, bg: g.bg, cover: g.coverBg });
+  check('the profile opens on the card alone: a light card with a lime cover; the form is hidden until EDIT', g.card && g.cover && !g.form && g.bg === 'rgb(255, 255, 255)' && g.coverBg === 'rgb(174, 230, 7)' && g.card[2] >= g.vw - 40, { card: g.card, bg: g.bg, cover: g.coverBg });
   const edge = g.cover[1] + g.cover[3];
   check('the picture is a circle in a white ring, overlapping the lower edge of the cover on the left', g.av[1] < edge - 30 && g.av[1] + g.av[3] > edge + 30 && g.av[0] < g.vw / 3 && g.ring === 'rgb(255, 255, 255)' && parseFloat(g.ringW) >= 5 && Math.abs(g.av[2] - g.av[3]) <= 1 && /50%/.test(g.round), { av: g.av, edge });
-  check('the camera sits on the cover beside the picture, the social links on the cover’s right, the black pill under the cover on the right', g.cam[0] > g.av[0] + g.av[2] - 10 && g.cam[1] + g.cam[3] <= edge + 2 && g.soc[0] + g.soc[2] > g.vw * 0.8 && g.soc[1] + g.soc[3] <= edge + 2 && g.act[1] >= edge && g.act[0] + g.act[2] > g.vw * 0.8 && g.pillBg === 'rgb(11, 11, 11)' && g.pillR >= 25 && g.act[3] >= 44, { cam: g.cam, soc: g.soc, act: g.act });
-  check('your own card says EDIT PROFILE (you do not follow yourself); the name is written as you typed it, not in capitals', /^Edit profile \| Tess/.test(g.text) && g.nameT === 'none', g.text);
+  check('the camera sits on the cover beside the picture, the social links and the distance logged on the cover’s right, the black EDIT pill under the text on the left', g.cam[0] > g.av[0] + g.av[2] - 10 && g.cam[1] + g.cam[3] <= edge + 2 && g.soc[0] + g.soc[2] > g.vw * 0.7 && g.soc[1] + g.soc[3] <= edge + 2 && g.act[1] > g.name[1] && g.act[0] < g.vw / 3 && g.pillBg === 'rgb(11, 11, 11)' && g.pillR >= 20 && g.act[3] >= 44, { cam: g.cam, soc: g.soc, act: g.act });
+  check('your own card says EDIT (you do not follow yourself); the name is written as you typed it, not in capitals', /^0 \| Miles Logged \| Tess .*\| Edit$/.test(g.text.replace(/ \| RIDE LOG.*?(\| Edit)$/, ' $1')) && g.nameT === 'none', g.text);
+  // tapping EDIT shows the form and SAVE; CANCEL hides them again
+  await E(() => document.getElementById('sh-body').scrollTo(0, 0)); await pg.tap('#pc-me [data-pc=edit]'); await pg.waitForTimeout(700);
+  let em = await E(() => ({ form: getComputedStyle(document.querySelector('.pf-form')).display, save: getComputedStyle(document.getElementById('btn-save-profile')).display, pill: document.querySelector('#pc-me .pc-act').textContent, focus: document.activeElement && document.activeElement.id }));
+  check('EDIT shows the form and SAVE (without opening the keyboard); the pill turns into CANCEL', em.form !== 'none' && em.save !== 'none' && em.pill === 'Cancel' && em.focus !== 'pf-name', em);
   check('until the database script is run there are no following / followers counts (they would be an invented zero)', g.db === false && !g.stats && !/Follow(ing|ers)/.test(g.text), { db: g.db, text: g.text });
   check('an empty card invites you to add a username and a bio, and shows the three social links greyed out', /Add a username/.test(g.text) && /Add a short bio/.test(g.text) && (await E(() => document.querySelectorAll('#pc-me .pc-soc button.off').length)) === 3);
   // the form fills the card as you type
@@ -55,7 +59,10 @@ const set = ([id, v]) => { const e = document.getElementById(id); e.value = v; e
   g = await E(GEO);
   check('after a restart your card still shows them', /@tessrides \| Canyon runs and coffee\./.test(g.text) && g.coverBg === 'rgb(42, 167, 255)' && (await E(() => document.getElementById('pf-handle').value)) === 'tessrides', g.text);
   // EDIT PROFILE takes you to the form
-  await E(() => document.getElementById('sh-body').scrollTo(0, 0)); await pg.waitForTimeout(200); await pg.tap('#pc-me .pc-act'); await pg.waitForTimeout(900);
+  await E(() => { ProfileCard.edit(false); document.getElementById('sh-body').scrollTo(0, 0); }); await pg.waitForTimeout(200);
+  em = await E(() => ({ form: getComputedStyle(document.querySelector('.pf-form')).display, save: getComputedStyle(document.getElementById('btn-save-profile')).display }));
+  check('CANCEL (and opening the profile again) hides the form and SAVE', em.form === 'none' && em.save === 'none', em);
+  await pg.tap('#pc-me [data-pc=edit]'); await pg.waitForTimeout(900);
   const nm = await E(() => { const r = document.getElementById('pf-name').getBoundingClientRect(), s = document.getElementById('sh-body').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), s: [Math.round(s.top), Math.round(s.bottom)] }; });
   check('EDIT PROFILE scrolls to the form (the name field is on screen)', nm.top >= nm.s[0] && nm.bottom <= nm.s[1], nm);
   // another rider's card with no database behind it: the picture and name, no FOLLOW
@@ -77,7 +84,7 @@ const set = ([id, v]) => { const e = document.getElementById(id); e.value = v; e
   E = (f, a) => pg.evaluate(f, a);
   await pg.waitForTimeout(1200); await E(() => __V.go('profile')); await pg.waitForTimeout(1500);
   g = await E(GEO);
-  check('with the script in place the card shows the verified mark, @username, bio and the real counts', g.db === true && /Tess \| @tessrides \| Weekend canyon runs out of Chula Vista\. \| 0\s*Following \| 2\s*Followers/.test(g.text) && (await E(() => !!document.querySelector('#pc-me .pc-name svg[aria-label=Verified]'))), g.text);
+  check('with the script in place the card shows the verified mark, @username, bio and the real counts', g.db === true && /Tess \| @tessrides \| Weekend canyon runs out of Chula Vista\. \| Add your club or affiliation \| 0\s*Following \| 2\s*Followers/.test(g.text) && (await E(() => !!document.querySelector('#pc-me .pc-name svg[aria-label=Verified]'))), g.text);
   check('all three social links are on the cover', (await E(() => [...document.querySelectorAll('#pc-me .pc-soc a')].map((a) => a.getAttribute('href')).join())) === 'https://instagram.com/tess.rides,https://x.com/tessrides,https://facebook.com/tess.rides');
   check('large counts are shortened like the design: 500, 22.2K, 1.2M', (await E(() => [500, 22200, 999, 1000, 1234567].map(ProfileCard.fmt).join())) === '500,22.2K,999,1K,1.2M');
   fs.mkdirSync(SHOTS, { recursive: true }); await pg.screenshot({ path: path.join(SHOTS, 'profile-card.png') });
@@ -90,7 +97,7 @@ const set = ([id, v]) => { const e = document.getElementById(id); e.value = v; e
   // from the list to that rider's card
   await pg.tap('#pc-pop li:first-child [data-pc=who]'); await pg.waitForTimeout(900);
   pop = await E(() => ({ text: document.getElementById('pc-pop').innerText.replace(/\n+/g, ' | '), cover: getComputedStyle(document.querySelector('#pc-pop .pc-cover')).backgroundColor, on: document.querySelector('#pc-pop [data-pc=follow]').getAttribute('aria-pressed') }));
-  check('a rider’s card: their cover colour, name, @username, bio, counts, FOLLOWS YOU, and FOLLOWING on the pill', /Following \| Rico Santos \| @rico\.s \| Follows you \| Lead on Sunday rides\. \| 1\s*Following \| 1\s*Followers/.test(pop.text.replace(/^✕ \| /, '')) && pop.cover === 'rgb(42, 167, 255)' && pop.on === 'true', pop);
+  check('a rider’s card: their cover colour, name, @username, bio, counts, FOLLOWS YOU, and FOLLOWING on the pill', /^Rico Santos \| @rico\.s \| Follows you \| Lead on Sunday rides\. \| 1\s*Following \| 1\s*Followers \| Following$/.test(pop.text.replace(/^✕ \| /, '')) && pop.cover === 'rgb(42, 167, 255)' && pop.on === 'true', pop);
   await pg.screenshot({ path: path.join(SHOTS, 'profile-card-rider.png') });
   await pg.tap('#pc-pop [data-pc=follow]'); await pg.waitForTimeout(700);
   pop = await E(() => ({ btn: document.querySelector('#pc-pop [data-pc=follow]').textContent, text: document.getElementById('pc-pop').innerText.replace(/\n+/g, ' | ') }));
@@ -121,6 +128,36 @@ const set = ([id, v]) => { const e = document.getElementById(id); e.value = v; e
   const side = await E(() => { const c = document.getElementById('pc-me').getBoundingClientRect(), s = document.getElementById('sh-body').getBoundingClientRect(), a = document.querySelector('#pc-me .pc-act').getBoundingClientRect(); return { card: [Math.round(c.left), Math.round(c.width)], body: [Math.round(s.left), Math.round(s.width)], pillIn: a.right <= c.right && a.left >= c.left, side: document.body.classList.contains('u2-side') }; });
   check('with the phone on its side the card fits inside the side panel', side.side && side.card[0] >= side.body[0] && side.card[0] + side.card[1] <= side.body[0] + side.body[1] + 1 && side.pillIn, side);
   check('no page errors (script in place)', errs.length === 0, errs); await b.close();
+
+  /* ================= the carousel: distance logged, ride log, accolades ================= */
+  ({ b, ctx, pg, errs, db } = await H.open({ h: 844, before: async (c) => { await c.addInitScript(() => { if (localStorage.getItem('t-seed')) return; localStorage.setItem('t-seed', '1');
+    // rides from before the log existed: two solo rides (one with its line) and a group ride
+    localStorage.setItem('soloRides', JSON.stringify([{ id: 1, at: '2026-10-12T15:00:00Z', meters: 80467, secs: 3600, track: [[-117, 32.6], [-116.99, 32.61], [-116.98, 32.63]] }, { id: 2, at: '2026-08-15T15:00:00Z', meters: 16093 }]));
+    localStorage.setItem('rideHistory', JSON.stringify([{ at: +new Date('2026-09-28T15:00:00Z'), meters: 120701, name: 'Kanto Boys Run' }])); }); } }));
+  E = (f, a) => pg.evaluate(f, a);
+  await pg.waitForTimeout(1200); await E(() => __V.go('profile')); await pg.waitForTimeout(1200);
+  let cz = await E(() => ({ miles: document.querySelector('#pc-me .pc-miles').innerText.replace(/\n+/g, ' '), dots: document.querySelectorAll('#pc-me .pc-dots button').length, pages: document.querySelectorAll('#pc-me .pc-page').length, tiles: [...document.querySelectorAll('#pc-me .pc-log figcaption')].map((x) => x.textContent), won: [...document.querySelectorAll('#pc-me .pc-acc .on figcaption')].map((x) => x.textContent), lines: document.querySelectorAll('#pc-me .pc-tile polyline').length }));
+  check('the cover shows the distance ridden in the app, counting rides from before (solo and group): 50 + 10 + 75 = 135 miles', cz.miles === '135 Miles Logged', cz.miles);
+  check('the card is two pages with dots: about, then ride log and accolades', cz.pages === 2 && cz.dots === 2, cz);
+  check('the ride log shows the rides newest first with their dates, and draws the line ridden where there is one', cz.tiles.join() === 'Oct 12,Sep 28,Aug 15' && cz.lines === 1, cz);
+  check('accolades earned so far are lit: First Ride and 100 Miles', cz.won.join() === 'First Ride,100 Miles', cz.won);
+  const sw = await E(() => { const box = document.querySelector('#pc-me .pc-pages'), p1 = box.children[0].offsetHeight, h1 = box.offsetHeight; return { p1, h1 }; });
+  await E(() => document.querySelector('#pc-me [data-pc=dot][data-i="1"]').click()); await pg.waitForTimeout(900);
+  const sw2 = await E(() => { const box = document.querySelector('#pc-me .pc-pages'), r = box.children[1].getBoundingClientRect(), c = document.getElementById('pc-me').getBoundingClientRect(); return { left: Math.round(r.left - c.left), h: box.offsetHeight, p2: box.children[1].offsetHeight, on: [...document.querySelectorAll('#pc-me .pc-dots button')].map((x) => x.classList.contains('on')).join() }; });
+  check('tapping the second dot slides to the ride log; the card is as tall as the page showing', sw.h1 === sw.p1 && Math.abs(sw2.left) <= 2 && sw2.h === sw2.p2 && sw2.on === 'false,true', { sw, sw2 });
+  // swiping with a finger
+  await E(() => document.querySelector('#pc-me [data-pc=dot][data-i="0"]').click()); await pg.waitForTimeout(800);
+  const bx = await E(() => { const r = document.querySelector('#pc-me .pc-pages').getBoundingClientRect(); return [r.left, r.top, r.width]; });
+  const cdp = await ctx.newCDPSession(pg); await cdp.send('Input.synthesizeScrollGesture', { x: Math.round(bx[0] + bx[2] * 0.7), y: Math.round(bx[1] + 30), xDistance: -260, yDistance: 0, speed: 1200, gestureSourceType: 'mouse' }); await pg.waitForTimeout(1200);   // (synthetic touch scrolls nothing in headless Chromium; a sideways scroll gesture drives the same native scroller)
+  check('a sideways scroll (a swipe on a phone) moves to the next page, and the dots follow', (await E(() => [...document.querySelectorAll('#pc-me .pc-dots button')].map((x) => x.classList.contains('on')).join())) === 'false,true');
+  // a solo ride ends: it is logged, the total goes up, and goes with the account
+  await E(() => { const S = __V.S; S.solo = true; S.ride = null; S.trip = 32187; S.track = [[-117, 32.6, 1], [-117.01, 32.62, 2], [-117.03, 32.63, 3]]; S.startedAt = Date.now() - 1800e3; });
+  await E(() => { window.confirm = () => true; document.getElementById('btn-stop').click(); }); await pg.waitForTimeout(1500);
+  await E(() => __V.go('profile')); await pg.waitForTimeout(1500);
+  cz = await E(() => ({ miles: document.querySelector('#pc-me .pc-miles').innerText.replace(/\n+/g, ' '), tiles: [...document.querySelectorAll('#pc-me .pc-log figcaption')].length, lines: document.querySelectorAll('#pc-me .pc-tile polyline').length }));
+  const st = db.auth.filter((x) => x && x.data && x.data.stats).map((x) => x.data.stats).pop();
+  check('a ride that ends goes into the log: 155 miles now, the newest tile first with its line, and the totals go with the account', cz.miles === '155 Miles Logged' && cz.tiles === 4 && cz.lines === 2 && st && Math.round(st.m) === 249448 && st.n === 4, { cz, st });
+  check('no page errors (carousel)', errs.length === 0, errs); await b.close();
 
   /* ================= from A to B: what was typed before the script was run ================= */
   ({ b, ctx, pg, errs, db } = await H.open({ h: 844, card: { me: {}, riders: { [B]: { display_name: 'Kai', avatar: 14, handle: 'kai' } }, follows: [] }, meta: { card: { handle: 'tessrides', bio: 'Typed before the script was run.', links: { instagram: 'tess.rides' }, cover: '#2aa7ff' } } }));
