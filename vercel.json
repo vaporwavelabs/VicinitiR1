@@ -67,7 +67,18 @@
   "functions": {
     "api/tts.py": {
       "maxDuration": 30,
-      "includeFiles": "api/_tts/**"
+      "includeFiles": "api/_tts/**",
+      "excludeFiles": "{api/_tts2/**,api/_tts3/**,audio/**,tests/**}"
+    },
+    "api/tts2.py": {
+      "maxDuration": 30,
+      "includeFiles": "{api/tts.py,api/_tts2/**,api/_tts/espeak-ng-data/**}",
+      "excludeFiles": "{api/_tts/*.onnx,api/_tts3/**,audio/**,tests/**}"
+    },
+    "api/tts3.py": {
+      "maxDuration": 30,
+      "includeFiles": "{api/tts.py,api/_tts3/**,api/_tts/espeak-ng-data/**}",
+      "excludeFiles": "{api/_tts/*.onnx,api/_tts2/**,audio/**,tests/**}"
     }
   }
 }

@@ -2,16 +2,20 @@
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', json: 'application/json', mp3: 'audio/mpeg', webmanifest: 'application/manifest+json', bin: 'application/octet-stream' };
+// the speech service stand-in's answer: a quarter second of quiet tone, as a WAV
+exports.tone = () => { const sr = 22050, n = Math.round(sr * 0.25), b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(600 * Math.sin(i / 8)), 44 + i * 2); return b; };
 exports.open = async (o = {}) => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: o.h || 664 }, deviceScaleFactor: o.dpr || 1, hasTouch: true, isMobile: true, geolocation: { latitude: 32.6401, longitude: -116.9716 }, permissions: ['geolocation'], serviceWorkers: 'block',
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1' });
   await ctx.route('http://localhost:8080/**', (r) => { const p = new URL(r.request().url()).pathname, f = path.join(ROOT, p === '/' ? 'index.html' : p); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ status: 200, contentType: MIME[f.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) }); });
   const jwt = (x) => 'e30.' + Buffer.from(JSON.stringify(x)).toString('base64url') + '.sig', now = Math.floor(Date.now() / 1000), UID = '11111111-1111-4111-8111-111111111111';
-  const session = { access_token: jwt({ sub: UID, exp: now + 3600, role: 'authenticated', email: 't@example.com' }), token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: 'r1', user: { id: UID, aud: 'authenticated', role: 'authenticated', email: 't@example.com', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } };
+  const session = { access_token: jwt({ sub: UID, exp: now + 3600, role: 'authenticated', email: 't@example.com' }), token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: 'r1', user: { id: UID, aud: 'authenticated', role: 'authenticated', email: 't@example.com', app_metadata: {}, user_metadata: o.meta || {}, created_at: new Date().toISOString() } };
   await ctx.route('**/auth/v1/token**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(session) }));
-  await ctx.route('**/auth/v1/user**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(session.user) }));
-  const db = { writes: [], rides: [] };
+  // db.auth: what the app saved to the rider's own sign-in record (the chosen voice, js/piper.js)
+  const db = { writes: [], rides: [], auth: [] };
+  await ctx.route('**/auth/v1/user**', (r) => { const q = r.request(); if (q.method() !== 'GET') { try { const d = JSON.parse(q.postData() || 'null'); db.auth.push(d); if (d && d.data) Object.assign(session.user.user_metadata, d.data); } catch (_) {} }
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(session.user) }); });
   await ctx.route('**/rest/v1/**', (r) => { const q = r.request(), u = new URL(q.url()), t = u.pathname.split('/').pop(), m = q.method(), one = /vnd\.pgrst\.object/.test(q.headers()['accept'] || ''); let body = null; try { body = JSON.parse(q.postData() || 'null'); } catch (_) {}
     if (m !== 'GET') { db.writes.push({ m, t, body });
       if (t === 'rides' && m === 'POST') { const row = Object.assign({ id: '22222222-2222-4222-8222-222222222222', created_at: new Date().toISOString() }, Array.isArray(body) ? body[0] : body); db.rides.push(row); return r.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(one ? row : [row]) }); }
@@ -24,7 +28,7 @@ exports.open = async (o = {}) => {
   await ctx.route('**/realtime/**', (r) => r.abort());
   // api/tts.py stand-in: any line "in the chosen voice" is a quarter second of quiet tone; db.tts lists what was asked for
   db.tts = []; const tone = (() => { const sr = 22050, n = Math.round(sr * 0.25), b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(600 * Math.sin(i / 8)), 44 + i * 2); return b; })();
-  await ctx.route('**/api/tts**', (r) => { const u = new URL(r.request().url()); db.tts.push({ v: u.searchParams.get('v'), t: u.searchParams.get('t') }); if (o.ttsDown) return r.abort(); r.fulfill({ status: 200, contentType: 'audio/wav', body: tone }); });
+  await ctx.route('**/api/tts**', (r) => { const u = new URL(r.request().url()); db.tts.push({ v: u.searchParams.get('v'), t: u.searchParams.get('t'), at: u.pathname }); if (o.ttsDown) return r.abort(); r.fulfill({ status: 200, contentType: 'audio/wav', body: tone }); });
   if (!o.realGeo) {
     await ctx.route('https://photon.komoot.io/**', (r) => { const u = new URL(r.request().url()), q = u.searchParams.get('q') || '';
       if (/reverse/.test(u.pathname)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: [{ properties: { countrycode: 'US', name: 'Birch Road', city: 'Chula Vista' }, geometry: { coordinates: [-116.9716, 32.6401] } }] }) });

@@ -206,11 +206,21 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
 
   // the speech service that lets one voice say everything (api/tts.py): a real line in each voice, asked for from the app's own page
   { const c2 = await browser.newContext({ viewport: VP }), p2 = await c2.newPage(); await p2.goto(BASE, { waitUntil: 'domcontentloaded' });
-    const say = (v, t) => p2.evaluate(async ([v, t]) => { try { const r = await fetch('api/tts?v=' + v + '&r=1&t=' + encodeURIComponent(t)), b = new Uint8Array(await r.arrayBuffer()), dv = new DataView(b.buffer), tag = (i) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]); return { status: r.status, type: r.headers.get('content-type'), cache: r.headers.get('cache-control'), riff: b.length > 44 && tag(0) === 'RIFF' && tag(8) === 'WAVE', secs: b.length > 44 ? +((b.length - 44) / 2 / dv.getUint32(24, true)).toFixed(2) : 0 }; } catch (e) { return { status: 0, err: String(e).slice(0, 80) }; } }, [v, t]);
+    const say = (v, t, at) => p2.evaluate(async ([v, t, at]) => { try { const r = await fetch((at || 'api/tts') + '?v=' + v + '&r=1&t=' + encodeURIComponent(t)), b = new Uint8Array(await r.arrayBuffer()), dv = new DataView(b.buffer), tag = (i) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]); return { status: r.status, type: r.headers.get('content-type'), cache: r.headers.get('cache-control'), riff: b.length > 44 && tag(0) === 'RIFF' && tag(8) === 'WAVE', secs: b.length > 44 ? +((b.length - 44) / 2 / dv.getUint32(24, true)).toFixed(2) : 0 }; } catch (e) { return { status: 0, err: String(e).slice(0, 80) }; } }, [v, t, at]);
     const a1 = await say('norman', 'Prepare for a left turn on Olympic Parkway.'), k1 = await say('kusal', 'On East Palomar Street.'), bad1 = await say('nobody', 'hello'), bad2 = await say('norman', '');
     check('speech service: G-Thang’s voice says a whole sentence with a street name (a real WAV, a couple of seconds long, cacheable for good)', a1.status === 200 && /audio\/wav/.test(a1.type) && a1.riff && a1.secs > 1.5 && a1.secs < 6 && /immutable/.test(a1.cache || ''), a1);
     check('speech service: Gen Z’s voice says a street name', k1.status === 200 && k1.riff && k1.secs > 0.7 && k1.secs < 5, k1);
     check('speech service: an unknown voice or empty text is refused', bad1.status === 400 && bad2.status === 400, [bad1.status, bad2.status]);
+    // the three Standard voices (the voices the recordings were made with), each from the function that carries its model
+    const e1 = await say('lessac', 'In 500 feet, left turn on Olympic Parkway.', 'api/tts2'), f1 = await say('newstts', 'Nakarating ka na sa iyong destinasyon.', 'api/tts2'), s1 = await say('sharvard', 'Has llegado a tu destino.', 'api/tts3');
+    check('speech service: the Standard English voice says a turn with its street', e1.status === 200 && e1.riff && e1.secs > 1.5 && e1.secs < 7 && /immutable/.test(e1.cache || ''), e1);
+    check('speech service: the Standard Filipino voice says a Filipino sentence', f1.status === 200 && f1.riff && f1.secs > 1.2 && f1.secs < 7, f1);
+    check('speech service: the Standard Español voice says a Spanish sentence', s1.status === 200 && s1.riff && s1.secs > 0.8 && s1.secs < 6, s1);
+    const w1 = await say('sharvard', 'Hola', 'api/tts'), w2 = await say('norman', 'Hello', 'api/tts3');
+    check('speech service: each function only carries its own voices (so none is over the size limit)', w1.status === 400 && w2.status === 400, [w1.status, w2.status]);
+    // nothing left that could speak with the phone's own voice
+    const gone = await p2.evaluate(async () => { const out = {}; for (const f of ['js/voice-tts.js', 'js/westcoast.js']) { try { const r = await fetch(f, { cache: 'no-store' }); out[f] = r.status; } catch (e) { out[f] = 0; } } const v = await (await fetch('js/voice.js', { cache: 'no-store' })).text(), pj = await (await fetch('js/piper.js', { cache: 'no-store' })).text(); out.voice = /speechSynthesis\s*\.|SpeechSynthesisUtterance\(/.test(v); out.piper = /speechSynthesis\s*\.|SpeechSynthesisUtterance\(/.test(pj); return out; });
+    check('no phone voice on the live site: the old voice-style files are gone and the voice code never calls the phone’s speech engine', gone['js/voice-tts.js'] === 404 && gone['js/westcoast.js'] === 404 && !gone.voice && !gone.piper, gone);
     await c2.close(); }
   await browser.close();
   const failed = results.filter((r) => !r.ok);

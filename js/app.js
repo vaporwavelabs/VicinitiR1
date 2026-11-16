@@ -36,11 +36,13 @@
   const toast = (m, ms = 2500) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => (t.hidden = true), ms); };
   /* SOS, medical and rider down are always heard: they skip the VOICE switch and MUTE (js/piper.js does the same for its queue) */
   const crit = (k, o) => (window.Piper ? Piper.critical(k, o) : (o && o.prio >= 3) || /^(sos|medical|rider_down)$/.test(k || ''));
-  const speakNow = (m, o, c) => { if (!c) return Voice.speak(m, o); const on = Voice.voiceOn; Voice.voiceOn = () => true; try { Voice.speak(m, Object.assign({ urgent: true }, o)); } finally { Voice.voiceOn = on; } };
-  const say = (m, o) => { const c = crit(null, o); if (!c && !$('#st-voice').checked) return; if (window.Piper) Piper.say(m, o); else speakNow(m, o, c); };
+  // Every spoken line is the ONE voice the rider chose (js/piper.js). The phone's own voice is never used: if that file
+  // has not loaded there is only the chime.
+  const chimeOnly = (o) => { try { if (o && o.pre) Voice.sfx(o.pre); } catch (_) {} };
+  const say = (m, o) => { const c = crit(null, o); if (!c && !$('#st-voice').checked) return; if (window.Piper) Piper.say(m, o); else chimeOnly(o); };
   /* voice pack (js/piper.js): the recorded clip `k` in the rider's language when it is there, the spoken line `m` when it is not.
      Every line goes through one queue, so a turn prompt never talks over an SOS. */
-  const cue = (k, m, o) => { const c = crit(k, o); if (!c && !$('#st-voice').checked) return; if (window.Piper) Piper.cue(k, m, o); else if (m) speakNow(m, o, c); };
+  const cue = (k, m, o) => { const c = crit(k, o); if (!c && !$('#st-voice').checked) return; if (window.Piper) Piper.cue(k, m, o); else chimeOnly(o); };
   // position uploads: one queue (js/overwatch.js) with time limits, back-off and send-when-back; straight to the database without it
   const posSend = (row) => (window.Overwatch && Overwatch.sendPosition ? Overwatch.sendPosition(row) : sb.from('positions').upsert(row));
   const pk = (base, meters) => (window.Piper ? Piper.key(base, meters) : null);
@@ -158,6 +160,8 @@
     // Supabase rule: never await Supabase calls inside onAuthStateChange (it deadlocks) — defer them.
     sb.auth.onAuthStateChange((evt, session) => {
       S.user = session?.user || null;
+      // the voice the rider last chose is kept with their account (js/piper.js takes it when it is newer than this phone's)
+      try { if (S.user && window.Piper && Piper.adopt) Piper.adopt(S.user.user_metadata && S.user.user_metadata.voice); } catch (_) {}
       if (evt === 'PASSWORD_RECOVERY') { S.recovering = true; setTimeout(() => go('newpass'), 0); return; }
       if (evt === 'SIGNED_OUT') S.didLogin = false;
       setTimeout(async () => {
@@ -892,7 +896,7 @@
       if (e.user_id !== S.user?.id && (e.type !== 'message' || e.payload?.text)) {
         const t = feedText(e); toast(t, 4000); notify(S.ride?.name || 'Viciniti', t);
         if (e.type === 'reminder') say('Reminder. ' + (e.payload?.text || 'Roll out soon'));
-        else if (S.ride?.host_id === S.user?.id && e.type !== 'ride_updated') { if (e.payload?.joined) cue('new_rider', t); else say(t); }
+        else if (S.ride?.host_id === S.user?.id && e.type !== 'ride_updated') { if (e.payload?.joined) cue('new_rider', t, { then: firstOf(e.user_id) }); else say(t); }
       }
     }
   }
@@ -1395,13 +1399,12 @@
 
   /* ---------- HUD: live map overlay, direction mapping, cyborg voice ---------- */
   Voice.voiceOn = () => $('#st-voice').checked; Voice.sfxOn = () => $('#st-sounds').checked;
-  const syncVoiceKeys = () => { $('#mn-voice').classList.toggle('on', $('#st-voice').checked); $('#mn-sfx').classList.toggle('on', $('#st-sounds').checked); $$('#st-vstyle button').forEach((b) => b.classList.toggle('on', b.dataset.v === Voice.style)); };
+  const syncVoiceKeys = () => { $('#mn-voice').classList.toggle('on', $('#st-voice').checked); $('#mn-sfx').classList.toggle('on', $('#st-sounds').checked); };
   ['st-voice', 'st-sounds', 'st-wake'].forEach((id) => { const el = $('#' + id), v = localStorage.getItem(id); if (v != null) el.checked = v === '1'; el.addEventListener('change', () => { localStorage.setItem(id, el.checked ? '1' : '0'); syncVoiceKeys(); }); });
-  $$('#st-vstyle button').forEach((b) => (b.onclick = () => { Voice.setStyle(b.dataset.v); syncVoiceKeys(); Voice.unlock(); Voice.speak('Voice style set.', { urgent: true }); }));
   const flip = (id) => { const el = $('#' + id); el.checked = !el.checked; el.dispatchEvent(new Event('change')); return el.checked; };
-  $('#mn-voice').onclick = () => { if (flip('st-voice')) { Voice.unlock(); Voice.speak('Voice online.', { urgent: true }); } };
+  $('#mn-voice').onclick = () => { if (flip('st-voice')) { Voice.unlock(); if (window.Piper && Piper.sample) Piper.sample(); } };   // a sample of the chosen voice
   $('#mn-sfx').onclick = () => { if (flip('st-sounds')) Voice.sfx('lock'); };
-  $('#mn-vtest').onclick = () => { Voice.unlock(); if (!$('#st-voice').checked) { toast('Turn VOICE on first'); return; } Voice.speak('Systems online. Navigation ready.', { pre: 'boot', urgent: true }); };
+  $('#mn-vtest').onclick = () => { Voice.unlock(); if (!$('#st-voice').checked) { toast('Turn VOICE on first'); return; } Voice.sfx('lock'); if (window.Piper && Piper.sample) Piper.sample(); };
   document.addEventListener('pointerdown', () => Voice.unlock(), { once: true });
   syncVoiceKeys();
 
@@ -1506,7 +1509,11 @@
     // The spoken line uses the banner's wording ("left turn on Olympic Parkway", js/navicon.js); js/nav.js decides WHEN to speak.
     // catThen: when a voice pack says the maneuver in its own words (which name no street), the street follows in the same voice
     if (I.prompt) { const line = window.NavUI && NavUI.say && I.phase ? NavUI.say(I.step, I.phase, Nav.spoken(I.toNext, S.units)) : I.prompt;
-      cue(I.phase === 'far' && window.Piper ? Piper.navKey(I.step, I.toNext) : null, line, { pre: 'turn', cat: window.Piper && Piper.packNav ? Piper.packNav(I.step, I.toNext, I.phase) : null, catThen: I.phase !== 'now' && window.NavUI && NavUI.tail ? NavUI.tail(I.step) || undefined : undefined }); }
+      // nav: what the call is for (Filipino and Español use their recorded call for that distance, then the street: name).
+      // alt: the same call without its street, which every voice keeps on the phone for when the full line cannot be fetched.
+      const U = window.NavUI, bare = U && U.say && I.phase ? U.say(Object.assign({}, I.step, { name: '' }), I.phase === 'far' ? 'prepare' : I.phase) : '';
+      cue(I.phase === 'far' && window.Piper ? Piper.navKey(I.step, I.toNext) : null, line, { pre: 'turn', nav: { step: I.step, meters: I.toNext, phase: I.phase }, alt: bare && bare !== line ? bare : undefined, name: U && U.speakName ? U.speakName(I.step.name) || undefined : undefined,
+        cat: window.Piper && Piper.packNav ? Piper.packNav(I.step, I.toNext, I.phase) : null, catThen: I.phase !== 'now' && U && U.tail ? U.tail(I.step) || undefined : undefined }); }
     navAhead();
     if (I.arrived && !T.reached && T.kind !== 'leader') { T.reached = true; arrivedAt(T); }
     if (!navigator.onLine || S.navBusy || T.kind === 'leader' || T.kind === 'sim') return;
@@ -1518,16 +1525,17 @@
   function navAhead() {
     const P = window.Piper, U = window.NavUI; if (!P || !P.prefetch || !P.model || !P.model() || !U || !U.say || !S.nav || !S.nav.rt || S.nav.rt.direct) return;
     const i = S.nav.i, key = (S.target ? S.target.lat + ',' + S.target.lng : '') + '|' + i + '|' + P.pack; if (S.navPreK === key) return; S.navPreK = key;
-    const out = ['You have arrived at your destination.'];
+    const out = ['You have arrived at your destination.'], names = [];
     for (const st of [S.nav.rt.steps[i], S.nav.rt.steps[i + 1]]) {
       if (!st || st.type === 'arrive') continue;
+      if (!P.english()) { names.push(U.speakName(st.name)); continue; }   // Filipino / Español: the street alone follows the recorded call
       out.push(U.tail(st));
       // the full sentences only where the pack has no line of its own for that moment
       if (!P.packCan || !P.packCan(P.packNav(st, 150, 'prepare'))) out.push(U.say(st, 'prepare'));
       if (!P.packCan || !P.packCan(P.packNav(st, 30, 'now'))) out.push(U.say(st, 'now'));
       if (!P.packCan || !P.packCan(P.packNav(st, 700, 'far'))) out.push(U.say(st, 'far', 'half a mile'), U.say(st, 'far', 'three quarters of a mile'));
     }
-    P.prefetch(out.filter(Boolean));
+    P.prefetch(out.filter(Boolean)); if (names.length) P.prefetch(names.filter(Boolean), true);
   }
   // arrival: the line is spoken, the finish-line flags wave (js/search.js draws them), and a planned ride offers its next leg
   function arrivedAt(T) {
@@ -2348,7 +2356,9 @@
   if (qs.get('ride')) S.openRide = qs.get('ride');
   const pm = location.pathname.match(/^\/i\/([A-Za-z0-9]{3,8})/); if (pm) { localStorage.setItem('pendingJoin', pm[1].toUpperCase()); history.replaceState(null, '', '/'); }
   if (qs.get('join') || qs.get('ride')) history.replaceState(null, '', location.pathname + location.hash);
-  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
+  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, voiceSaved: () => (S.user && S.user.user_metadata && S.user.user_metadata.voice) || null,
+      // keep the chosen voice with the account (not for a practice run or signed out; never awaited inside an auth callback)
+      saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
   boot();
 })();
 ;

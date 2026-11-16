@@ -43,7 +43,7 @@ const { chromium } = require('playwright');
     const p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
     let f = path.join(ROOT, p === '/' ? 'index.html' : p);
     // api/tts.py stand-in: a line "made in the chosen voice" is a quarter second of tone
-    if (p === '/api/tts') { const sr = 22050, n = Math.round(sr * 0.25), w = Buffer.alloc(44 + n * 2); w.write('RIFF', 0); w.writeUInt32LE(36 + n * 2, 4); w.write('WAVEfmt ', 8); w.writeUInt32LE(16, 16); w.writeUInt16LE(1, 20); w.writeUInt16LE(1, 22); w.writeUInt32LE(sr, 24); w.writeUInt32LE(sr * 2, 28); w.writeUInt16LE(2, 32); w.writeUInt16LE(16, 34); w.write('data', 36); w.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) w.writeInt16LE(Math.round(600 * Math.sin(i / 8)), 44 + i * 2); r.writeHead(200, { 'content-type': 'audio/wav' }); return r.end(w); }
+    if (/^\/api\/tts[23]?$/.test(p)) { const sr = 22050, long = (new URL(q.url, 'http://x').searchParams.get('t') || '').length > 40, n = Math.round(sr * (long ? 3 : 0.25)), w = Buffer.alloc(44 + n * 2); w.write('RIFF', 0); w.writeUInt32LE(36 + n * 2, 4); w.write('WAVEfmt ', 8); w.writeUInt32LE(16, 16); w.writeUInt16LE(1, 20); w.writeUInt16LE(1, 22); w.writeUInt32LE(sr, 24); w.writeUInt32LE(sr * 2, 28); w.writeUInt16LE(2, 32); w.writeUInt16LE(16, 34); w.write('data', 36); w.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) w.writeInt16LE(Math.round(600 * Math.sin(i / 8)), 44 + i * 2); r.writeHead(200, { 'content-type': 'audio/wav' }); return r.end(w); }
     const m = p.match(/^\/audio\/(\w+)\/(\w+\.mp3)$/); if (m) f = path.join(FIX, m[1], m[2]);   // always the beeps, never the real clips
     if ((!f.startsWith(ROOT) && !f.startsWith(FIX)) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404, { 'content-type': 'text/plain' }); return r.end('not found'); }
     r.writeHead(200, { 'content-type': MIME[f.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-cache' }); r.end(fs.readFileSync(f));
@@ -56,7 +56,7 @@ const { chromium } = require('playwright');
   pg.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   await pg.goto(BASE); await pg.waitForFunction(() => window.Piper && window.__V, null, { timeout: 20000 });
   // the speech engine is replaced by a recorder; the clips really play
-  await pg.evaluate(() => { window.__said = []; Voice.speak = (m) => { if (Voice.voiceOn()) __said.push(m); }; localStorage.removeItem('voiceLang'); });
+  await pg.evaluate(() => { window.__said = []; if (window.speechSynthesis) speechSynthesis.speak = (u) => { __said.push(u && u.text); }; window.__made = () => Piper.said.map((x) => x.replace(/^[a-z]+: /, '')); localStorage.removeItem('voiceLang'); });
   const E = (f, a) => pg.evaluate(f, a), sleep = (ms) => pg.waitForTimeout(ms);
   const until = (f, ms = 10000, a) => pg.waitForFunction(f, a, { timeout: ms, polling: 100 }).then(() => true, () => false);   // poll until true (real clips run 1 to 5 s)
 
@@ -67,6 +67,7 @@ const { chromium } = require('playwright');
   ok('nav steps map to turn clips', await E(() => [Piper.navKey({ type: 'turn', mod: 'left' }, 150), Piper.navKey({ type: 'turn', mod: 'slight right' }, 30), Piper.navKey({ type: 'continue', mod: 'straight' }, 450), Piper.navKey({ type: 'roundabout', mod: 'right' }, 100), Piper.navKey({ type: 'turn', mod: 'uturn' }, 100)].join()) === 'turn_left_500ft,turn_right_100ft,continue_straight_1500ft,,');
 
   // priority: a long turn prompt is cut off by an SOS; a second prompt waits behind the SOS and plays after it
+  await until(() => !Piper.busy(), 8000); await E(() => Piper.stop());
   await E(() => Piper.play('turn_left_500ft')); await until(() => !Piper.el.paused && Piper.el.currentTime > 0, 4000);
   const q1 = await E(() => ({ q: Piper.queue(), playing: !Piper.el.paused && Piper.el.currentTime > 0 }));
   ok('nav clip playing', q1.q[0] === 'turn_left_500ft' && q1.playing, q1);
@@ -75,12 +76,12 @@ const { chromium } = require('playwright');
   ok('SOS cuts the nav prompt off, second prompt waits behind it', q2[0] === 'sos' && !q2.includes('turn_left_500ft') && q2[1] === 'turn_right_300ft', q2);
   await E(() => Piper.cue('turn_left_100ft', 'Turn left.')); await sleep(100);
   ok('a nav prompt never interrupts the SOS', (await E(() => Piper.queue()))[0] === 'sos');
-  ok('name spoken after the SOS clip', await until(() => __said.includes('Kai'), 10000), await E(() => __said));
+  ok('the name follows the SOS recording, made in the same voice', await until(() => __made().includes('Kai'), 10000), await E(() => Piper.said));
   ok('queue drains', await until(() => Piper.queue().length === 0, 15000), await E(() => Piper.queue()));
 
   // missing clip: the app's line is spoken instead
   await E(() => { __said.length = 0; Piper.setLang('english'); Piper.cue('hazard', 'Road hazard reported'); });
-  ok('missing clip falls back to the spoken line', await until(() => __said.includes('Road hazard reported'), 5000), await E(() => __said));
+  ok('a missing recording: the line is made in the same voice', await until(() => __made().includes('Road hazard reported'), 5000) && await E(() => Piper.model() === 'lessac'), await E(() => Piper.said));
   ok('language is kept on the phone', await E(() => localStorage.getItem('voiceLang')) === 'english');
   await E(() => Piper.setLang('spanish')); ok('spanish clips used', await E(() => Piper.has('ride_started')));
 
@@ -91,13 +92,13 @@ const { chromium } = require('playwright');
   ok('mute: SOS still plays', await E(() => Piper.queue()[0] === 'sos' && Piper.log.includes('sos') && !Piper.el.paused && Piper.el.volume === 1), await E(() => [Piper.queue(), Piper.log]));
   await E(() => Piper.setMuted(true)); await sleep(100);
   ok('mute again while the SOS plays: it keeps playing', await E(() => Piper.queue()[0] === 'sos' && !Piper.el.paused));
-  ok('mute: name after the SOS is spoken too', await until(() => __said.includes('Dee'), 10000), await E(() => __said));
+  ok('mute: the name after the SOS is said too', await until(() => __made().includes('Dee'), 10000), await E(() => Piper.said));
   // muted and the VOICE switch off: the app's own cue() still lets emergencies through, clip or phone voice
   await E(() => { const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change')); Piper.log.length = 0; __said.length = 0; __V.cue('turn_right_300ft', 'In 300 feet, turn right.'); __V.cue('medical', 'Medical emergency'); });
   ok('mute + voice off: medical clip plays, turn does not', await until(() => Piper.log.includes('medical'), 10000) && await E(() => !Piper.log.includes('turn_right_300ft') && !Piper.queue().includes('turn_right_300ft')), await E(() => [Piper.log, Piper.queue()]));
   await until(() => !Piper.busy(), 10000);
-  await E(() => { Piper.setLang('english'); __said.length = 0; __V.cue('rider_down', 'Possible crash. Kai may be down', { then: 'Kai' }); __V.cue('hazard', 'Road hazard'); });
-  ok('mute + voice off + no clip: rider down spoken by the phone voice, hazard is not', await until(() => __said.includes('Possible crash. Kai may be down'), 5000) && await E(() => !__said.includes('Road hazard')), await E(() => __said));
+  await E(() => { Piper.setLang('english'); Piper.said.length = 0; __V.cue('rider_down', 'Possible crash. Kai may be down', { then: 'Kai' }); __V.cue('hazard', 'Road hazard'); });
+  ok('mute + voice off + no recording: rider down is still said (made in the same voice), hazard is not', await until(() => __made().includes('Possible crash. Kai may be down'), 5000) && await E(() => !__made().includes('Road hazard')), await E(() => Piper.said));
   await E(() => { const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); Piper.setLang('spanish'); });
   await until(() => !Piper.busy(), 10000); await E(() => Piper.setMuted(true));
   await E(() => document.querySelector('#mn-mute').click()); ok('menu MUTE key unmutes', await E(() => !Piper.muted && document.querySelector('#st-vmute').checked === false));
@@ -144,28 +145,27 @@ const { chromium } = require('playwright');
   const hit = (g) => E((g) => { const a = g * 9.80665; window.dispatchEvent(new DeviceMotionEvent('devicemotion', { acceleration: { x: a, y: 0, z: 0 }, accelerationIncludingGravity: { x: a, y: 0, z: 9.8 }, interval: 16 })); }, g);
   const crash = async () => { await E(() => { Safety.state.muteUntil = 0; window.__sp = 20; }); await sleep(1300); await hit(7); await E(() => (window.__sp = 0));
     return pg.waitForFunction(() => !document.getElementById('cd-ov').hidden, null, { timeout: 8000 }).then(() => true, () => false); };
-  await E(async () => { window.__busy = 0; window.__cancels = 0; Object.defineProperty(speechSynthesis, 'speaking', { configurable: true, get: () => Date.now() < __busy });
-    speechSynthesis.cancel = () => { __cancels++; __busy = 0; }; Voice.speak = (m) => { if (Voice.voiceOn()) { __said.push(m); __busy = Date.now() + 3000; } };
+  await E(async () => {
     Object.assign(Safety.cfg, { stillFor: 1200, settle: 2500, countdown: 8, lookback: 4000 }); Safety._speed = () => window.__sp || 0; await Safety.enable(true); });
   await hit(0.2); await sleep(400);
-  await E(() => { Piper.stop(); __said.length = 0; Piper.setMuted(true); const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change')); });
-  const cdA = await crash(); await sleep(300);
-  ok('crash countdown: spoken with MUTE on and VOICE off', cdA && await E((l) => __said.includes(l), LINE), await E(() => [__said, Safety.state.state]));
+  await E(() => { Piper.stop(); Piper.said.length = 0; Piper.setMuted(true); const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change')); });
+  const cdA = await crash();
+  ok('crash countdown: said with MUTE on and VOICE off, in the language of the chosen voice', cdA && await until((l) => __made().includes(Piper.tr(l)) && Piper.tr(l).length > 20, 4000, LINE), await E(() => [Piper.said, Safety.state.state]));
   await E(() => { document.getElementById('cd-ok').click(); Piper.stop(); Piper.setMuted(false); const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); __said.length = 0; }); await sleep(4300);
   const cdB = await crash(); await sleep(300);
-  const c0 = await E(() => __cancels);
+  await until(() => !Piper.el.paused, 3000);
   await E(() => { document.querySelector('#mn-mute').click(); }); await sleep(300);
-  ok('crash countdown: pressing MUTE mid-line does not stop it', cdB && await E((a) => [Piper.muted, Piper.queue()[0] === a[0], __cancels === a[1], speechSynthesis.speaking].every(Boolean), [LINE, c0]), await E(() => [Piper.muted, Piper.queue(), __cancels, __said]));
+  ok('crash countdown: pressing MUTE mid-line does not stop it', cdB && await E((l) => Piper.muted && Piper.queue()[0] === l && !Piper.el.paused, LINE), await E(() => [Piper.muted, Piper.queue(), Piper.el.paused]));
   await E(() => Piper.cue('sos', 'S O S from Kai', { then: 'Kai' })); await sleep(250);
-  ok('an SOS still cuts the crash countdown off (the countdown line plays again after it)', await E((l) => Piper.queue()[0] === 'sos' && Piper.queue().includes(l) && __cancels > 0, LINE), await E(() => Piper.queue()));
-  await E(() => { document.getElementById('cd-ok').click(); Safety.disable(); Piper.stop(); Piper.setMuted(false); delete speechSynthesis.speaking; delete speechSynthesis.cancel; Voice.speak = (m) => { if (Voice.voiceOn()) __said.push(m); }; });
-  // no voice pack at all (js/piper.js missing): the app still runs and an SOS is still spoken with VOICE off
+  ok('an SOS still cuts the crash countdown off (the countdown line plays again after it)', await E((l) => Piper.queue()[0] === 'sos' && Piper.queue().includes(l), LINE), await E(() => Piper.queue()));
+  await E(() => { document.getElementById('cd-ok').click(); Safety.disable(); Piper.stop(); Piper.setMuted(false); });
+  // js/piper.js missing: the app still runs. Nothing is spoken: there is no other voice to fall back on (only the chimes)
   { const c2 = await b.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } }); await c2.route('**/js/piper.js', (r) => r.fulfill({ status: 404, body: '' }));
     const p2 = await c2.newPage(), e2 = []; p2.on('pageerror', (e) => e2.push(e.message.slice(0, 200)));
     await p2.goto(BASE); await p2.waitForFunction(() => window.__V && window.Voice, null, { timeout: 20000 });
-    const r2 = await p2.evaluate(() => { window.__said = []; Voice.speak = (m) => { if (Voice.voiceOn()) __said.push(m); }; const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change'));
+    const r2 = await p2.evaluate(() => { window.__said = []; if (window.speechSynthesis) speechSynthesis.speak = (u) => { __said.push(u && u.text); }; const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change'));
       __V.cue('sos', 'S O S from Kai'); __V.cue('turn_left_100ft', 'Turn left.'); __V.cue(null, 'Hello'); return { said: __said, piper: !!window.Piper }; });
-    ok('without js/piper.js: no errors, SOS spoken with VOICE off, the rest silent', !r2.piper && r2.said.join('|') === 'S O S from Kai' && !e2.length, { r2, e2 });
+    ok('without js/piper.js: no errors, and the phone’s own voice does not step in', !r2.piper && r2.said.length === 0 && !e2.length, { r2, e2 });
     await c2.close(); }
   /* ---------- Gen Z English pack ---------- */
   await E(() => { Piper.stop(); Piper.setMuted(false); Piper.setLang('filipino'); const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); });
@@ -235,16 +235,16 @@ const { chromium } = require('playwright');
   await E(() => { for (const r of Piper.ps().man.categories.turn_left) Piper.missing.add('genz/' + r.file.replace('.mp3', '')); Piper.stop(); __said.length = 0; Piper.said.length = 0; __V.cue(Piper.navKey({ type: 'turn', mod: 'left' }, 20), 'Turn left.', { cat: Piper.packNav({ type: 'turn', mod: 'left' }, 20) }); }); await sleep(1800);
   ok('genz: missing pack clip -> the line in the same voice', await E(() => Piper.said.includes('genz: Turn left.') && !Piper.missing.has('english/turn_left_100ft') && !__said.includes('Turn left.')), await E(() => [Piper.said, __said]));
   await E(() => Piper.missing.clear());
-  // SAFETY: emergencies never use the pack, keep the rider's language, MUTE and VOICE off still let them through, and they cut a pack clip off
+  // SAFETY: an emergency never takes a pack line: it is said plainly in the chosen voice. MUTE and VOICE off still let it through, and it cuts a pack clip off
   r1 = await gzPlay(() => __V.cue(null, 'Stay straight.', { cat: { cat: 'keep_straight', x: {} } }), '^genz/keep_straight_'); await sleep(300);
-  await E(() => { Piper.cue('sos', 'S O S from Kai', { then: 'Kai', cat: 'start_trip' }); }); await sleep(250);
-  ok('genz SAFETY: an SOS cuts a pack clip off, plays the standard Filipino clip, even if handed a pack category', await E(() => Piper.queue()[0] === 'sos' && Piper.log.includes('sos') && Piper.clips.has('filipino/sos') && !Piper.log.some((k, i) => /^genz\/start_trip/.test(k))), await E(() => [Piper.queue(), Piper.log]));
+  await E(() => { Piper.said.length = 0; Piper.cue('sos', 'S O S from Kai', { then: 'Kai', cat: 'start_trip' }); }); await sleep(250);
+  ok('genz SAFETY: an SOS cuts a pack clip off and is said plainly in the chosen voice, even if handed a pack category', await E(() => Piper.queue()[0] === 'sos' && !Piper.log.some((k) => /^genz\/start_trip/.test(k))) && await until(() => Piper.said.includes('genz: S O S from Kai'), 4000) && await E(() => !Piper.log.includes('sos') && !__said.length), await E(() => [Piper.queue(), Piper.log, Piper.said]));
   await sleep(2500);
-  await E(() => { Piper.stop(); Piper.setMuted(true); const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change')); Piper.log.length = 0; __said.length = 0; Piper.setLang('spanish');
+  await E(() => { Piper.stop(); Piper.setMuted(true); const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change')); Piper.log.length = 0; Piper.said.length = 0; Piper.setLang('spanish');
     __V.cue('medical', 'Medical emergency'); __V.cue('rider_down', 'Possible crash. Kai may be down'); __V.cue(null, 'Route recalculated.', { cat: 'reroute' }); __V.cue('traffic', 'Collision'); }); await sleep(2500);
-  ok('genz SAFETY: muted + VOICE off: medical and rider down play in Spanish (standard), the pack lines do not', await E(() => Piper.log.join() === 'medical,rider_down' && Piper.clips.has('spanish/medical') && Piper.clips.has('spanish/rider_down')), await E(() => [Piper.log, Piper.queue()]));
-  await E(() => { Piper.stop(); __said.length = 0; __V.say('Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.', { prio: 3 }); }); await sleep(600);
-  ok('genz SAFETY: crash countdown still spoken with MUTE on and VOICE off', await E(() => __said.includes('Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.')), await E(() => __said));
+  ok('genz SAFETY: muted + VOICE off: medical and rider down are said in the chosen voice, the pack lines and ordinary lines are not', await E(() => Piper.said.join() === 'genz: Medical emergency,genz: Possible crash. Kai may be down' && !Piper.log.length && !__said.length), await E(() => [Piper.said, Piper.log, Piper.queue()]));
+  await E(() => { Piper.stop(); Piper.said.length = 0; __V.say('Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.', { prio: 3 }); }); await sleep(600);
+  ok('genz SAFETY: crash countdown still said with MUTE on and VOICE off', await E(() => __made().includes('Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.')), await E(() => Piper.said));
   ok('genz SAFETY: emergencies are never in the pack, and the language setting is untouched', await E(() => !['sos', 'medical', 'rider_down', 'crash'].some((c) => Piper.ps().man.categories[c]) && Piper.lang === 'spanish' && Piper.pack === 'genz'));
   await E(() => { Piper.stop(); Piper.setMuted(false); const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); Piper.setLang('filipino'); });
   r1 = await gzPlay(() => document.querySelector('#st-vprev').click(), '^genz/start_trip_'); ok('genz: PREVIEW GEN Z plays a start_trip line', Array.isArray(r1), r1);
@@ -252,7 +252,7 @@ const { chromium } = require('playwright');
   ok('genz: the preview is a random line, not always the same one', pv > 3, pv);
   await E(() => { Piper.stop(); Piper.setPack('standard'); });
   r1 = await gzPlay(() => __V.cue(null, 'Route recalculated.', { cat: 'reroute' }), '^genz/', 1500);
-  ok('standard pack: pack categories are ignored', !Array.isArray(r1) && await E(() => __said.includes('Route recalculated.')), r1);
+  ok('standard pack: pack categories are ignored (the line is said in Filipino, in the Standard voice)', !Array.isArray(r1) && await E(() => __made().includes('Binago ang ruta.') && Piper.model() === 'newstts'), await E(() => Piper.said));
   ok('standard pack: nav prompt plays the standard clip in the rider language', Array.isArray(await gzPlay(() => __V.cue(Piper.navKey({ type: 'turn', mod: 'left' }, 150), 'In 500 feet, turn left.', { cat: Piper.packNav({ type: 'turn', mod: 'left' }, 150) }), '^turn_left_500ft$')));
   await E(() => { Piper.stop(); Piper.setPack('genz'); });
   /* ---------- G-Thang pack and its EXPLICIT LYRICS (18+) add-on ---------- */
@@ -276,11 +276,11 @@ const { chromium } = require('playwright');
   ok('gthang: 18+ on: explicit lines join the rotation, still direction-correct, never a skipped line', xo.n >= 8 && !xo.bad.length, xo);
   ok('gthang: the first line of each kind on a trip is never an explicit one', await E(() => { let bad = 0; for (let i = 0; i < 40; i++) { Piper.packTrip(); Piper.ps().hist = {}; if (Piper.packPick('arrival').explicit) bad++; } return bad === 0; }));
   // SAFETY: emergencies never take a pack line, explicit or not
-  await E(() => { Piper.stop(); Piper.log.length = 0; Piper.setMuted(true); const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change'));
+  await E(() => { Piper.stop(); Piper.log.length = 0; Piper.said.length = 0; Piper.setMuted(true); const v = document.querySelector('#st-voice'); v.checked = false; v.dispatchEvent(new Event('change'));
     __V.cue('sos', 'S O S from Kai', { then: 'Kai', cat: 'arrival' }); __V.cue('medical', 'Medical emergency', { cat: 'start_trip' }); __V.cue('rider_down', 'Possible crash', { cat: 'reroute' }); }); await sleep(3500);
-  ok('gthang + 18+ SAFETY: SOS, medical, rider down play the standard Filipino clips, muted and VOICE off', await E(() => Piper.log.join() === 'sos,medical,rider_down' && Piper.clips.has('filipino/sos') && Piper.clips.has('filipino/medical') && Piper.clips.has('filipino/rider_down')), await E(() => Piper.log));
-  await E(() => { Piper.stop(); __said.length = 0; __V.say('Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.', { prio: 3, cat: 'arrival' }); }); await sleep(600);
-  ok('gthang + 18+ SAFETY: crash countdown is the standard spoken line', await E(() => __said.includes('Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.') && !Piper.log.some((k) => /^gthang\//.test(k))), await E(() => [__said, Piper.log]));
+  ok('gthang + 18+ SAFETY: SOS, medical, rider down are said plainly in the chosen voice (never a pack line, explicit or not), muted and VOICE off', await E(() => Piper.said.join() === 'gthang: S O S from Kai,gthang: Medical emergency,gthang: Possible crash' && !Piper.log.some((k) => /^gthang\//.test(k)) && !__said.length), await E(() => [Piper.said, Piper.log]));
+  await E(() => { Piper.stop(); Piper.said.length = 0; __V.say('Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.', { prio: 3, cat: 'arrival' }); }); await sleep(600);
+  ok('gthang + 18+ SAFETY: crash countdown is the plain line in the chosen voice', await E(() => __made().includes('Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.') && !Piper.log.some((k) => /^gthang\//.test(k))), await E(() => [Piper.said, Piper.log]));
   await E(() => { Piper.stop(); Piper.setMuted(false); const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); });
   // turning 18+ off is instant: no dialog, and a queued or playing explicit line goes
   await E(() => { Piper.stop(); const r = Piper.ps().man.categories.keep_straight.find((x) => x.explicit); window.__xr = r.file; const p0 = Piper.packPick; Piper.packPick = (c, x, id) => (c === 'keep_straight' ? r : p0(c, x, id));

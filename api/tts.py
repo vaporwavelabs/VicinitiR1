@@ -2,11 +2,19 @@
 #
 # GET /api/tts?v=<voice>&t=<text>   ->   audio/wav (22.05 kHz, 16-bit, mono)
 #
-# Says any short line in one of the app's own voices, using the same voice models the recorded packs were made with
-# (G-Thang: en_US-norman-medium, Gen Z: en_US-kusal-medium). The app uses it for every line a pack has no recording of
-# (street names, rider names, numbers), so a rider hears ONE voice. See js/piper.js.
+# Says any short line in one of the app's own voices, using the same Piper voice models the recordings were made with:
+#   G-Thang            en_US-norman-medium            norman
+#   Gen Z              en_US-kusal-medium             kusal
+#   Standard English   en_US-lessac-medium            lessac
+#   Standard Filipino  id_ID-news_tts-medium          newstts
+#   Standard Español   es_ES-sharvard-medium, #0      sharvard
+# The app uses it for every line a voice has no recording of (street names, rider names, numbers), so a rider hears ONE
+# voice and never the phone's own. See js/piper.js.
 #
-# - The models live next to this file in api/_tts/ (vercel.json includes them in the function bundle).
+# - Five models do not fit in one function (250 MB), so there are three: /api/tts (norman, kusal, models in api/_tts/),
+#   /api/tts2 (lessac, newstts, api/_tts2/) and /api/tts3 (sharvard, api/_tts3/). tts2.py and tts3.py run this same file;
+#   vercel.json keeps the other functions' models out of each one. A function only answers for the models it carries.
+# - The text-to-sound tables (espeak-ng-data: English, Spanish, Indonesian) are shared, in api/_tts/.
 # - Answers are cacheable for good (the same voice and text always give the same line), so the CDN and the phone keep them.
 # - Only short plain text is accepted. Nothing is stored or logged.
 from http.server import BaseHTTPRequestHandler
@@ -19,14 +27,25 @@ import struct
 import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.environ.get('VICINITI_TTS_DIR') or os.path.join(HERE, '_tts')
+ROOT = os.environ.get('VICINITI_TTS_DIR') or HERE          # the folder that holds _tts/, _tts2/ and _tts3/
+DATA = os.path.join(ROOT, '_tts', 'espeak-ng-data')
 MAX_CHARS = 160
 
-# rms: loudness the line is brought to (matches the recorded pack); peak: ceiling; presence: the pack's gentle 2.8 kHz lift
+# dir: the folder its model is in; sid: which speaker of a model that has several
+# rms: loudness the line is brought to (matches that voice's recordings); peak: ceiling; presence: the pack's gentle 2.8 kHz lift
 VOICES = {
-    'norman': {'model': 'norman.onnx', 'tokens': 'norman.tokens.txt', 'rms_db': -16.5, 'peak_db': -1.5, 'presence_db': 3.0},
-    'kusal': {'model': 'kusal.onnx', 'tokens': 'kusal.tokens.txt', 'rms_db': -17.5, 'peak_db': -0.5, 'presence_db': 0.0},
+    'norman': {'dir': '_tts', 'model': 'norman.onnx', 'tokens': 'norman.tokens.txt', 'rms_db': -16.5, 'peak_db': -1.5, 'presence_db': 3.0},
+    'kusal': {'dir': '_tts', 'model': 'kusal.onnx', 'tokens': 'kusal.tokens.txt', 'rms_db': -17.5, 'peak_db': -0.5, 'presence_db': 0.0},
+    'lessac': {'dir': '_tts2', 'model': 'lessac.onnx', 'tokens': 'lessac.tokens.txt', 'rms_db': -14.5, 'peak_db': -0.4, 'presence_db': 0.0},
+    'newstts': {'dir': '_tts2', 'model': 'newstts.onnx', 'tokens': 'newstts.tokens.txt', 'rms_db': -14.0, 'peak_db': -0.4, 'presence_db': 0.0},
+    'sharvard': {'dir': '_tts3', 'model': 'sharvard.onnx', 'tokens': 'sharvard.tokens.txt', 'sid': 0, 'rms_db': -15.2, 'peak_db': -0.4, 'presence_db': 0.0},
 }
+
+
+def here(name):
+    """Is this voice's model in this function?"""
+    v = VOICES.get(name)
+    return bool(v) and os.path.exists(os.path.join(ROOT, v['dir'], v['model']))
 
 _lock = threading.Lock()
 _engines = {}
@@ -40,8 +59,8 @@ def engine(name):
             cfg = sherpa_onnx.OfflineTtsConfig(
                 model=sherpa_onnx.OfflineTtsModelConfig(
                     vits=sherpa_onnx.OfflineTtsVitsModelConfig(
-                        model=os.path.join(ROOT, v['model']), lexicon='', tokens=os.path.join(ROOT, v['tokens']),
-                        data_dir=os.path.join(ROOT, 'espeak-ng-data')),
+                        model=os.path.join(ROOT, v['dir'], v['model']), lexicon='', tokens=os.path.join(ROOT, v['dir'], v['tokens']),
+                        data_dir=DATA),
                     num_threads=1, provider='cpu'),
                 max_num_sentences=2)
             _engines[name] = sherpa_onnx.OfflineTts(cfg)
@@ -115,7 +134,7 @@ def wav(pcm, sr):
 
 
 def speak(name, text):
-    audio = engine(name).generate(text, sid=0, speed=1.0)
+    audio = engine(name).generate(text, sid=VOICES[name].get('sid', 0), speed=1.0)
     if not len(audio.samples):
         raise ValueError('nothing to say')
     return wav(finish(audio.samples, audio.sample_rate, VOICES[name]), audio.sample_rate)
@@ -135,7 +154,7 @@ class handler(BaseHTTPRequestHandler):
         q = parse_qs(urlparse(self.path).query)
         name = (q.get('v') or [''])[0]
         text = tidy((q.get('t') or [''])[0])
-        if name not in VOICES:
+        if not here(name):
             return self._send(400, b'unknown voice')
         if not text or not re.search(r'\w', text, re.UNICODE):
             return self._send(400, b'no text')

@@ -15,7 +15,7 @@ deploys it from `main` on every push.
 | `css/ui2.css` | Map-first redesign styles (bottom sheet, right rail) |
 | `js/offline-map.js` | Map module (MapLibre + PMTiles offline maps, map themes incl. `mono`) |
 | `js/nav.js` | Routing and place search (OSRM, Nominatim) |
-| `js/voice.js`, `js/voice-tts.js`, `js/westcoast.js` | Sounds, spoken alerts and voice styles |
+| `js/voice.js` | The chimes and alarms, and the VOICE / SOUNDS switches (it does not speak: every spoken line is `js/piper.js`) |
 | `js/piper.js`, `audio/` | Voice pack: recorded Piper announcements in Filipino (default), Spanish and English, one priority queue for every spoken line (an SOS is never talked over), language and mute settings (mute and VOICE off never silence SOS, medical, rider down or the crash-detection countdown), clips saved for offline, and optional English packs (Gen Z in `audio/genz/`, G-Thang in `audio/gthang/` with an 18+ switch) that never replace the emergency voice. See `audio/README.md` |
 | `js/gauges.js` | Speedometer skins |
 | `js/app.js` | The app: auth, rides, lobby, live ride, roll call, SOS (Supabase backend) |
@@ -108,31 +108,56 @@ decides when to speak.
 
 ## One voice
 
-The rider hears the voice they chose and no other, street names included (`js/piper.js`, "ONE VOICE").
+The rider hears the Piper voice they chose and no other, in every part of the app, until they change it
+(`js/piper.js`). **The phone's own text-to-speech is never used.** The old voice styles (CYBORG, NATURAL, TITAN, NOVA,
+WEST COAST) and the PHONE VOICE pack are gone: they were a different voice each time they filled in.
 
-- **G-Thang, Gen Z**: the pack's recordings, and every other line (street names, rider names, numbers, the standard
-  announcements) made in the same voice by the speech service `api/tts.py`. Lines are fetched ahead of each turn and
-  kept on the phone (`viciniti-tts-v1`), so they play at once and again later with no signal.
-- **Phone voice**: the phone's own voice says everything. Needs no signal.
-- **Standard**: the recorded lines in the rider's language; the phone voice for what has no recording.
-- **Always the standard emergency recording**: SOS, medical, rider down and the crash countdown. An emergency never
-  waits on a voice being fetched.
-- With no signal and a line never heard before, a model voice stays quiet rather than let another voice speak; a turn
-  is the exception and falls back to the phone voice.
+| Voice | Recordings | Voice model (also in the speech service) |
+|---|---|---|
+| Standard, Filipino | `audio/filipino/` | id_ID-news_tts-medium (`newstts`) |
+| Standard, Español | `audio/spanish/` | es_ES-sharvard-medium, speaker 0 (`sharvard`) |
+| Standard, English | `audio/english/` | en_US-lessac-medium (`lessac`) |
+| Gen Z | `audio/genz/` | en_US-kusal-medium (`kusal`) |
+| G-Thang | `audio/gthang/` | en_US-norman-medium (`norman`) |
 
-`api/tts.py` is a Python function (`requirements.txt`: `sherpa-onnx`) that carries the two voice models in
-`api/_tts/` (en_US-norman-medium, en_US-kusal-medium, about 63 MB each; `vercel.json` bundles them). It answers
-`GET /api/tts?v=norman|kusal&t=<text>` with a WAV, level-matched to the recorded packs, cacheable for good. To add a
-voice: put its model and tokens in `api/_tts/`, add it to `VOICES` in `api/tts.py`, and give the pack a `model` in
-`PACKS` (`js/piper.js`). Street names are spelled out for speech by `NavUI.speakName` (`js/navicon.js`).
+(The three Standard models were found by comparing the recordings with Piper's voices; each matches at the same level
+as two halves of the recordings match each other. If `viciniti_piper_multilang.py` is changed to another voice, change
+`STD_MODEL` in `js/piper.js` and the model in the service to match.)
+
+- A line the voice has no recording of (a street name, a rider's name, a number, any other announcement) is made in
+  the same voice by the speech service and kept on the phone. Standard plays its recorded line and then the name in
+  the same voice; English also says turns in the banner's words, street included.
+- **A voice never plays another voice's recording.** With Gen Z or G-Thang the Standard recordings are not used.
+- **Emergencies are in the chosen voice too** (SOS, medical, rider down, the crash warning), plainly worded, heard
+  through MUTE and the VOICE switch.
+- **What every ride needs is kept on the phone** in its own store (`viciniti-tts-core-v1`, never trimmed): emergencies,
+  the countdown, every turn call without a street name, the usual announcements, the crash warning (`Piper.keep`).
+  Everything else that was said is in `viciniti-tts-v1` (newest 320).
+- **No signal and a line never heard before:** the same thing in fewer words from that store ("Left turn now." without
+  the street), or only the chime. Never a second voice. The single exception: an emergency before the chosen voice was
+  ever saved on this phone plays the Standard emergency recording, because an emergency is never silent.
+- **Filipino and Español** say the app's English sentences only where a translation is known (`TR` in `js/piper.js`,
+  written by the assistant: have a native speaker read them over). Turns use the recorded call for the nearest
+  distance, then the street. Sentences with no translation are not spoken in these two languages.
+- **The choice is kept**: on the phone (`voicePack`, `voiceLang`, `voiceLevel.<pack>`), and with the rider's account
+  (their own sign-in record, `user_metadata.voice`), so a new phone starts with the voice they last chose. MUTE and
+  the 18+ switch stay with the phone.
+
+The speech service is `api/tts.py` (`requirements.txt`: `sherpa-onnx`). Five models do not fit in one function
+(250 MB), so there are three: `/api/tts` (norman, kusal; models in `api/_tts/`), `/api/tts2` (lessac, newstts;
+`api/_tts2/`) and `/api/tts3` (sharvard; `api/_tts3/`). `tts2.py` and `tts3.py` run the same file; `vercel.json`
+keeps the other functions' models out of each one. They answer `GET ?v=<model>&t=<text>` with a WAV, level-matched to
+that voice's recordings, cacheable for good. To add a voice: put its model and tokens in one of those folders, add it
+to `VOICES` in `api/tts.py` and to `TTS_AT` in `js/piper.js`, and give the pack a `model` in `PACKS`. Street names
+are spelled out for speech by `NavUI.speakName` (`js/navicon.js`).
 
 ## Voice pack
 
 `viciniti_piper_multilang.py` makes 64 clips per language. Copy its `viciniti_audio/<language>/*.mp3` into
-`audio/<language>/` and run `npm run check:voice`. A clip that is not there yet is spoken by the phone voice instead.
+`audio/<language>/` and run `npm run check:voice`. A clip that is not there yet is made in the same voice by the speech service.
 `npm run test:voice` checks the player (needs `ffmpeg` to make test beeps).
 The optional English packs live in `audio/genz/` (124 clips) and `audio/gthang/` (85 clips, 16 of them 18+ only), each with a `manifest.json` made by `viciniti_piper_packs.py`.
-Riders choose it under Settings → VOICE PACK.
+Riders choose it under Settings → VOICE.
 
 ## Deploy
 

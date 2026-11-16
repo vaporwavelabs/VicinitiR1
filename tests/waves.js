@@ -8,7 +8,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const open = async (o = {}) => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 32.7200, longitude: -117.1600 }, permissions: ['geolocation'], serviceWorkers: 'block' });
-    await ctx.route('http://localhost:8080/**', (r) => { const p = new URL(r.request().url()).pathname, f = path.join(ROOT, p === '/' ? 'index.html' : p);
+    await ctx.route('http://localhost:8080/**', (r) => { const p = new URL(r.request().url()).pathname, f = path.join(ROOT, p === '/' ? 'index.html' : p); if (/^\/api\/tts/.test(p)) return r.fulfill({ status: 200, contentType: 'audio/wav', body: require('./_phone.js').tone() });
       if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'not found' }); r.fulfill({ status: 200, contentType: MIME[f.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) }); });
     const db = { subgroups: [], members: [], events: [] }; let gid = 0;
     await ctx.route('**/rest/v1/**', (r) => { const q = r.request(), u = new URL(q.url()), t = u.pathname.split('/').pop(), m = q.method(); let body = null; try { body = JSON.parse(q.postData() || 'null'); } catch (_) {}
@@ -24,7 +24,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
     const pg = await ctx.newPage(); const errs = [];
     pg.on('pageerror', (e) => errs.push((e.stack || e.message).slice(0, 300))); pg.on('dialog', (d) => d.accept());
     await pg.goto('http://localhost:8080/'); await pg.waitForFunction(() => window.__V && window.Waves && window.Piper, null, { timeout: 20000 });
-    await pg.evaluate(() => { window.__said = []; Voice.speak = (m) => { if (Voice.voiceOn()) __said.push(m); }; window.__cued = []; const c0 = Piper.cue; Piper.cue = (k, m, o) => { __cued.push({ k: k || m, t: Date.now() }); return c0(k, m, o); }; });
+    await pg.evaluate(() => { window.__said = []; const sp0 = Piper.said.push.bind(Piper.said); Piper.said.push = (k) => { __said.push(String(k).replace(/^[a-z]+: /, '')); return sp0(k); }; window.__cued = []; const c0 = Piper.cue; Piper.cue = (k, m, o) => { __cued.push({ k: k || m, t: Date.now() }); return c0(k, m, o); }; });
     return { ctx, pg, errs, db };
   };
   const NAMES = ['Host', 'Ana', 'Ben', 'Cruz', 'Dee', 'Eli', 'Fay', 'Gus', 'Hana', 'Ivo', 'Jo', 'Kai', 'Lu', 'Mo'];
@@ -87,7 +87,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   await pg.waitForTimeout(500);
   const h1 = await pg.evaluate(() => ({ hold: !document.getElementById('wv-hold').hidden, k: document.getElementById('wv-k').textContent, t: document.getElementById('wv-t').textContent, l: document.getElementById('wv-l').textContent, s: document.getElementById('wv-s').textContent, cd: !document.getElementById('cd').hidden, cued: __cued.map((c) => c.k) }));
   check('a wave-2 rider sees a hold card: WAVE 2 OF 3, time to roll out, their wave leader; no countdown yet', h1.hold && h1.k === 'WAVE 2 OF 3' && /^0:2\d$/.test(h1.t) && h1.l === 'LEADER · MO' && h1.s === 'GET READY' && !h1.cd, h1);   // under a minute to go (the test uses a 15 s gap)
-  check('and hears that wave 1 is rolling and to wait for their turn, then "one minute to roll out"', h1.cued.filter((x) => !/arrived at your destination/.test(x)).join() === 'wave_hold,One minute to roll out.', h1.cued);   // the arrival line at the meet spot is not part of this
+  check('and hears that wave 1 is rolling and to wait for their turn, then "one minute to roll out"', h1.cued.filter((x) => !/arrived at your destination|Systems online/.test(x)).join() === 'wave_hold,One minute to roll out.', h1.cued);   // the start-up and arrival lines are not part of this
   await pg.screenshot({ path: path.join(__dirname, 'shots', 'waves-hold.png') });
   await pg.evaluate(([at, plan]) => { __V.onEvent({ type: 'countdown', user_id: 'u0', payload: { at, waves: plan } }); }, [at, plan]);   // the same start echoed back
   await pg.waitForTimeout(300);

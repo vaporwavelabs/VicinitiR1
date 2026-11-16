@@ -492,7 +492,7 @@
       <div class="mn-sec">
         <div class="mn-h">Voice and sound</div>
         <div class="keys grid3"><button class="key tog" id="mn-voice">VOICE</button><button class="key tog" id="mn-sfx">SOUNDS</button><button class="key" id="mn-vtest">TEST</button></div>
-        <div class="keys grid2 mn-vpack"><button class="key tog" id="mn-mute">MUTE</button><button class="key" id="mn-vlang" aria-label="Voice language">FILIPINO</button></div>
+        <div class="keys grid2 mn-vpack"><button class="key tog" id="mn-mute">MUTE</button><button class="key" id="mn-vlang" aria-label="Voice">FILIPINO</button></div>
       </div>
       <div class="mn-sec">
         <div class="mn-h">Ride</div>
@@ -606,14 +606,11 @@
       <label class="check"><input id="st-voice" type="checkbox" checked> VOICE ALERTS</label>
       <label class="check"><input id="st-sounds" type="checkbox" checked> SOUND &amp; HAPTIC CUES</label>
       <h3 class="st-h" id="st-voice-h">VOICE</h3>
-      <label>VOICE STYLE
-        <div class="seg" id="st-vstyle"><button data-v="cyborg">CYBORG</button><button data-v="natural">NATURAL</button></div>
-      </label>
-      <label>VOICE LANGUAGE
-        <div class="seg" id="st-vlang"><button data-l="filipino" class="on">FILIPINO</button><button data-l="spanish">ESPAÑOL</button><button data-l="english">ENGLISH</button></div>
-      </label>
-      <label>VOICE PACK <small class="st-sub">Tap one to hear it</small>
+      <label>VOICE <small class="st-sub">Tap one to hear it. One voice says everything.</small>
         <div class="seg st-list" id="st-vpack"><button type="button" data-p="standard" class="on">STANDARD</button><button type="button" data-p="genz">GEN Z (ENGLISH)</button><button type="button" data-p="gthang">G-THANG (ENGLISH)</button></div>
+      </label>
+      <label>STANDARD VOICE LANGUAGE
+        <div class="seg" id="st-vlang"><button data-l="filipino" class="on">FILIPINO</button><button data-l="spanish">ESPAÑOL</button><button data-l="english">ENGLISH</button></div>
       </label>
       <label id="st-vlevel-row" hidden><span id="st-vlevel-name">GEN Z</span> INTENSITY
         <div class="seg" id="st-vlevel"><button type="button" data-g="mild">MILD</button><button type="button" data-g="medium" class="on">MEDIUM</button><button type="button" data-g="brainrot">BRAINROT</button></div>
@@ -621,7 +618,7 @@
       <label class="check" id="st-vexplicit-row" hidden><input id="st-vexplicit" type="checkbox" aria-describedby="st-vexplicit-note"> EXPLICIT LYRICS (18+)</label>
       <p class="dim" id="st-vexplicit-note">Off by default. Adds lines with explicit language. Adults only.</p>
       <div class="keys" id="st-vprev-row" hidden><button class="key wide" id="st-vprev" type="button">PREVIEW GEN Z</button></div>
-      <p class="dim" id="st-vpnote">SOS, medical, rider down and the crash countdown always use the standard voice in your language.</p>
+      <p class="dim" id="st-vpnote">SOS, medical, rider down and the crash warning are said in this voice too, and are always heard, even on MUTE.</p>
       <label class="check"><input id="st-vmute" type="checkbox"> MUTE VOICE ANNOUNCEMENTS (SOS ALWAYS PLAYS)</label>
       <div class="keys grid2"><button class="key" id="st-vsave" type="button">SAVE VOICES OFFLINE</button><button class="key" id="st-vsave-all" type="button">ALL 3 LANGUAGES</button></div>
       <p class="dim" id="st-vnote"></p>
@@ -648,8 +645,6 @@
 <script src="js/overwatch.js"></script>
 <script src="js/app.js"></script>
 <script src="js/piper.js"></script>
-<script src="js/voice-tts.js"></script>
-<script src="js/westcoast.js"></script>
 <script src="js/ui2.js"></script>
 <script src="js/radial.js"></script>
 <script src="js/search.js"></script>
