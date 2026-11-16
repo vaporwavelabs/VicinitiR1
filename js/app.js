@@ -1643,7 +1643,7 @@
     if (mapView) { const i = HUD_T.indexOf(S.hudTheme); setHudTheme(HUD_T[(i + 1) % HUD_T.length], true); $('#skin-dial .dial-knob').style.transform = `rotate(${-135 + ((i + 1) % HUD_T.length) * (270 / (HUD_T.length - 1))}deg)`; return; }
     const i = SKINS.findIndex((s) => s.id === S.skin); applySkin(SKINS[(i + 1) % SKINS.length].id);
   };
-  function buildSkinButtons() { const el = $('#st-skins'); el.innerHTML = ''; SKINS.forEach((s) => { const b = document.createElement('button'); b.textContent = s.name; b.dataset.s = s.id; b.classList.toggle('on', s.id === S.skin); b.onclick = () => applySkin(s.id); el.appendChild(b); }); }
+  function buildSkinButtons() { const el = $('#st-skins'); if (!el) return; el.innerHTML = '';   /* the CLUSTER SKIN picker was removed from Settings */ SKINS.forEach((s) => { const b = document.createElement('button'); b.textContent = s.name; b.dataset.s = s.id; b.classList.toggle('on', s.id === S.skin); b.onclick = () => applySkin(s.id); el.appendChild(b); }); }
 
   /* ride buttons */
   $('#btn-riders').onclick = () => { menu(false); if (S.solo) return toast('Solo ride — no group'); go('riders'); };
