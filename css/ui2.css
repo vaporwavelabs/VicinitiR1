@@ -226,3 +226,5 @@ body.ow-est #map .me-mark{opacity:.5;filter:grayscale(.6)!important}
 body.ui2 .keys.h-short{grid-template-columns:repeat(6,minmax(0,1fr))}
 body.ui2 .keys.h-short>:nth-child(-n+2){grid-column:span 3}
 body.ui2 .keys.h-short>:nth-child(n+3){grid-column:span 2}
+/* the panel under the bar (roll call, ride stats…) is hidden while it has nothing in it */
+#vpanel:has(> .vbody:empty):has(> .launch[hidden]){display:none!important}

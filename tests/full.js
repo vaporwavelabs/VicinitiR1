@@ -127,9 +127,9 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   check('the SOS switch is in the black bar on the right; search has the top left corner', sosPos.sw.shown && sosPos.sr.shown && sosPos.sw.x > VP.width / 2 && sosPos.sw.h >= 44 && sosPos.sr.y < 30, sosPos);
   check('old gauge cluster is gone', !jr.cluster || !jr.cluster.shown);
   await pg.click('#sh-grip'); await pg.waitForTimeout(900);
-  const menu = { nav: await box(pg, '#nav-q'), sheet: await box(pg, '#sheet') };
+  const menu = { nav: await pg.evaluate(() => !document.getElementById('nav-q') && !!document.getElementById('vpanel') && getComputedStyle(document.getElementById('vpanel')).display === 'none'), sheet: await box(pg, '#sheet') };
   await pg.evaluate(() => document.getElementById('btn-stop').scrollIntoView({ block: 'nearest' })); await pg.waitForTimeout(300); menu.stop = await box(pg, '#btn-stop');
-  check('expanded ride sheet stays under half the screen; navigate on top, Stop reachable by scrolling', menu.sheet.h < VP.height * 0.5 && menu.sheet.y > VP.height * 0.5 && menu.nav.shown && menu.stop.shown && menu.stop.y + menu.stop.h <= VP.height, menu);
+  check('expanded ride sheet stays under half the screen; no address search in it and no empty panel; Stop reachable by scrolling', menu.sheet.h < VP.height * 0.5 && menu.sheet.y > VP.height * 0.5 && menu.nav === true && menu.stop.shown && menu.stop.y + menu.stop.h <= VP.height, menu);
   await pg.click('#btn-stop'); await pg.waitForTimeout(2000);
   check('Stop shows the ride summary in the sheet', (await st(pg)).scr === 'end' && (await box(pg, '#sh-body [data-screen=end]')).shown, await st(pg));
   await pg.screenshot({ path: SHOTS + '/full-summary.png' });
@@ -164,8 +164,8 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   await pg.click('#u2-sosw'); await pg.waitForTimeout(500);
   check('switching it off closes the menu and nothing was called', await pg.evaluate(() => document.getElementById('sos-menu').hidden && window.__out.length === 0 && !__V.S.sos));
   await pg.click('#sh-grip'); await pg.waitForTimeout(900);
-  const dm = await pg.evaluate(() => ['#btn-stop', '#btn-riders', '#btn-rollcall', '#nav-q'].map((q) => { const e = document.querySelector(q); const r = e && e.getBoundingClientRect(); return !!r && r.width > 0 && !e.disabled; }));
-  check('demo ride: expanded sheet has riders, roll call, navigate, Stop/Leave', dm.every(Boolean), dm);
+  const dm = await pg.evaluate(() => ['#btn-stop', '#btn-riders', '#btn-rollcall'].map((q) => { const e = document.querySelector(q); const r = e && e.getBoundingClientRect(); return !!r && r.width > 0 && !e.disabled; }));
+  check('demo ride: expanded sheet has riders, roll call, Stop/Leave', dm.every(Boolean), dm);
   await pg.screenshot({ path: SHOTS + '/full-demo-open.png' });
   await pg.click('#btn-riders'); await pg.waitForTimeout(800);
   check('riders list opens in the sheet', (await st(pg)).scr === 'riders' && (await pg.evaluate(() => document.querySelector('#sh-body [data-screen=riders]').innerText.length)) > 20);

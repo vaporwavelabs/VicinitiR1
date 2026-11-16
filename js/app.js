@@ -1611,8 +1611,8 @@
       res.forEach((r) => { const b = document.createElement('button'); b.className = 'mn-hit'; b.innerHTML = `<b>${esc(r.short)}</b><small>${esc(r.name)}</small>`; b.onclick = () => { box.innerHTML = ''; $('#nav-q').value = ''; menu(false); navTo({ lat: r.lat, lng: r.lng, label: r.short, kind: 'search' }, { share: true }); S.map?.showBoth && S.map.showBoth(r.lat, r.lng); }; box.appendChild(b); });
     } catch (e) { box.innerHTML = '<div class="dim">Search needs a connection. Check your signal and try again.</div>'; }
   };
-  $('#nav-go').onclick = navSearch;
-  $('#nav-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); navSearch(); } });
+  // (the menu's own address search is gone: the map's search button does it)
+  if ($('#nav-go')) $('#nav-go').onclick = navSearch;
   $('#nav-meet').onclick = () => { menu(false); navTo({ lat: S.ride.meeting_lat, lng: S.ride.meeting_lng, label: S.ride.meeting_label || 'MEET SPOT', kind: 'meet' }); };
   $('#nav-lead').onclick = () => { const lp = S.positions.get(leaderId()); if (!lp) { toast('Leader position not available yet'); return; } menu(false); setTarget({ lat: lp.lat, lng: lp.lng, label: 'LEADER', kind: 'leader' }); cue('following', 'Tracking leader.'); };
   $('#nav-clear').onclick = () => { const host = S.ride && S.ride.host_id === S.user?.id && S.ride.route_geojson?.properties?.dest; setTarget(null); if (host && !S.demo) { S.ride.route_geojson = null; sb.from('rides').update({ route_geojson: null }).eq('id', S.ride.id).then(() => {}, () => {}); } say('Target cleared.'); };
@@ -1624,7 +1624,7 @@
     w.hidden = !pts.length; w.innerHTML = pts.length ? '<small>PLANNED ROUTE</small>' + pts.map((p, i) => `<button class="key small" data-rt="${i}">${escH(p.btn)}</button>`).join('') : '';
     w.querySelectorAll('[data-rt]').forEach((b) => (b.onclick = () => { const p = pts[+b.dataset.rt]; menu(false); navTo({ lat: p.lat, lng: p.lng, label: p.label.toUpperCase(), kind: 'route' }); }));
   }
-  $('#btn-menu').onclick = () => { renderNavNote(); renderNavRoute(); $('#nav-meet').hidden = !S.ride || S.ride.meeting_lat == null; $('#nav-lead').hidden = !S.ride || S.solo || leaderId() === S.user?.id; $('#btn-stop').textContent = S.solo ? 'STOP & SAVE RIDE' : S.ride?.host_id === S.user?.id ? 'STOP / END RIDE' : 'LEAVE RIDE'; menu(true); fx('tap'); };
+  $('#btn-menu').onclick = () => { renderNavNote(); renderNavRoute(); $('#nav-meet').hidden = !S.ride || S.ride.meeting_lat == null; $('#nav-lead').hidden = !S.ride || S.solo || leaderId() === S.user?.id; $('#nav-sec').hidden = $('#nav-meet').hidden && $('#nav-lead').hidden && !S.target; /* nothing to pick and no target: no section */ $('#btn-stop').textContent = S.solo ? 'STOP & SAVE RIDE' : S.ride?.host_id === S.user?.id ? 'STOP / END RIDE' : 'LEAVE RIDE'; menu(true); fx('tap'); };
   $('#mn-close').onclick = $('#menu-bg').onclick = () => menu(false);
   $('#mn-profile').onclick = () => { menu(false); S.backTo = 'ride'; go('profile'); };
   $('#mn-settings').onclick = () => { menu(false); S.backTo = 'ride'; go('settings'); };
@@ -2255,6 +2255,7 @@
         return h + '</div>';
       }).join('');
   }
+  // the panel under the bar (roll call, ride stats…) is hidden while it has nothing in it
   function setVB(h) { const vb = $('#vbody'); if (vb.dataset.h !== h) { vb.dataset.h = h; vb.innerHTML = h; } }
   function renderVPanel() {
     if (!S.ride) return;

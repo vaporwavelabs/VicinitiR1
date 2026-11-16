@@ -38,7 +38,7 @@ const path = require('path');
   log('RIDE', { scr: await pg.evaluate(() => UI2.screen), riding: await pg.evaluate(() => document.body.classList.contains('riding')), sheet: await box('#sheet'), cluster: await box('#cluster-wrap'), sos: await box('#u2-sos'), canv: await pg.evaluate(() => document.querySelectorAll('#map canvas').length), head: await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' ')) });
   await pg.screenshot({ path: path.join(__dirname, 'shots') + '/ride.png' });
   await pg.click('#sh-grip'); await pg.waitForTimeout(900);
-  log('RIDEOPEN', { sheet: await box('#sheet'), menu: await box('#menu-sheet'), stop: await box('#btn-stop'), vp: await box('#vpanel'), navq: await box('#nav-q') });
+  log('RIDEOPEN', { sheet: await box('#sheet'), menu: await box('#menu-sheet'), stop: await box('#btn-stop'), vp: await box('#vpanel'), navq: null });
   await pg.screenshot({ path: path.join(__dirname, 'shots') + '/ride-open.png' });
   log('ERRS', errs.filter((e) => !/tiles|pmtiles|Failed to load resource/.test(e)).slice(0, 14));
   await b.close();
