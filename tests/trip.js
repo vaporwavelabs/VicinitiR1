@@ -151,6 +151,19 @@ const CARD = () => { const q = (i) => document.getElementById(i), s = q('sr-sum'
   await fixes(2);
   const arrCue = await E(() => window.__cues.find((c) => /arrived/.test(c[1])) || null);
   check('the arrival line is offered to the voice pack as its arrival line', !!arrCue && arrCue[1] === 'You have arrived at your destination.' && arrCue[2] === 'arrival', arrCue);
+  /* ---------- 7. the rider on the map: an arrow pointing where they are heading, with no line behind it ---------- */
+  await E(() => { __V.setTarget(null); const S = __V.S; S.members.set('r2', { user_id: 'r2', role: 'rider', status: 'synced', profile: { display_name: 'Rico' } }); });
+  // a short ride with a GPS jump in the middle (the kind that drew a long straight streak), and another rider moving too
+  const hop = [[32.6398, -116.9716], [32.6395, -116.9715], [32.6460, -116.9640], [32.6392, -116.9715], [32.6389, -116.9714]];
+  for (let i = 0; i < hop.length; i++) { await ctx.setGeolocation({ latitude: hop[i][0], longitude: hop[i][1] }); await E((k) => __V.S.positions.set('r2', { user_id: 'r2', lat: 32.6420 + k * 0.0003, lng: -116.9716, speed: 8, heading: 0, updated_at: new Date().toISOString() }), i); await pg.waitForTimeout(1300); }
+  await pg.waitForTimeout(3000);
+  const mk = await E(() => { const m = __V.S.map.map, e = document.querySelector('#map .me-mark'), cs = getComputedStyle(e), bf = getComputedStyle(e, '::before'), af = getComputedStyle(e, '::after'), rot = /rotateZ\(([-\d.]+)deg\)/.exec(e.style.transform), tr = m.getSource('ly-trail')._data.features || [];
+    return { w: parseFloat(cs.width), h: parseFloat(cs.height), radius: cs.borderRadius, body: cs.backgroundColor, shape: bf.clipPath, rim: bf.backgroundColor, fill: af.backgroundColor, turned: rot ? +rot[1] : null, heading: __V.S.me.heading, mine: tr.filter((f) => f.properties.color === '#2f8cff').length, others: tr.filter((f) => f.properties.color !== '#2f8cff').length, bread: m.getLayoutProperty('trail-line', 'visibility'), trailsOn: Layers.on.trails }; });
+  check('the rider is an arrow, not a dot: a pointed shape, lime with a dark rim, large enough to read on the tilted map', /^polygon\(50% 0(px)?, 100% 100%, 50% 76%, 0(px)? 100%\)$/.test(mk.shape) && mk.radius === '0px' && mk.w >= 44 && mk.h >= 54 && mk.fill === 'rgb(182, 214, 74)' && mk.rim === 'rgb(15, 26, 0)' && mk.body === 'rgba(0, 0, 0, 0)', mk);
+  check('it points the way the rider is heading (the map turns it to the GPS heading)', mk.turned != null && mk.heading != null && Math.abs((((mk.turned - mk.heading) % 360) + 540) % 360 - 180) < 3, { turned: mk.turned, heading: mk.heading });
+  check('no line is drawn behind the rider, even across a GPS jump: none of their own in RIDER TRAILS, and the old breadcrumb line is off', mk.mine === 0 && mk.bread === 'none' && mk.trailsOn, { mine: mk.mine, breadcrumb: mk.bread });
+  check('the other riders still leave their fading trail', mk.others >= 1, mk.others);
+  await pg.screenshot({ path: path.join(SHOTS, 'rider-arrow.png') });
   check('no page errors', errs.length === 0, errs); await b.close();
   if (results.includes(false)) process.exit(1);
 })().catch((e) => { console.log('FATAL', e.message.slice(0, 900)); process.exit(1); });

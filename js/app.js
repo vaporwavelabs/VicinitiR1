@@ -2287,7 +2287,10 @@
 
   /* ---------- map overlays + nearby places (OpenStreetMap) ---------- */
   const POI_TYPES = { fuel: ['⛽', 'Gas', 'nwr[amenity=fuel]'], food: ['🍔', 'Restaurants', 'nwr[amenity~"^(restaurant|fast_food)$"]'], market: ['🛒', 'Markets', 'nwr[shop~"^(supermarket|convenience|greengrocer)$"]'], coffee: ['☕', 'Coffee', 'nwr[amenity=cafe]'], moto: ['🏍️', 'Moto shops', 'nwr[shop=motorcycle]'] };
-  const OV = Object.assign({ riders: false, ring: true, route: true, trail: true, poi: false, radiusMi: 3 }, lsJSON('ovCfg', {}));
+  const OV = Object.assign({ riders: false, ring: true, route: true, trail: false, poi: false, radiusMi: 3 }, lsJSON('ovCfg', {}));
+  // The breadcrumb line behind the rider used to be on for everyone, and a phone that ever saved its overlay choices kept
+  // it on. It is now off unless the rider has switched it on themself since (ovTrailAsk).
+  if (!localStorage.getItem('ovTrailAsk')) OV.trail = false;
   OV.types = Object.assign({ fuel: true, food: true, market: true, coffee: false, moto: false }, OV.types || {});
   function saveOV() { localStorage.setItem('ovCfg', JSON.stringify(OV)); applyOV(); }
   function applyOV() {
@@ -2312,7 +2315,7 @@
     const c = e.target.closest('[data-poi]'); if (c) { OV.types[c.dataset.poi] = !OV.types[c.dataset.poi]; S.poiKey = null; saveOV(); renderOVSheet(); return; }
     const r = e.target.closest('[data-r]'); if (r) { OV.radiusMi = +r.dataset.r; S.poiKey = null; saveOV(); renderOVSheet(); }
   });
-  $('#ovsheet').addEventListener('change', (e) => { const k = e.target.dataset.ov; if (k) { OV[k] = e.target.checked; saveOV(); } });
+  $('#ovsheet').addEventListener('change', (e) => { const k = e.target.dataset.ov; if (k) { OV[k] = e.target.checked; if (k === 'trail') localStorage.setItem('ovTrailAsk', '1'); saveOV(); } });
   const poiMarks = [];
   function clearPois() { poiMarks.splice(0).forEach((m) => { try { m.remove(); } catch (_) {} }); S.poiKey = null; }
   const poiKind = (t) => t.amenity === 'fuel' ? 'fuel' : /^(restaurant|fast_food)$/.test(t.amenity || '') ? 'food' : t.amenity === 'cafe' ? 'coffee' : t.shop === 'motorcycle' ? 'moto' : 'market';

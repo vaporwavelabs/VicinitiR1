@@ -212,3 +212,13 @@ body.ui2 #sheet .seg.st-list button{flex-wrap:wrap;row-gap:3px}
 body.ui2 #sheet .seg.st-list button .vp-t{flex:1;min-width:0}
 body.ui2 #sheet .seg.st-list button .vp-d{flex-basis:100%;padding-left:32px;font:500 12.5px/1.35 'Exo 2',sans-serif;letter-spacing:.01em;color:#a3a3a3;text-transform:none}
 body.ui2 #sheet .seg.st-list button.on .vp-d{color:#d9e6b8}
+
+/* ===== the rider: an arrow pointing the way they are heading (it was a dot) =====
+   Lime with a dark rim, so it reads on the lime route, on a pale map and on a dark one. The map turns the marker to the
+   rider's heading; the arrow is drawn pointing up. Same in every map look. */
+body.ui2 #map .me-mark,body.ui2.hud-clay #map .me-mark{width:46px!important;height:58px!important;border:0!important;border-radius:0!important;background:none!important;box-sizing:border-box;position:relative;
+  filter:drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 3px 5px rgba(0,0,0,.45))!important}
+body.ui2 #map .me-mark::before,body.ui2 #map .me-mark::after{content:'';position:absolute;border:0;margin:0;-webkit-clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%);clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
+body.ui2 #map .me-mark::before{inset:0;background:var(--v-green-ink,#0f1a00)}
+body.ui2 #map .me-mark::after,body.ui2.hud-clay #map .me-mark::after{left:7px;right:7px;top:12px;bottom:6px;background:var(--v-green,#b6d64a)}
+body.ow-est #map .me-mark{opacity:.5;filter:grayscale(.6)!important}

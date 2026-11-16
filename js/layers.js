@@ -1,6 +1,7 @@
 /* ===== VICINITI map layers =====
    One LAYERS button on the right rail opens a panel of switches for:
-   - RIDER TRAILS: a fading line behind every rider for the last 15 minutes (leader green, you blue, others orange)
+   - RIDER TRAILS: a fading line behind every OTHER rider for the last 15 minutes (leader green, others orange).
+     The rider's own position has no line behind it: one GPS jump drew a long straight streak across the map.
    - GROUP SPREAD: a ring around the whole group, green / amber / red by how far the last rider is behind the leader,
      with a spoken warning when it turns red
    - ROAD CLOSURES & CHP: Caltrans lane/road closures and live CHP incidents (via /api/hazards)
@@ -73,8 +74,8 @@
   function trailData() {
     const F = [], lead = leader(), now = Date.now();
     for (const [id, t] of L.trails) {
-      if (t.length < 2) continue;
-      const color = id === meId() ? '#2f8cff' : id === lead ? '#b6d64a' : '#f08a24';
+      if (t.length < 2 || id === meId()) continue;   // never a line on the rider themself
+      const color = id === lead ? '#b6d64a' : '#f08a24';
       // three pieces so older track fades out
       const cuts = [now - TRAIL_MS, now - 10 * 60e3, now - 5 * 60e3, now + 1];
       for (let k = 0; k < 3; k++) {
@@ -314,7 +315,7 @@
   if (!host) rail.prepend(btn);
   const ROWS = [
     ['sat', 'SATELLITE', 'Photo map under the roads · Esri World Imagery'],
-    ['trails', 'RIDER TRAILS', 'The last 15 minutes behind every rider'],
+    ['trails', 'RIDER TRAILS', 'The last 15 minutes behind the other riders'],
     ['spread', 'GROUP SPREAD', 'Ring round the group · red past 1 mile'],
     ['fuel', 'FUEL RANGE', 'How far the lowest tank can still go'],
     ['pins', 'HAZARD PINS', 'Gravel, oil, animals… from your group'],
