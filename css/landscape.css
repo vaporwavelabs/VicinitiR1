@@ -87,3 +87,35 @@ body.ui2.u2-side #sos-menu .so-grid button{min-height:50px;padding:8px 10px}
 /* while the SOS menu is up the whole screen is dimmed; the tab (with the switch that closes it) stays on top */
 body.ui2.u2-side #sos-menu{right:0!important;padding-right:calc(var(--side-w,176px) + var(--sr) + 10px)}
 body.ui2.u2-side.sos-open #sheet{z-index:97}
+
+/* ===== v2 (the supplied sideways designs) =====
+   top left: search · top centre: directions · top right: the map buttons in a row (layers, 3D, orientation)
+   bottom right: the ride circle (js/orb.js: tap for the next view, swipe for the menu) · bottom centre: time and
+   distance left on one line. The bar's tab is gone; the menu still opens as the side panel on the right (HIDE closes it).
+   No picture button at the top right sideways: PROFILE is in the menu. */
+body.ui2.u2-side:not(.u2-typing) #sheet:not(.open){visibility:hidden!important;pointer-events:none!important}
+body.ui2.u2-side .u2-prof{display:none!important}
+body.ui2.u2-side #rail{top:calc(var(--safe-t) + 10px)!important;bottom:auto!important;right:calc(var(--side-full,0px) + var(--sr) + 12px)!important;gap:10px}
+body.ui2.u2-side #rail #rl-rc{display:none!important}
+body.ui2.u2-side #rail button{width:50px;height:50px}
+body.ui2.u2-side #gc-btn{top:calc(var(--safe-t) + 70px)!important;right:calc(var(--side-full,0px) + var(--sr) + 12px)!important}
+body.ui2.u2-side #gc-me{display:none!important}
+body.ui2.u2-side #recenter{left:calc(var(--sl) + 12px)!important;bottom:12px!important;transform:none!important}
+body.ui2.u2-side #sr-nav{width:min(500px,calc(100vw - var(--side-full,0px) - var(--sr) - var(--sl) - 330px))!important}
+body.ui2.u2-side #sim-bar,body.ui2.u2-side.sr-navon #sim-bar,body.ui2.u2-side.rd-on #sim-bar,body.ui2.u2-side.wv-holding #sim-bar{left:calc(var(--sl) + 72px)!important;right:auto!important;bottom:12px!important}
+/* the ride circle */
+#orb,#ls-eta{display:none}
+body.ui2.u2-side:not(.ui2-auth) #orb{display:flex;position:fixed;z-index:31;right:calc(var(--sr) + 14px);bottom:10px;flex-direction:column;align-items:center;gap:4px;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body.ui2.u2-side:not(.ui2-auth):has(#sheet.open) #orb,body.ui2.u2-side.sos-open #orb,body.ui2.u2-side.sr-open #orb{display:none}
+#orb svg{width:150px;height:150px;display:block;filter:drop-shadow(0 6px 16px rgba(0,0,0,.45));font-family:'Exo 2',sans-serif}
+#orb-cap{text-align:center;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85);font-family:'Exo 2',sans-serif;line-height:1.15}
+#orb-cap b{display:block;font:800 18px/1.15 'Exo 2',sans-serif;letter-spacing:.04em}
+#orb-cap small{display:block;font:700 12px/1.2 'Exo 2',sans-serif;letter-spacing:.08em}
+#orb:focus-visible svg{outline:3px solid #b6d64a;outline-offset:2px;border-radius:50%}
+/* time and distance left, one line, bottom centre */
+body.ui2.u2-side:not(.ui2-auth) #ls-eta:not([hidden]){display:block;position:fixed;z-index:30;left:var(--mid);transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);white-space:nowrap;
+  font:800 22px/1 'Exo 2',sans-serif;letter-spacing:.06em;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9);pointer-events:none}
+body.ui2.u2-side:has(#sheet.open) #ls-eta{display:none!important}
+body.ui2.u2-side #ow-chip{max-width:calc(100vw - var(--side-full,0px) - 360px)}
+/* while the SOS menu is up the tab with its switch shows again, so the switch that closes it is in reach */
+body.ui2.u2-side.sos-open:not(.u2-typing) #sheet:not(.open){visibility:visible!important;pointer-events:auto!important}

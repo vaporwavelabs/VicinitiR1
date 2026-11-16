@@ -162,6 +162,7 @@
       S.user = session?.user || null;
       // the voice the rider last chose is kept with their account (js/piper.js takes it when it is newer than this phone's)
       try { if (S.user && window.Piper && Piper.adopt) Piper.adopt(S.user.user_metadata && S.user.user_metadata.voice); } catch (_) {}
+      try { if (S.user && window.Search && Search.adoptPlaces) Search.adoptPlaces(S.user.user_metadata && S.user.user_metadata.places); } catch (_) {}   // saved places follow the account
       if (evt === 'PASSWORD_RECOVERY') { S.recovering = true; setTimeout(() => go('newpass'), 0); return; }
       if (evt === 'SIGNED_OUT') S.didLogin = false;
       setTimeout(async () => {

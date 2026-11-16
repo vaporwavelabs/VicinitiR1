@@ -338,7 +338,7 @@
     X.items = items; X.sel = -1; clearMarks();
     RES.innerHTML = items.map((it, i) => {
       const tags = [it.open === true ? `<u class='ok'>OPEN NOW</u>` : it.open === false ? `<u class='no'>CLOSED NOW</u>` : '', it.fuels ? `<u>${esc(it.fuels)}</u>` : '', it.updated ? `<u class='dim'>UPDATED ${it.updated}</u>` : ''].join('');
-      return `<div class='sr-row' role='listitem' data-i='${i}'><i>${it.icon}</i><span><b>${esc(it.name)}</b><small>${esc(it.sub || '')}</small>${tags ? `<small class='sr-tags'>${tags}</small>` : ''}</span><em>${it.d != null ? fmt(it.d) + (it.dir ? `<br><s>${it.dir}</s>` : '') : ''}</em><button type='button' data-go='${i}' aria-label='${X.picking ? 'Use' : 'Directions to'} ${esc(it.name)}'>${X.picking ? 'USE' : 'GO'}</button></div>`;
+      return `<div class='sr-row' role='listitem' data-i='${i}'><i>${it.icon}</i><span><b>${esc(it.name)}</b><small>${esc(it.sub || '')}</small>${tags ? `<small class='sr-tags'>${tags}</small>` : ''}</span><em>${it.d != null ? fmt(it.d) + (it.dir ? `<br><s>${it.dir}</s>` : '') : ''}</em>${X.picking ? '' : `<button type='button' class='sr-star${saved(it) ? ' on' : ''}' data-sv='${i}' aria-label='Save ${esc(it.name)} to your places' aria-pressed='${saved(it) ? 'true' : 'false'}'>${saved(it) ? '★' : '☆'}</button>`}<button type='button' data-go='${i}' aria-label='${X.picking ? 'Use' : 'Directions to'} ${esc(it.name)}'>${X.picking ? 'USE' : 'GO'}</button></div>`;
     }).join('') + (items.some((it) => it.kind === 'poi') ? `<div class='sr-src'>Place data © OpenStreetMap contributors${X.source ? ' · via ' + esc(X.source) : ''}</div>` : '');
     const m = S.map && S.map.map; if (!m || typeof maplibregl === 'undefined') return;
     items.forEach((it, i) => {
@@ -382,7 +382,7 @@
   }
   const sumMode = (o) => { sum.classList.toggle('sm-info', !!(o && o.info)); $('#sm-start').textContent = o && o.info ? 'GO' : 'START'; $('#sm-cancel').textContent = o && o.trip ? 'NOT NOW' : 'CANCEL'; $('#sm-cancel').hidden = !!(o && o.info); clearTimeout(X.sumT); };
   async function go(it) {
-    tap(); show(false); clearMarks(); X.items = []; RES.innerHTML = ''; setMode('addr'); Q.value = '';
+    recent(it); tap(); show(false); clearMarks(); X.items = []; RES.innerHTML = ''; setMode('addr'); Q.value = '';
     X.pending = it; sum.hidden = false; document.body.classList.add('sr-sumon'); sumMode(null);
     $('#sm-kick').textContent = it.kicker || 'DIRECTIONS TO'; rideBlock(null);
     if (V.rideTrip) V.rideTrip().then((t) => { if (X.pending === it) rideBlock(t, it); }).catch(() => {});
@@ -492,11 +492,11 @@
     X.open = v; pan.hidden = !v; document.body.classList.toggle('sr-open', v);
     if (!v && X.picking) endPick();
     if (!v && X.mode === 'layers') { try { window.dispatchEvent(new CustomEvent('viciniti:layers', { detail: false })); } catch (_) {} }
-    if (v) { setMode(X.mode); if (!keep && X.mode !== 'gas' && X.mode !== 'poi') setTimeout(() => Q.focus(), 60); } else Q.blur();
+    if (v) { setMode(X.mode); if (!Q.value.trim() && !X.items.length && X.mode === 'addr') mine(); if (!keep && X.mode !== 'gas' && X.mode !== 'poi') setTimeout(() => Q.focus(), 60); } else Q.blur();
   }
   const runPoi = () => (X.poi.length ? nearby(X.poi.map((k) => KINDS[k].q), 'No places of those kinds', '📍') : (setItems([]), msg('Pick at least one kind of place above.')));
   btn.onclick = () => { tap(); show(true); };
-  $('#sr-x').onclick = () => { tap(); if (X.picking && !Q.value && !X.items.length) return show(false); if (Q.value || X.items.length || X.mode !== 'addr') { X.busy++; Q.value = ''; setItems([]); setMode('addr'); RES.innerHTML = ''; Q.focus(); } else show(false); };
+  $('#sr-x').onclick = () => { tap(); if (X.picking && !Q.value && !X.items.length) return show(false); if (Q.value || X.items.length || X.mode !== 'addr') { X.busy++; Q.value = ''; setItems([]); setMode('addr'); RES.innerHTML = ''; mine(); Q.focus(); } else show(false); };
   $$('.sr-chips button', pan).forEach((b) => (b.onclick = () => {
     tap(); const k = b.dataset.k;
     if (X.mode === k) { X.busy++; setMode('addr'); setItems([]); RES.innerHTML = ''; return; }
@@ -515,8 +515,14 @@
   });
   // address mode searches as you type, once you pause
   let typeT = 0;
-  Q.addEventListener('input', () => { clearTimeout(typeT); if (X.mode === 'layers' && Q.value.trim()) setMode('addr'); if (X.mode !== 'addr') return; const q = Q.value.trim(); if (q.length < 3) return; typeT = setTimeout(() => { if (X.open && X.mode === 'addr' && Q.value.trim() === q) address(q, X.items.length > 0); }, 550); });
+  Q.addEventListener('input', () => { clearTimeout(typeT); if (!Q.value.trim() && X.mode === 'addr') { X.busy++; X.items = []; clearMarks(); return mine(); } if (X.mode === 'layers' && Q.value.trim()) setMode('addr'); if (X.mode !== 'addr') return; const q = Q.value.trim(); if (q.length < 3) return; typeT = setTimeout(() => { if (X.open && X.mode === 'addr' && Q.value.trim() === q) address(q, X.items.length > 0); }, 550); });
   RES.addEventListener('click', (e) => {
+    // your places: set / change HOME or WORK, save a recent one, remove one
+    const ms = e.target.closest('[data-mset]'); if (ms) { e.stopPropagation(); return setSlot(ms.dataset.mset); }
+    const mv = e.target.closest('[data-msave]'); if (mv) { e.stopPropagation(); tap(); const it = X.mineList[+mv.dataset.msave]; if (it) { addSaved(it); mine(); } return; }
+    const md = e.target.closest('[data-mdel]'); if (md) { e.stopPropagation(); tap(); const [k, i] = md.dataset.mdel.split(':'); if (k === 'home' || k === 'work') PL[k] = null; else PL[k].splice(+i, 1); storePlaces(); mine(); return; }
+    const mr = e.target.closest('[data-mi]'); if (mr) { const it = X.mineList[+mr.dataset.mi]; if (!it) return; if (it.empty) return X.picking ? null : setSlot(it.slot); if (X.picking) return donePick(it); return go(it); }
+    const sv = e.target.closest('[data-sv]'); if (sv) { e.stopPropagation(); tap(); const it = X.items[+sv.dataset.sv]; if (it) { if (saved(it)) removeSaved(it); else addSaved(it); const on = saved(it); sv.classList.toggle('on', on); sv.textContent = on ? '★' : '☆'; sv.setAttribute('aria-pressed', on ? 'true' : 'false'); } return; }
     if (X.picking) { const row = e.target.closest('.sr-row'); if (row) donePick(X.items[+row.dataset.i]); return; }
     const g = e.target.closest('[data-go]'); if (g) return go(X.items[+g.dataset.go]);
     const r = e.target.closest('.sr-row'); if (!r) return; tap(); const i = +r.dataset.i, it = X.items[i];
@@ -524,6 +530,42 @@
   });
   // tapping the map behind the panel closes it but leaves the markers up
   document.addEventListener('pointerdown', (e) => { if (X.open && !pan.contains(e.target) && !e.target.closest('.sr-mk') && e.target !== btn) show(false, true); }, true);
+  /* ---------- your places: HOME, WORK, saved places, recent destinations ----------
+     Shown when the search panel opens with nothing typed. HOME and WORK are set with SET (it searches an address);
+     the star on any result saves it; the last 8 places you headed for are listed under RECENT (a star saves one, ✕
+     forgets a saved one). Kept on this phone (srPlaces) and with the rider's account (user_metadata.places), so they
+     are there after a restart, an update, signing out and in, and on a new phone. */
+  const PL = (() => { let p = null; try { p = JSON.parse(localStorage.getItem('srPlaces') || 'null'); } catch (_) {} return Object.assign({ home: null, work: null, saved: [], recent: [], at: 0 }, p || {}); })();
+  const slim = (it) => ({ name: String(it.name || it.label || 'Place').slice(0, 80), sub: String(it.sub || it.addr || '').slice(0, 120), lat: +(+it.lat).toFixed(6), lng: +(+it.lng).toFixed(6) });
+  const okPlace = (it) => it && isFinite(+it.lat) && isFinite(+it.lng);
+  const same = (a, b) => a && b && Math.abs(a.lat - b.lat) < 0.0002 && Math.abs(a.lng - b.lng) < 0.0002;
+  const saved = (it) => okPlace(it) && PL.saved.some((p) => same(p, it));
+  function storePlaces() {
+    PL.at = Date.now(); try { localStorage.setItem('srPlaces', JSON.stringify(PL)); } catch (_) {}
+    try { if (S.user && !S.demo && V.sb && V.sb.auth) { S.user.user_metadata = Object.assign({}, S.user.user_metadata, { places: PL }); const c = V.sb; setTimeout(() => { try { c.auth.updateUser({ data: { places: PL } }).then(() => {}, () => {}); } catch (_) {} }, 0); } } catch (_) {}
+  }
+  // the account's copy, when it is newer than this phone's (a new phone, a cleared browser)
+  X.adoptPlaces = (p) => { if (!p || typeof p !== 'object' || !(+p.at > (+PL.at || 0))) return; for (const k of ['home', 'work']) PL[k] = okPlace(p[k]) ? slim(p[k]) : null; for (const k of ['saved', 'recent']) PL[k] = Array.isArray(p[k]) ? p[k].filter(okPlace).map(slim).slice(0, k === 'saved' ? 30 : 8) : []; PL.at = +p.at; try { localStorage.setItem('srPlaces', JSON.stringify(PL)); } catch (_) {} };
+  try { X.adoptPlaces(S.user && S.user.user_metadata && S.user.user_metadata.places); } catch (_) {}
+  function recent(it) { if (!okPlace(it) || it.kind === 'mine-empty') return; const p = slim(it); PL.recent = [p].concat(PL.recent.filter((x) => !same(x, p))).slice(0, 8); storePlaces(); }
+  function addSaved(it) { if (!okPlace(it) || saved(it)) return; PL.saved = [slim(it)].concat(PL.saved).slice(0, 30); storePlaces(); try { V.toast('Saved to your places', 1600); } catch (_) {} }
+  function removeSaved(it) { PL.saved = PL.saved.filter((p) => !same(p, it)); storePlaces(); }
+  X.places = () => JSON.parse(JSON.stringify(PL));
+  // set HOME or WORK: the same panel, searching an address, and the place tapped is kept
+  function setSlot(k) {
+    tap(); const nm = k === 'home' ? 'HOME' : 'WORK';
+    X.pick({ title: 'SET ' + nm + ': SEARCH AN ADDRESS', onPick: (p) => { if (!okPlace(p)) return; PL[k] = slim(p); storePlaces(); try { V.toast(nm + ' saved', 1600); } catch (_) {} setTimeout(() => show(true), 50); } });
+  }
+  function mine() {
+    const L = X.mineList = [], row = (it, icon, extra) => { const i = L.push(it) - 1; return `<div class='sr-mine${it.empty ? ' sr-unset' : ''}' role='listitem' data-mi='${i}'><i>${icon}</i><span><b>${esc(it.label || it.name)}</b><small>${esc(it.empty ? 'Tap to set' : it.sub || it.name)}</small></span>${extra || ''}</div>`; };
+    const slot = (k, icon, label) => { const p = PL[k]; return p ? row(Object.assign({ label, slot: k }, p), icon, `<button type='button' class='sr-mb' data-mset='${k}' aria-label='Change ${label}'>EDIT</button>`) : row({ label: 'Set ' + label.toLowerCase(), slot: k, empty: true, kind: 'mine-empty' }, icon); };
+    let h = `<div class='sr-h'>YOUR PLACES</div>` + slot('home', '🏠', 'Home') + slot('work', '💼', 'Work');
+    h += PL.saved.map((p, i) => row(p, '⭐', `<button type='button' class='sr-mb x' data-mdel='saved:${i}' aria-label='Remove ${esc(p.name)} from your places'>✕</button>`)).join('');
+    if (PL.recent.length) h += `<div class='sr-h'>RECENT</div>` + PL.recent.map((p) => { const i = L.length; return row(p, '🕘', saved(p) ? '' : `<button type='button' class='sr-mb star' data-msave='${i}' aria-label='Save ${esc(p.name)} to your places'>☆</button>`); }).join('');
+    RES.innerHTML = h;
+  }
+  X.mine = mine;
+
   /* ---------- picking a place for something else (the create-ride tiles): the same panel, the same search ----------
      Search.pick({ title, kinds, onPick }) opens the panel with the keyboard up. Typing searches addresses and places as
      usual; with `kinds`, GAS and POI list what is nearby. Tapping a result (or its marker) calls onPick(place) and closes. */

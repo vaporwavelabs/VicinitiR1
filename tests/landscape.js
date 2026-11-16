@@ -2,7 +2,7 @@
 // into a side panel and closes again. 956 x 370 is the owner's phone on its side with the browser bar showing.
 const H = require('./_phone.js'); const path = require('path'); const SHOTS = path.join(__dirname, 'shots');
 const results = []; const check = (name, ok, detail) => { results.push(!!ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  ' + JSON.stringify(detail) : '')); };
-const PARTS = [['sheet', '#sheet'], ['search', '#sr-btn'], ['prof', '.u2-prof'], ['chat', '#gc-btn'], ['rail', '#rail'], ['locate', '#gc-me'], ['nav', '#sr-nav'], ['stop', '#sr-stop'], ['sosw', '#u2-sosw'], ['grip', '#sh-grip']];
+const PARTS = [['sheet', '#sheet'], ['search', '#sr-btn'], ['prof', '.u2-prof'], ['chat', '#gc-btn'], ['rail', '#rail'], ['locate', '#gc-me'], ['nav', '#sr-nav'], ['stop', '#sr-stop'], ['sosw', '#u2-sosw'], ['grip', '#sh-grip'], ['orb', '#orb svg'], ['eta', '#ls-eta']];
 (async () => {
   const { b, ctx, pg, errs } = await H.open({ before: async (c) => { await c.addInitScript(() => { try { localStorage.setItem('crashDetect', '0'); } catch (_) {} }); } });
   const E = (f, a) => pg.evaluate(f, a);
@@ -31,42 +31,50 @@ const PARTS = [['sheet', '#sheet'], ['search', '#sr-btn'], ['prof', '.u2-prof'],
   const row = await E(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const d = r('#sr-dist'), n = r('#sr-name'), a = r('#sr-act'); return { sameRow: Math.abs((d.top + d.height / 2) - (a.top + (n.bottom - a.top) / 2)) < 12, dist: document.getElementById('sr-dist').textContent, act: document.getElementById('sr-act').textContent, name: document.getElementById('sr-name').textContent, then: document.getElementById('sr-then').innerText.replace(/\s+/g, ' ').trim(), cut: document.getElementById('sr-name').scrollWidth > document.getElementById('sr-name').clientWidth + 1 }; });
   check('it still reads distance, KEEP LEFT ON, the street name, then the next turn', row.sameRow && /FT|MI/.test(row.dist) && row.act === 'KEEP LEFT ON' && row.name === 'CAMINITO DE LA CRUZ' && !row.cut && row.then === 'THEN RIGHT TURN ON CAMINITO TRINIDAD', row);
   check('search is at the upper left', c.search[0] <= 14 && c.search[1] <= 12, c.search);
-  check('the menu is a tab on the right edge: speed, time left and the SOS switch, tucked in the bottom right corner', c.sheet[0] + c.sheet[2] === c.vw && c.sheet[2] === 176 && c.sheet[1] > c.vh * 0.35 && c.sheet[1] + c.sheet[3] <= c.vh && c.sosw && c.sosw[0] >= c.sheet[0] && (await E(() => /MENU/.test(getComputedStyle(document.getElementById('sh-grip'), '::after').content) && document.getElementById('sh-body').offsetHeight === 0)), { sheet: c.sheet, sosw: c.sosw });
-  check('profile and chat are top right; the map buttons sit in a row along the bottom beside the tab; locate is bottom left', c.prof[0] > c.vw - 70 && c.prof[1] <= 12 && c.chat[1] > c.prof[1] + 40 && c.rail[2] > c.rail[3] * 3 && c.rail[0] + c.rail[2] <= c.sheet[0] && c.rail[1] + c.rail[3] >= c.vh - 14 && c.locate[0] <= 14 && c.locate[1] + c.locate[3] >= c.vh - 14, { prof: c.prof, chat: c.chat, rail: c.rail, locate: c.locate });
-  check('nothing overlaps and nothing hangs off the screen', clashes(c, ALL).length === 0 && inside(c, ALL).length === 0, { clashes: clashes(c, ALL), off: inside(c, ALL) });
+  check('no bar and no picture button: the map buttons sit in a row at the top right (layers, 3D, orientation), chat under them', !c.prof && c.rail[2] > c.rail[3] * 2.5 && c.rail[1] <= 14 && c.rail[0] + c.rail[2] >= c.vw - 20 && (await E(() => getComputedStyle(document.getElementById('sheet')).visibility)) === 'hidden' && (await E(() => getComputedStyle(document.getElementById('rl-rc')).display)) === 'none' && c.chat[1] > c.rail[1] + c.rail[3] && !c.locate, { rail: c.rail, chat: c.chat });
+  check('the ride circle is in the bottom right corner; time and distance left are on one line at the bottom centre', c.orb && c.orb[0] + c.orb[2] >= c.vw - 24 && c.orb[1] + c.orb[3] >= c.vh - 70 && c.orb[2] >= 140 && c.eta && Math.abs(c.eta[0] + c.eta[2] / 2 - c.vw / 2) <= 4 && c.eta[1] + c.eta[3] >= c.vh - 14 && c.eta[3] <= 30 && /^\d+ MIN · [\d.]+ (MI|FT) · \d{1,2}:\d\d (AM|PM)$/.test(await E(() => document.getElementById('ls-eta').textContent)), { orb: c.orb, eta: c.eta });
+  const ALL2 = ['search', 'chat', 'rail', 'nav', 'orb', 'eta'];
+  check('nothing overlaps and nothing hangs off the screen', clashes(c, ALL2).length === 0 && inside(c, ALL2).length === 0, { clashes: clashes(c, ALL2), off: inside(c, ALL2) });
   { const n = await E(() => { const r = (e) => { if (!e || e.hidden || getComputedStyle(e).display === 'none') return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
       const ch = document.getElementById('ow-chip'); ch.hidden = false; if (!ch.textContent.trim()) ch.textContent = 'LIVE LINK DOWN · UPDATING EVERY 6 s'; ch.classList.add('ow-warn');
-      return { chip: r(ch), me: r(document.querySelector('#map .me-mark')), nav: r(document.getElementById('sr-nav')), rail: r(document.getElementById('rail')), sheet: r(document.getElementById('sheet')) }; });
-    check('a "live link down" notice sits just under the directions, clear of the rider\'s arrow, the map buttons and the tab', n.chip && n.me && n.chip[1] >= n.nav[1] + n.nav[3] && n.chip[1] <= n.nav[1] + n.nav[3] + 24 && !hit(n.chip, n.me) && !hit(n.chip, n.rail) && !hit(n.chip, n.sheet), n); }
-  let bad = await taps(['#sr-btn', '#sr-stop', '.u2-prof', '#gc-btn', '#rl-ov', '#rl-pov', '#rl-ori', '#rl-rc', '#gc-me', '#u2-sosw', '#sh-grip']);
+      return { chip: r(ch), me: r(document.querySelector('#map .me-mark')), nav: r(document.getElementById('sr-nav')), rail: r(document.getElementById('rail')), orb: r(document.querySelector('#orb svg')) }; });
+    check('a "live link down" notice sits just under the directions, clear of the rider\'s arrow, the map buttons and the circle', n.chip && n.me && n.chip[1] >= n.nav[1] + n.nav[3] && n.chip[1] <= n.nav[1] + n.nav[3] + 24 && !hit(n.chip, n.me) && !hit(n.chip, n.rail) && !hit(n.chip, n.orb), n); }
+  let bad = await taps(['#sr-btn', '#sr-stop', '#gc-btn', '#rl-ov', '#rl-pov', '#rl-ori', '#orb']);
   check('every button can be tapped', bad.length === 0, bad);
   await pg.screenshot({ path: path.join(SHOTS, 'landscape-closed.png') });
 
-  /* ---------- open the tab ---------- */
-  await pg.tap('#sh-grip'); await pg.waitForTimeout(900);
+  /* ---------- the circle: tap for the next view ---------- */
+  const views = []; for (let k = 0; k < 4; k++) { views.push(await E(() => Orb.mode + ':' + document.getElementById('orb-cap').innerText.replace(/\n+/g, ' '))); await pg.tap('#orb'); await pg.waitForTimeout(250); }
+  check('tapping the circle steps through speed, compass, leader (with the distance to the leader) and the group radius (riders in it)', views.length === 4 && /^speed:$/.test(views[0]) && /^compass:(N|NE|E|SE|S|SW|W|NW) \d+° \d+ MPH$/.test(views[1]) && /^leader:(\d+ FT TO \w+|YOU ARE LEADING)$/.test(views[2]) && /^radius:\d IN RADIUS/.test(views[3]) && (await E(() => Orb.mode)) === 'speed', views);
+  check('the view chosen is kept on the phone', (await E(() => { Orb.next(); return localStorage.getItem('orbMode'); })) === 'compass');
+  await E(() => { Orb.mode = 'speed'; Orb.draw(); });
+
+  /* ---------- swipe the circle: the menu ---------- */
+  { const ob = await E(() => { const r = document.getElementById('orb').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 60]; });
+    await E(([x, y]) => { const o = document.getElementById('orb'), ev = (t, X) => o.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: X, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true })); ev('pointerdown', x); ev('pointermove', x - 15); ev('pointermove', x - 60); ev('pointerup', x - 60); }, ob); }
+  await pg.waitForTimeout(900);
   const o = await geo();
-  check('tapping the tab opens the menu as a side panel down the right edge, the height of the screen', o.state === 'open' && o.sheet[0] + o.sheet[2] === o.vw && o.sheet[2] >= 360 && o.sheet[1] <= 10 && o.sheet[3] >= o.vh - 20 && (await E(() => { const e = document.querySelector('#btn-riders'), r = e && e.getBoundingClientRect(); return document.getElementById('sh-body').offsetHeight > 150 && !!r && r.width > 0 && /HIDE/.test(getComputedStyle(document.getElementById('sh-grip'), '::after').content); })), o.sheet);
-  check('the directions move over to the middle of the map that is still showing; profile, chat and the map buttons step left of the panel', o.nav[0] + o.nav[2] <= o.sheet[0] - 50 && Math.abs(o.nav[0] + o.nav[2] / 2 - o.sheet[0] / 2) <= 4 && o.prof[0] + o.prof[2] <= o.sheet[0] && o.chat[0] + o.chat[2] <= o.sheet[0] && o.rail[0] + o.rail[2] <= o.sheet[0], { nav: o.nav, prof: o.prof, rail: o.rail, sheet: o.sheet });
-  check('still nothing overlaps or hangs off the screen', clashes(o, ALL).length === 0 && inside(o, ALL).length === 0, { clashes: clashes(o, ALL), off: inside(o, ALL) });
-  bad = await taps(['#sr-btn', '#sr-stop', '.u2-prof', '#gc-btn', '#rl-ov', '#rl-rc', '#gc-me', '#u2-sosw', '#sh-grip', '#btn-riders']);
+    check('swiping the circle opens the menu as a side panel down the right edge, the height of the screen (SOS and PROFILE inside)', o.state === 'open' && o.sheet[0] + o.sheet[2] === o.vw && o.sheet[2] >= 360 && o.sheet[1] <= 10 && o.sheet[3] >= o.vh - 20 && (!o.orb || o.orb[2] === 0) && o.sosw && (await E(() => { const e = document.querySelector('#btn-riders'), r = e && e.getBoundingClientRect(), pf = [...document.querySelectorAll('#sh-body button')].some((b) => /PROFILE/.test(b.textContent) && b.offsetParent); return document.getElementById('sh-body').offsetHeight > 150 && !!r && r.width > 0 && pf && /HIDE/.test(getComputedStyle(document.getElementById('sh-grip'), '::after').content); })), o.sheet);
+  check('the directions move over to the middle of the map that is still showing; the map buttons step left of the panel', o.nav[0] + o.nav[2] <= o.sheet[0] - 50 && Math.abs(o.nav[0] + o.nav[2] / 2 - o.sheet[0] / 2) <= 4 && o.rail[0] + o.rail[2] <= o.sheet[0], { nav: o.nav, rail: o.rail, sheet: o.sheet });
+  bad = await taps(['#sr-btn', '#sr-stop', '#gc-btn', '#rl-ov', '#u2-sosw', '#sh-grip', '#btn-riders']);
   check('every button can still be tapped, and the menu scrolls', bad.length === 0 && (await E(() => { const B = document.getElementById('sh-body'); return B.scrollHeight > B.clientHeight; })), bad);
   // a camera move asked for with no room on the right gets the panel's width added (read back from the map itself)
   const pad = await E(() => { const m = __V.S.map.map; __V.S.camFree = true; m.easeTo({ center: [-116.9716, 32.6401], padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 0 }); return { right: Math.round(m.getPadding().right), w: UI2.sideW() }; });
   await pg.screenshot({ path: path.join(SHOTS, 'landscape-open.png') });
   await pg.tap('#sh-grip'); await pg.waitForTimeout(800);
   const c2 = await geo();
-  check('tapping it again closes it back to the tab', c2.state === 'peek' && c2.sheet[2] === 176 && Math.abs(c2.nav[0] + c2.nav[2] / 2 - c2.vw / 2) <= 4, c2.sheet);
+  check('HIDE closes it: the circle is back', c2.state === 'peek' && c2.orb && c2.orb[2] >= 140 && Math.abs(c2.nav[0] + c2.nav[2] / 2 - c2.vw / 2) <= 4, { sheet: c2.sheet, orb: c2.orb });
 
   /* ---------- the other things that open ---------- */
-  await pg.tap('#u2-sosw'); await pg.waitForTimeout(700);
+  await E(() => UI2.setState('open')); await pg.waitForTimeout(700); await pg.tap('#u2-sosw'); await pg.waitForTimeout(700);
   const s = await geo([['c1', '#sos-menu .so-911'], ['c2', '#sos-menu .so-less'], ['sheet', '#sheet'], ['sosw', '#u2-sosw'], ['knob', '#so-knob']]);
   bad = await taps(['#so-knob', '[data-so=lost]', '[data-so=wait]', '[data-so=mech]', '[data-so=contact]', '#u2-sosw']);
   check('the SOS menu fits sideways: the 911 slide and the four options side by side, all on screen, the switch still in reach', s.c1 && s.c2 && s.c1[1] >= 0 && s.c2[1] >= 0 && s.c1[1] + s.c1[3] <= s.vh && s.c2[1] + s.c2[3] <= s.vh && s.c2[0] >= s.c1[0] + s.c1[2] && s.c2[0] + s.c2[2] <= s.sheet[0] && bad.length === 0, { c1: s.c1, c2: s.c2, bad });
   await pg.screenshot({ path: path.join(SHOTS, 'landscape-sos.png') });
-  await pg.tap('#u2-sosw'); await pg.waitForTimeout(500);
+  await pg.tap('#u2-sosw'); await pg.waitForTimeout(500); await E(() => UI2.setState('peek')); await pg.waitForTimeout(600);
   await pg.tap('#sr-btn'); await pg.waitForTimeout(700);
   const sp = await geo([['pan', '#sr-pan'], ['sheet', '#sheet'], ['q', '#sr-q']]);
-  check('search opens as a column on the left, on screen, clear of the tab', sp.pan && sp.pan[0] <= 12 && sp.pan[1] + sp.pan[3] <= sp.vh && sp.pan[0] + sp.pan[2] < sp.sheet[0] && sp.q, sp.pan);
+  check('search opens as a column on the left, on screen, with your places (home, work) listed', sp.pan && sp.pan[0] <= 12 && sp.pan[1] + sp.pan[3] <= sp.vh && sp.pan[0] + sp.pan[2] < sp.vw - 160 && sp.q && /YOUR PLACES/.test(await E(() => document.getElementById('sr-res').innerText)), sp.pan);
   await E(() => { document.activeElement && document.activeElement.blur(); Search.pick && 0; document.getElementById('sr-x').click(); }); await pg.waitForTimeout(600);
   await E(() => { if (window.Search && document.body.classList.contains('sr-open')) document.getElementById('sr-x').click(); __V.go('settings'); }); await pg.waitForTimeout(900);
   const st = await geo([['sheet', '#sheet'], ['x', '#u2-x'], ['body', '#sh-body']]);

@@ -106,6 +106,25 @@ large type ("LEFT TURN ON" / "OLYMPIC PARKWAY"). Both come from `js/navicon.js` 
 Olympic Parkway.", "Prepare for a left turn on Olympic Parkway." at 500 feet, "Left turn now." at the turn. `js/nav.js`
 decides when to speak.
 
+## Phone held sideways (ride view)
+
+`css/landscape.css`, `js/orb.js`. Search at the top left, the directions at the top centre, the map buttons in a row at
+the top right (layers, 3D, orientation; chat under them in a group ride). No bar and no picture button: the
+**ride circle** sits in the bottom right corner and the time and distance left sit on one line at the bottom centre
+("4 MIN · 0.7 MI · 1:00 PM").
+
+- **Tap the circle** for the next view: SPEED (and the line just ridden), COMPASS (heading), LEADER (an arrow to the
+  leader and how far), GROUP RADIUS (the riders inside it, the leader in orange). LEADER and RADIUS only in a group
+  ride. The view is kept on the phone (`orbMode`).
+- **Swipe the circle** to open the menu as a side panel (PROFILE, SOS switch, everything else); HIDE closes it. While the
+  SOS menu is up the tab with the SOS switch shows so it can be turned off.
+
+## Your places (search)
+
+Opening search with nothing typed lists **Home**, **Work**, your saved places and **Recent** (the last 8 places you
+headed for). SET (or EDIT) Home and Work searches an address; the star on any result saves it; ✕ removes a saved one.
+Kept on the phone (`srPlaces`) and with the rider's account (`user_metadata.places`).
+
 ## Profile card
 
 The rider's profile is a card (`js/profile.js`, `css/profile.css`): a colour cover with the social links and the

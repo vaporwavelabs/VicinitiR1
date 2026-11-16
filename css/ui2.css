@@ -222,9 +222,7 @@ body.ui2 #map .me-mark::before,body.ui2 #map .me-mark::after{content:'';position
 body.ui2 #map .me-mark::before{inset:0;background:var(--v-green-ink,#0f1a00)}
 body.ui2 #map .me-mark::after,body.ui2.hud-clay #map .me-mark::after{left:7px;right:7px;top:12px;bottom:6px;background:var(--v-green,#b6d64a)}
 body.ow-est #map .me-mark{opacity:.5;filter:grayscale(.6)!important}
-/* home shortcuts: MY RIDES, MAPS on the first row; SPEEDO, VOICE, SETTINGS on the second */
-body.ui2 .keys.h-short{grid-template-columns:repeat(6,minmax(0,1fr))}
-body.ui2 .keys.h-short>:nth-child(-n+2){grid-column:span 3}
-body.ui2 .keys.h-short>:nth-child(n+3){grid-column:span 2}
+/* home shortcuts: MY RIDES, MAPS, PROFILE on the first row; SPEEDO, VOICE, SETTINGS on the second */
+body.ui2 .keys.h-short{grid-template-columns:repeat(3,minmax(0,1fr))}
 /* the panel under the bar (roll call, ride stats…) is hidden while it has nothing in it */
 #vpanel:has(> .vbody:empty):has(> .launch[hidden]){display:none!important}

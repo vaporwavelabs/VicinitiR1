@@ -158,3 +158,23 @@ body.ui2.sr-sumon #sr-btn,body.ui2.sr-sumon .u2-prof{display:none!important}
 @keyframes af-out{to{opacity:0}}
 body.ui2.u2-tall #arr-fx,body.sr-open #arr-fx,body.sr-sumon #arr-fx{display:none!important}
 @media (prefers-reduced-motion:reduce){#arr-fx.go .af-flag.l,#arr-fx.go .af-flag.r,#arr-fx.go .af-flag i{animation:none}#arr-fx.go .af-line{animation:none;transform:none}}
+
+/* your places (HOME, WORK, saved, recent) and the save star on results */
+#sr-res .sr-h{font:800 11.5px/1 'Exo 2',sans-serif;letter-spacing:.18em;color:#8e8e93;padding:12px 8px 6px}
+.sr-mine.sr-unset b{color:#b6d64a}
+.sr-mb{flex:none;min-width:44px;height:40px;border-radius:12px;border:1px solid #2c2c2e;background:#141416;color:#d1d1d6;font:800 12px/1 'Exo 2',sans-serif;letter-spacing:.1em;padding:0 10px;cursor:pointer}
+.sr-mb.star,.sr-mb.x{font-size:18px;letter-spacing:0}
+.sr-star{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:none;color:#8e8e93;font-size:22px;line-height:1;cursor:pointer;padding:0}
+.sr-star.on{color:#ffd23c}
+#sr-pan #sr-res .sr-mb{background:#1c1c1e!important;color:#e5e5ea!important;border:1px solid #333!important;box-shadow:none!important;width:auto;min-width:48px;height:40px;border-radius:12px!important;font:800 12px/1 'Exo 2',sans-serif;letter-spacing:.1em;padding:0 12px}
+#sr-pan #sr-res .sr-mb.star,#sr-pan #sr-res .sr-mb.x{font-size:17px;letter-spacing:0;padding:0}
+#sr-pan #sr-res .sr-star{background:none!important;border:0!important;box-shadow:none!important;color:#8e8e93!important;width:40px;min-width:40px;padding:0;font-size:22px}
+#sr-pan #sr-res .sr-star.on{color:#ffd23c!important}
+#sr-pan .sr-mine{display:flex;align-items:center;gap:10px;padding:9px 6px;border-radius:14px;cursor:pointer}
+#sr-pan .sr-mine.on{background:#1a1a1c}
+#sr-pan .sr-mine>i{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#1a1a1c;font-style:normal;font-size:18px}
+#sr-pan .sr-mine.on>i{background:#2c2c2e}
+#sr-pan .sr-mine>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#sr-pan .sr-mine b{font:700 16px 'Exo 2',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sr-pan .sr-mine small{font:500 13.5px 'Exo 2',sans-serif;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sr-pan .sr-mine small:empty{display:none}
