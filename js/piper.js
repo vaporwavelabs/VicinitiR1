@@ -159,7 +159,7 @@
   async function sayLine(line, o, crit, alive, it) {
     if (P.model() && !crit) {
       const must = !!(it && /^(turn|arrive|reroute)$/.test(it.o.pre || ''));
-      const src = await ttsGet(line, must ? 2500 : 8000); if (!alive()) return;
+      urgent++; let src = null; try { src = await ttsGet(line, must ? 3500 : 9000); } finally { urgent--; } if (!alive()) return;
       if (src) {
         const pre = o.pre && Vo && Vo.sfx ? Vo.sfx(o.pre) : 0; if (pre) await wait(pre * 1000); if (!alive()) return;
         P.said.push(P.pack + ': ' + line); if (P.said.length > 40) P.said.shift();
@@ -260,7 +260,10 @@
   }
   // fetch lines ahead of time, a few at once, so they play the instant they are needed (and with no signal later)
   let preQ = [], preN = 0;
-  function prePump() { while (preN < 3 && preQ.length) { const t = preQ.shift(); preN++; ttsGet(t).then(() => {}, () => {}).then(() => { preN--; prePump(); }); } }
+  // one line at a time: a burst would make the host start several copies of the service at once (each takes seconds to
+  // load the voice), and a line that is needed NOW would wait behind them. It also stands aside while such a line is fetched.
+  let urgent = 0;
+  function prePump() { if (urgent > 0) return void setTimeout(prePump, 400); while (preN < 1 && preQ.length) { const t = preQ.shift(); preN++; ttsGet(t).then(() => {}, () => {}).then(() => { preN--; prePump(); }); } }
   P.prefetch = (lines) => { if (!P.model() || navigator.onLine === false) return 0; let n = 0; for (const x of lines || []) { const t = ttsText(x); if (t && !ttsMem.has(P.model() + '|' + t) && !preQ.includes(t)) { preQ.push(t); n++; } } if (preQ.length > 120) preQ = preQ.slice(-120); prePump(); return n; };
   // what every ride needs at once: the countdown, the turn calls with no street name, the standard announcements
   const WARM = ['3', '2', '1', 'Go', '5', '4', '10', 'Ready. Slide to start the ride.', 'Ride started', 'Systems online.', 'Left turn now.', 'Right turn now.', 'Keep left now.', 'Keep right now.', 'Slight left now.', 'Slight right now.',
