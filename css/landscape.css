@@ -1,0 +1,86 @@
+/* ===== PHONE HELD SIDEWAYS (landscape, short and wide) =====
+   js/ui2.js adds body.u2-side when the screen is wider than tall and under 560px high, and sets
+     --side-w     how wide the menu is right now (the closed tab, or the open panel)
+     --side-full  the same when it is OPEN, 0 when closed (the closed tab only takes the bottom right corner)
+   Layout:
+     top centre   the directions (compact: arrow, distance, action and street on one row)
+     top left     search
+     top right    profile, chat (they step left when the menu is open)
+     right edge   the MENU: a tab that opens into a side panel and closes again
+     bottom       locate (left), practice-run controls, the map buttons in a row (right, beside the tab)
+   Portrait and desktop are untouched: every rule here needs body.u2-side. */
+body.ui2.u2-side{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--mid:calc((100vw - var(--side-full,0px) - var(--sr) + var(--sl)) / 2)}
+
+/* ---------- the menu: a tab on the right edge ---------- */
+body.ui2.u2-side:not(.u2-typing) #sheet{left:auto!important;right:var(--sr)!important;top:auto!important;bottom:10px!important;width:var(--side-w,176px)!important;height:auto!important;max-height:calc(var(--app-h,100vh) - 20px);
+  border-radius:22px 0 0 22px!important;padding-bottom:0!important;transition:width .26s cubic-bezier(.2,.8,.2,1)!important;box-shadow:-10px 0 34px rgba(0,0,0,.28)}
+body.ui2.u2-side:not(.u2-typing) #sheet.open{top:8px!important;bottom:8px!important;height:auto!important}
+body.ui2.u2-side #sheet:not(.open) #sh-body,body.ui2.u2-side #sheet:not(.open) #cw-foot{display:none!important}
+/* the handle says what a tap does */
+body.ui2.u2-side #sh-grip{height:34px;justify-content:flex-start;padding:0 14px;gap:0;cursor:pointer}
+body.ui2.u2-side #sh-grip i{display:none}
+body.ui2.u2-side #sh-grip::after,body.ui2.u2-side.u2-live[data-scr=ride] #sh-grip::after{content:'◂  MENU'!important;font:800 11.5px/1 'Exo 2',sans-serif;letter-spacing:.2em;color:#b5b5b5}
+body.ui2.u2-side #sheet.open #sh-grip::after,body.ui2.u2-side.u2-live[data-scr=ride] #sheet.open #sh-grip::after{content:'HIDE  ▸'!important}
+/* closed: speed, time left and the SOS switch stacked in the tab */
+body.ui2.u2-side #sheet:not(.open) #sh-head{padding:0 14px 12px}
+body.ui2.u2-side #sheet:not(.open) .u2h{display:grid;grid-template-columns:auto 1fr;align-items:end;gap:2px 8px;min-height:0}
+body.ui2.u2-side #sheet:not(.open) .u2spd{font-size:42px;min-width:0;text-align:left;line-height:.95}
+body.ui2.u2-side #sheet:not(.open) .u2u{margin:0 0 5px 0;align-self:end}
+body.ui2.u2-side #sheet:not(.open) .u2meta{grid-column:1 / -1;margin-top:5px}
+body.ui2.u2-side #sheet:not(.open) .u2meta b{font-size:16.5px;letter-spacing:.1em}
+body.ui2.u2-side #sheet:not(.open) .u2meta small{font-size:11.5px;letter-spacing:.06em}
+body.ui2.u2-side #sheet:not(.open) .u2h>button{grid-column:1 / -1;justify-self:start;margin-top:9px}
+body.ui2.u2-side #sheet:not(.open) .u2h>.u2pill{justify-self:stretch;text-align:center}
+/* open: a side panel the height of the screen */
+body.ui2.u2-side #sheet.open #sh-body{flex:1;min-height:0}
+
+/* ---------- top: search left, directions centre, profile and chat right ---------- */
+body.ui2.u2-side #sr-btn,body.ui2.u2-side.sr-navon #sr-btn,body.ui2.u2-side.u2-live #sr-btn{left:calc(var(--sl) + 12px)!important;top:calc(var(--safe-t) + 10px)!important}
+body.ui2.u2-side .u2-prof,body.ui2.u2-side.sr-navon .u2-prof{right:calc(var(--side-full,0px) + var(--sr) + 12px)!important;top:calc(var(--safe-t) + 10px)!important;transition:right .26s cubic-bezier(.2,.8,.2,1)}
+body.ui2.u2-side #gc-btn{right:calc(var(--side-full,0px) + var(--sr) + 12px)!important;top:calc(var(--safe-t) + 66px)!important;transition:right .26s cubic-bezier(.2,.8,.2,1)}
+body.ui2.u2-side #sr-nav{left:var(--mid)!important;right:auto!important;transform:translateX(-50%);top:calc(var(--safe-t) + 6px)!important;width:min(470px,calc(100vw - var(--side-full,0px) - var(--sr) - var(--sl) - 144px))!important;border-radius:18px}
+body.ui2.u2-side #sr-nav .sr-now{padding:8px 52px 7px 12px;gap:10px}
+body.ui2.u2-side #sr-nav .sr-arrow,body.ui2.u2-side #sr-nav .sr-arrow svg{width:44px;height:44px}
+body.ui2.u2-side #sr-nav .sr-nt{flex-direction:row;align-items:center;gap:12px}
+body.ui2.u2-side #sr-nav #sr-dist{flex:none;font-size:24px;white-space:nowrap}
+body.ui2.u2-side #sr-nav #sr-ins{flex:1;font-size:20px;line-height:1.1}
+body.ui2.u2-side #sr-nav #sr-act{font-size:11px;letter-spacing:.1em}
+body.ui2.u2-side #sr-nav #sr-name{-webkit-line-clamp:1;display:block;white-space:nowrap;text-overflow:ellipsis}
+body.ui2.u2-side #sr-nav .sr-then{padding:5px 14px;font-size:11px;gap:6px}
+body.ui2.u2-side #sr-nav .sr-then b{font-size:14.5px}
+body.ui2.u2-side #sr-nav .sr-then svg{width:18px;height:18px}
+body.ui2.u2-side #sr-nav #sr-stop{width:34px;height:34px;right:8px;top:8px;font-size:15px}
+
+/* ---------- bottom: locate left, the map buttons in a row beside the tab ---------- */
+body.ui2.u2-side #rail{flex-direction:row!important;right:calc(var(--side-w,176px) + var(--sr) + 12px)!important;bottom:10px!important;top:auto!important;left:auto!important;display:flex!important;opacity:1!important;pointer-events:auto!important;transition:right .26s cubic-bezier(.2,.8,.2,1)}
+body.ui2.u2-side #rail button{width:46px;height:46px}
+body.ui2.u2-side #gc-me{left:calc(var(--sl) + 12px)!important;bottom:10px!important;display:grid}
+body.ui2.u2-side #recenter{left:var(--mid)!important;bottom:66px!important;display:block}
+body.ui2.u2-side #gc-nav,body.ui2.u2-side #rd-chips{left:calc(var(--sl) + 72px)!important;bottom:10px!important}
+body.ui2.u2-side #u2-credit{left:calc(var(--sl) + 12px)!important;bottom:62px!important}
+body.ui2.u2-side #sim-bar,body.ui2.u2-side.sr-navon #sim-bar,body.ui2.u2-side.rd-on #sim-bar,body.ui2.u2-side.wv-holding #sim-bar{top:auto!important;bottom:13px!important;left:calc(var(--sl) + 72px)!important;right:calc(var(--side-w,176px) + var(--sr) + 232px)!important;display:flex}
+body.ui2.u2-side #ow-chip{left:var(--mid)!important;top:auto!important;bottom:64px!important;margin-top:0!important;max-width:calc(100vw - var(--side-full,0px) - 180px)}
+
+/* ---------- panels and cards: a column on the left, as tall as the screen allows ---------- */
+body.ui2.u2-side #sr-pan,body.ui2.u2-side #gc-pan{left:calc(var(--sl) + 8px)!important;right:auto!important;top:calc(var(--safe-t) + 8px)!important;width:min(440px,56vw)!important;max-width:none!important;max-height:calc(var(--app-h,100vh) - 16px)!important}
+body.ui2.u2-side #sr-sum{left:calc(var(--sl) + 8px)!important;right:auto!important;top:calc(var(--safe-t) + 8px)!important;width:min(400px,50vw)!important;max-width:none!important;max-height:calc(var(--app-h,100vh) - 16px);overflow:auto;padding:12px 14px 12px}
+body.ui2.u2-side #sr-sum #sm-time{font-size:32px}
+body.ui2.u2-side #sr-sum .sm-keys{margin-top:8px}
+body.ui2.u2-side #sr-sum .sm-keys button{padding:12px 10px}
+body.ui2.u2-side #sr-sum #sm-ride ol{max-height:74px}
+body.ui2.u2-side #gc-ban{left:var(--mid)!important;right:auto!important;transform:translateX(-50%);width:min(440px,calc(100vw - var(--side-full,0px) - 150px))!important}
+body.ui2.u2-side #cd-ask{left:calc(var(--sl) + 72px)!important;right:auto!important;width:300px;top:calc(var(--safe-t) + 8px)!important}
+body.ui2.u2-side.sr-navon #cd-ask{top:calc(var(--safe-t) + var(--nav-h,90px) + 14px)!important}
+body.ui2.u2-side #rd-cap{left:var(--mid)!important;right:auto!important;transform:translateX(-50%);max-width:320px;top:calc(var(--safe-t) + 6px)}
+body.ui2.u2-side #radial{left:0!important;right:var(--side-full,0px)!important;bottom:0!important}
+body.ui2.u2-side #arr-fx{right:var(--side-full,0px);top:calc(var(--safe-t) + var(--nav-h,0px) + 8px)}
+body.ui2.u2-side #arr-fx .af-flags{height:64px}body.ui2.u2-side #arr-fx .af-flag{height:64px}body.ui2.u2-side #arr-fx .af-line{top:64px;height:20px}body.ui2.u2-side #arr-fx b{margin-top:26px;font-size:18px}
+
+/* SOS menu: the two cards side by side over the map, the tab (with the switch) still in reach on the right */
+body.ui2.u2-side #sos-menu{left:0!important;right:calc(var(--side-w,176px) + var(--sr))!important;top:0!important;bottom:0!important;width:auto!important;flex-direction:row;align-items:flex-end;justify-content:center;gap:10px;padding:10px;background:rgba(0,0,0,.72)}
+body.ui2.u2-side #sos-menu .so-card{flex:1;max-width:350px;padding:12px;gap:8px}
+body.ui2.u2-side #sos-menu .so-track{height:60px}body.ui2.u2-side #sos-menu .so-knob{height:50px;width:108px}
+body.ui2.u2-side #sos-menu .so-grid button{min-height:50px;padding:8px 10px}
+/* while the SOS menu is up the whole screen is dimmed; the tab (with the switch that closes it) stays on top */
+body.ui2.u2-side #sos-menu{right:0!important;padding-right:calc(var(--side-w,176px) + var(--sr) + 10px)}
+body.ui2.u2-side.sos-open #sheet{z-index:97}

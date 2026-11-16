@@ -123,19 +123,33 @@
   // Settings: VOICE & LANGUAGE at the top jumps straight to the voice choices further down
   document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('#set-voice')) return; tap(); const h = $('#st-voice-h'); if (!h) return; const top = h.getBoundingClientRect().top - B.getBoundingClientRect().top + B.scrollTop - 8; try { B.scrollTo({ top, behavior: 'smooth' }); } catch (_) { B.scrollTop = top; } });
   const fitH = () => { if (U.screen === 'create') return halfH(); if (isPop()) return popH(); const a = $('.screen.active', B); const ch = a ? a.scrollHeight + 24 : 0; return Math.min(fullH(), peekH() + Math.max(120, ch)); };
+  /* PHONE HELD SIDEWAYS (wider than tall, under 560px high): the directions sit top centre, search top left, and this bar
+     becomes a tab on the right edge that opens into a side panel and closes again. css/landscape.css draws it
+     (body.u2-side); here is only the state: whether we are sideways, and how wide the tab or panel is right now. */
+  const sideMQ = window.matchMedia ? window.matchMedia('(orientation: landscape) and (max-height: 560px) and (min-width: 560px)') : null;
+  const isSide = U.isSide = () => !!(sideMQ && sideMQ.matches) && !document.body.classList.contains('ui2-auth');
+  const SIDE_TAB = 176;
+  const sideW = U.sideW = () => (U.state === 'peek' ? SIDE_TAB : Math.min(isPop() ? 430 : 380, Math.round(window.innerWidth * 0.5)));
+  function applySide() {
+    const on = isSide(); document.body.classList.toggle('u2-side', on);
+    root.style.setProperty('--side-w', (on ? sideW() : 0) + 'px'); root.style.setProperty('--side-full', (on && U.state !== 'peek' ? sideW() : 0) + 'px');
+    return on;
+  }
+  if (sideMQ) { const ch = () => setTimeout(() => { fit(); typeH(); setState(U.state, false); try { S.map && S.map.resize && S.map.resize(); } catch (_) {} }, 60); if (sideMQ.addEventListener) sideMQ.addEventListener('change', ch); else if (sideMQ.addListener) sideMQ.addListener(ch); }
   function applyH(h, anim) {
-    h = Math.round(h);
+    h = Math.round(h); const side = applySide();
     sh.style.transition = anim ? 'height .34s cubic-bezier(.2,.8,.2,1)' : 'none';
     sh.style.height = h + 'px';
     document.documentElement.style.setProperty('--sh-h', h + 'px');
-    document.body.classList.toggle('u2-tall', h > VH() * 0.62); document.body.classList.toggle('u2-pop', isPop() && h > VH() * 0.62);
+    // sideways the menu is beside the map, not over it: nothing is "tall", and nothing has to step aside
+    document.body.classList.toggle('u2-tall', !side && h > VH() * 0.62); document.body.classList.toggle('u2-pop', !side && isPop() && h > VH() * 0.62);
     tight(h);
   }
   // short screen with the sheet up: the side buttons would run into the top ones (profile, chat), so they step aside
   function tight(h) {
     h = h == null ? sh.offsetHeight : h;
     const navOn = document.body.classList.contains('sr-navon'), top = (navOn ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 120) + 8 : 0) + 126;
-    document.body.classList.toggle('u2-tight', VH() - h - 14 - (rail.offsetHeight || 240) < top);
+    document.body.classList.toggle('u2-tight', !isSide() && VH() - h - 14 - (rail.offsetHeight || 240) < top);
   }
   function setState(st, anim) {
     if (U.screen === 'create') st = 'open';   // the wizard does not collapse: its tiles and button stay on screen
@@ -149,7 +163,8 @@
   function refreshMenu() { try { const b = $('#btn-menu'); if (b) b.click(); } catch (_) {} }
   let drag = null;
   const down = (e) => { if (e.target.closest('button,input,a,select,textarea,label')) return; drag = { y: e.clientY, h: sh.offsetHeight, t: Date.now(), moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} };
-  const move = (e) => { if (!drag || U.screen === 'create') return; const dy = drag.y - e.clientY; if (Math.abs(dy) > 6) drag.moved = true; if (drag.moved) applyH(Math.min(isPop() ? popH() : fullH(), Math.max(peekH(), drag.h + dy)), false); };
+  // (sideways the tab opens and closes with a tap, so a drag does nothing)
+  const move = (e) => { if (!drag || U.screen === 'create' || isSide()) return; const dy = drag.y - e.clientY; if (Math.abs(dy) > 6) drag.moved = true; if (drag.moved) applyH(Math.min(isPop() ? popH() : fullH(), Math.max(peekH(), drag.h + dy)), false); };
   const up = (e) => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return toggle(); const v = (d.y - e.clientY) / Math.max(1, Date.now() - d.t), h = sh.offsetHeight; let st; if (v > 0.45) st = 'open'; else if (v < -0.45) st = 'peek'; else st = h > (peekH() + fitH()) / 2 ? 'open' : 'peek'; setState(st); };
   [G, H].forEach((el) => { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { if (drag) { drag = null; setState(U.state); } }); });
   const refit = () => { fit(); typeH(); setState(U.state, false); };
@@ -182,7 +197,10 @@
   function wrap() {
     const m = S.map && S.map.map; if (!m || m.__u2) return; m.__u2 = 1;
     const ease = m.easeTo.bind(m);
-    m.easeTo = function (o, ...r) { if (o && o.bearing !== undefined && !o.u2raw) o = Object.assign({}, o, { bearing: U.headUp ? ((S.me && S.me.heading) || 0) : 0 }); return ease(o, ...r); };
+    m.easeTo = function (o, ...r) { if (o && o.bearing !== undefined && !o.u2raw) o = Object.assign({}, o, { bearing: U.headUp ? ((S.me && S.me.heading) || 0) : 0 });
+      // sideways with the panel open: the rider stays in the middle of the map that is still showing
+      if (o && o.padding && isSide() && U.state !== 'peek') o = Object.assign({}, o, { padding: Object.assign({}, o.padding, { right: (o.padding.right || 0) + sideW() }) });
+      return ease(o, ...r); };
     m.on('rotate', comp); comp();
     m.on('dragstart', (e) => { if (U.orbit && e && e.originalEvent) { U.orbit = false; syncRail(); } });
     const hud = () => { try { S.map.setHud(S.hudTheme); } catch (_) {} };
@@ -279,7 +297,7 @@
       U.ob = ((U.ob == null ? m.getBearing() : U.ob) + ORBIT_DPS * dt + 360) % 360;
       // glide the centre toward the rider so it stays smooth while they move
       const k = 1 - Math.exp(-dt * 3), c = U.oc || [S.me.lng, S.me.lat]; U.oc = [c[0] + (S.me.lng - c[0]) * k, c[1] + (S.me.lat - c[1]) * k];
-      try { m.jumpTo({ center: U.oc, bearing: U.ob, pitch: 55, zoom: 16.6, padding: { top: 0, bottom: Math.round(sh.offsetHeight * 0.9), left: 0, right: 0 } }); } catch (_) {}
+      try { m.jumpTo({ center: U.oc, bearing: U.ob, pitch: 55, zoom: 16.6, padding: { top: 0, bottom: isSide() ? 0 : Math.round(sh.offsetHeight * 0.9), left: 0, right: 0 } }); } catch (_) {}
     }
     requestAnimationFrame(orbitLoop);
   }
@@ -287,7 +305,7 @@
     if (U.orbit === on) return; U.orbit = on; if (!on) return;
     const m = S.map && S.map.map; S.camFocus = null; S.camFree = true; U.ob = null; U.ot = 0; U.oc = S.me ? [S.me.lng, S.me.lat] : null; U.orbitAt = performance.now() + 750;
     try { if (m && m.getLayer('buildings-3d')) m.setLayoutProperty('buildings-3d', 'visibility', 'visible'); } catch (_) {}
-    try { if (m && S.me) m.easeTo({ center: [S.me.lng, S.me.lat], pitch: 55, zoom: 16.6, bearing: m.getBearing(), padding: { top: 0, bottom: Math.round(sh.offsetHeight * 0.9), left: 0, right: 0 }, duration: 700, u2raw: true }); } catch (_) {}
+    try { if (m && S.me) m.easeTo({ center: [S.me.lng, S.me.lat], pitch: 55, zoom: 16.6, bearing: m.getBearing(), padding: { top: 0, bottom: isSide() ? 0 : Math.round(sh.offsetHeight * 0.9), left: 0, right: 0 }, duration: 700, u2raw: true }); } catch (_) {}
     requestAnimationFrame(orbitLoop);
   }
   U.setOrbit = setOrbit;

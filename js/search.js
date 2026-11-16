@@ -369,6 +369,8 @@
   function restoreMapRoute() {
     try { const T = S.target; if (T && S.nav) { S.map.setRoute(S.nav.rt.geometry); S.map.setTarget(T.lat, T.lng, String(T.label || 'TARGET').toUpperCase().slice(0, 24)); } else { S.map.setTarget(null); S.map.setRoute((S.ride && S.ride.route_geojson && S.ride.route_geojson.geometry) || null); } } catch (_) {}
   }
+  // room round the route so the summary card does not cover it: under the card upright, beside it when the phone is sideways
+  const fitPad = () => (window.UI2 && UI2.isSide && UI2.isSide() ? { top: 40, bottom: 60, left: sum.offsetWidth + 50, right: (UI2.sideW ? UI2.sideW() : 176) + 40 } : { top: sum.offsetHeight + 60, bottom: 150, left: 50, right: 70 });
   /* the ride's own plan under the leg: start, stops and finish, with the whole trip's distance and time */
   const DOT = { s: 'S', e: 'E' };
   function rideBlock(t, cur) {
@@ -395,7 +397,7 @@
     try {
       S.map.setRoute(rt.geometry); S.map.setTarget(it.lat, it.lng, String(it.name).toUpperCase().slice(0, 24));
       const b = new maplibregl.LngLatBounds(); rt.geometry.coordinates.forEach((c) => b.extend(c)); S.camFree = true;
-      S.map.map.fitBounds(b, { padding: { top: sum.offsetHeight + 60, bottom: 150, left: 50, right: 70 }, duration: 800, maxZoom: 16, pitch: 0, bearing: 0 });
+      S.map.map.fitBounds(b, { padding: fitPad(), duration: 800, maxZoom: 16, pitch: 0, bearing: 0 });
     } catch (_) {}
   }
   function closeSum(restore) { clearTimeout(X.sumT); X.pending = null; sum.hidden = true; document.body.classList.remove('sr-sumon'); if (restore) { restoreMapRoute(); S.camFree = false; try { V.applyCam(true); } catch (_) {} } }
@@ -411,7 +413,7 @@
     $('#sm-time').textContent = mins(t.duration); $('#sm-dist').textContent = fmt(t.distance) + ' · ' + (stops ? stops + (stops === 1 ? ' STOP' : ' STOPS') : 'NO STOPS');
     $('#sm-via').textContent = o.info ? 'Directions are running.' : 'First leg: ' + nx.label; rideBlock(t, o.info ? null : nx);
     if (o.info) X.sumT = setTimeout(() => { if (X.pending === it) closeSum(false); }, 9000);
-    else { try { S.map.setRoute({ type: 'LineString', coordinates: t.coords }); const b = new maplibregl.LngLatBounds(); t.coords.forEach((c) => b.extend(c)); S.camFree = true; S.map.map.fitBounds(b, { padding: { top: sum.offsetHeight + 60, bottom: 150, left: 50, right: 70 }, duration: 800, maxZoom: 16, pitch: 0, bearing: 0 }); } catch (_) {} }
+    else { try { S.map.setRoute({ type: 'LineString', coordinates: t.coords }); const b = new maplibregl.LngLatBounds(); t.coords.forEach((c) => b.extend(c)); S.camFree = true; S.map.map.fitBounds(b, { padding: fitPad(), duration: 800, maxZoom: 16, pitch: 0, bearing: 0 }); } catch (_) {} }
     return true;
   };
   X.preview = (it) => go(it);

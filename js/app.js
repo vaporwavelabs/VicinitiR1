@@ -638,7 +638,9 @@
   }
   const pvMap = () => (S.map && S.map.map && typeof maplibregl !== 'undefined' ? S.map.map : null);
   const pvVH = () => (window.UI2 && window.UI2.vh ? window.UI2.vh() : window.innerHeight);
-  const pvPad = () => ({ top: 84, bottom: Math.min(pvVH() * 0.6, ($('#sheet') ? $('#sheet').offsetHeight : pvVH() * 0.5)) + 24, left: 78, right: 82 });
+  const pvPad = () => (window.UI2 && UI2.isSide && UI2.isSide()
+    ? { top: 50, bottom: 50, left: 70, right: ($('#sheet') ? $('#sheet').offsetWidth : 380) + 70 }   // phone sideways: the tiles are a panel on the right
+    : { top: 84, bottom: Math.min(pvVH() * 0.6, ($('#sheet') ? $('#sheet').offsetHeight : pvVH() * 0.5)) + 24, left: 78, right: 82 });
   function pvLine(m, coords) {
     try {
       if (!m.getSource('cw-route')) {
