@@ -60,9 +60,8 @@
   const rcMode = (n) => n === 'rollcall' && !!S.ride && !S.solo;
   function head(n) {
     if (n === 'home' || n === 'ride' || rcMode(n)) {
-      H.innerHTML = `<div class='u2h'><b class='u2spd' id='u2-spd'>--</b><span class='u2u' id='u2-u'>${unit()}</span><div class='u2meta'><b id='u2-t'></b><small id='u2-s'></small></div>` + (n === 'home' ? `<button type='button' class='u2pill' id='u2-go'>RIDE</button>` : `<button type='button' class='u2sos' id='u2-sosw' role='switch' aria-checked='false' aria-label='SOS menu'><span>SOS</span><i></i></button>`) + `</div>`;
-      // home: RIDE opens the menu. In a ride the button is the SOS switch; the menu opens by pulling the bar up or tapping it.
-      const g = $('#u2-go'); if (g) g.onclick = () => toggle();
+      H.innerHTML = `<div class='u2h'><b class='u2spd' id='u2-spd'>--</b><span class='u2u' id='u2-u'>${unit()}</span><div class='u2meta'><b id='u2-t'></b><small id='u2-s'></small></div>` + (n === 'home' ? '' : `<button type='button' class='u2sos' id='u2-sosw' role='switch' aria-checked='false' aria-label='SOS menu'><span>SOS</span><i></i></button>`) + `</div>`;
+      // the menu opens by tapping the bar or pulling it up (the RIDE button that did the same is gone). In a ride the button is the SOS switch.
       const sw = $('#u2-sosw'); if (sw) { sw.onclick = () => { tap(); if (window.Sos) window.Sos.toggle(); else { const b = $('#btn-sos'); if (b) b.click(); } }; if (window.Sos) window.Sos.paint(); }
     } else {
       H.innerHTML = `<div class='u2h u2g'><b class='u2ttl'>${TTL[n] || String(n).toUpperCase()}</b><button type='button' class='u2x' id='u2-x' aria-label='Close'>✕</button></div>`;
@@ -121,6 +120,7 @@
   const POP = ['settings', 'profile', 'rides', 'maps', 'join', 'riders', 'groups', 'end'];
   const isPop = U.isPop = () => POP.includes(U.screen), popH = () => Math.round(VH() * 0.9);
   // Settings: VOICE & LANGUAGE at the top jumps straight to the voice choices further down
+  document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('#h-voice')) return; try { V.go('settings'); } catch (_) { return; } setTimeout(() => { const b = document.getElementById('set-voice'); if (b) b.click(); }, 450); });
   document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('#set-voice')) return; tap(); const h = $('#st-voice-h'); if (!h) return; const top = h.getBoundingClientRect().top - B.getBoundingClientRect().top + B.scrollTop - 8; try { B.scrollTo({ top, behavior: 'smooth' }); } catch (_) { B.scrollTop = top; } });
   const fitH = () => { if (U.screen === 'create') return halfH(); if (isPop()) return popH(); const a = $('.screen.active', B); const ch = a ? a.scrollHeight + 24 : 0; return Math.min(fullH(), peekH() + Math.max(120, ch)); };
   /* PHONE HELD SIDEWAYS (wider than tall, under 560px high): the directions sit top centre, search top left, and this bar

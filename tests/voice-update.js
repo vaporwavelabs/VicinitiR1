@@ -45,7 +45,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   /* ================= menus pop out; the voice choices are a readable list ================= */
   const o = await H.open({ h: 753 }); const pg2 = o.pg, E2 = (f, x) => pg2.evaluate(f, x);
   const geo = () => E2(() => { const r = (q) => { const e = document.querySelector(q); if (!e) return null; const x = e.getBoundingClientRect(); return [Math.round(x.left), Math.round(x.top), Math.round(x.width), Math.round(x.height)]; }; return { scr: UI2.screen, st: UI2.state, sheet: r('#sheet'), body: r('#sh-body'), vh: UI2.vh(), pop: document.body.classList.contains('u2-pop'), dim: getComputedStyle(document.getElementById('mapwrap'), '::after').backgroundColor, x: r('#u2-x') }; });
-  await pg2.tap('#u2-go'); await pg2.waitForTimeout(500); await pg2.tap('[data-screen=home] [data-go=settings]'); await pg2.waitForTimeout(900);
+  await pg2.evaluate(() => UI2.setState('open')); await pg2.waitForTimeout(500); await pg2.tap('[data-screen=home] [data-go=settings]'); await pg2.waitForTimeout(900);
   const g1 = await geo(), xTap = await H.tappable(pg2, '#u2-x');
   check('SETTINGS pops out over most of the screen (nine tenths), with the map dimmed in a strip above and the ✕ in reach', g1.scr === 'settings' && g1.pop && Math.abs(g1.sheet[3] - Math.round(g1.vh * 0.9)) <= 2 && g1.sheet[1] + g1.sheet[3] === g1.vh && g1.body[3] > g1.vh * 0.7 && /rgba\(0, 0, 0, 0\.4/.test(g1.dim) && xTap.ok, g1);
   await pg2.tap('#set-voice'); await pg2.waitForTimeout(900);

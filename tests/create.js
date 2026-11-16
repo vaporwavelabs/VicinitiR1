@@ -16,7 +16,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   const shot = (n) => pg.screenshot({ path: path.join(SHOTS, n + '.png') });
 
   /* ---------- opening ---------- */
-  await pg.tap('#u2-go'); await pg.waitForTimeout(500); await pg.tap('[data-screen=home] [data-go=create]'); await pg.waitForTimeout(900);
+  await pg.evaluate(() => UI2.setState('open')); await pg.waitForTimeout(500); await pg.tap('[data-screen=home] [data-go=create]'); await pg.waitForTimeout(900);
   const s1 = await st();
   check('CREATE RIDE opens in the bottom half of the screen: the sheet starts halfway up', s1.scr === 'create' && s1.sheetTop === Math.round(s1.vh / 2) && s1.sheetH === Math.round(s1.vh / 2), s1);
   check('one tile at a time, 1 of 7, and the Next button is there but dim (not green) while the tile is empty', s1.tiles === 1 && s1.step === 1 && s1.name === '1 OF 7 · NAME' && s1.next === 'Next' && !s1.ready && s1.nextBg !== 'rgb(182, 214, 74)', s1);
@@ -169,7 +169,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   const f0 = await fitInfo();
   check('the app is one box exactly as tall as the visible screen, anchored at the top; the page itself cannot scroll', f0.fit && f0.appH === '664px' && f0.body[0] === 0 && f0.body[1] === 664 && f0.pos === 'absolute' && !f0.scrolls && f0.sheet[1] === 664 && f0.map[0] === 0 && f0.map[1] === 664, f0);
   check('every "fixed" piece is placed inside that box, not against the browser window (so a browser that mis-places fixed layers after the keyboard cannot move them)', f0.holds, f0.pos);
-  await pg.tap('#u2-go'); await pg.waitForTimeout(500); await pg.tap('[data-screen=home] [data-go=create]'); await pg.waitForTimeout(900);
+  await pg.evaluate(() => UI2.setState('open')); await pg.waitForTimeout(500); await pg.tap('[data-screen=home] [data-go=create]'); await pg.waitForTimeout(900);
   await pg.tap('#cr-name'); await pg.waitForTimeout(400); await pg.keyboard.type('Fit');
   // what an iPhone browser does after the keyboard: it claims the tall screen (toolbars tucked away) while its toolbars are showing
   await pg.setViewportSize({ width: 390, height: 778 }); await pg.waitForTimeout(500);

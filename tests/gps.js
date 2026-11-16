@@ -47,7 +47,7 @@ const path = require('path');
   await pg.evaluate(() => document.getElementById('btn-just-ride').click()); await pg.waitForTimeout(5000);
   const r = (q) => pg.evaluate((s) => { const e = document.querySelector(s), b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), shown: getComputedStyle(e).display !== 'none' }; }, q);
   const pos = { sw: await r('#u2-sosw'), sr: await r('#sr-btn'), head: await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' ')), inBar: await pg.evaluate(() => !!document.querySelector('#sh-head #u2-sosw')), round: await pg.evaluate(() => !!document.getElementById('u2-sos')), meKept: await pg.evaluate(() => !!(__V.S.me && __V.S.me.lat)) };
-  check('outside a ride there is no SOS switch (the button says RIDE) and search is at the top', !before.sw && before.go === 'RIDE' && before.srTop === 12, before);
+  check('outside a ride there is no SOS switch and no RIDE button (tapping the bar opens the menu), and search is at the top', !before.sw && before.go === undefined && before.srTop === 12, before);
   check('in a ride the black bar has the SOS switch where MENU was; the round SOS button is gone and search keeps the top left corner', pos.sw.shown && pos.inBar && pos.sw.l > 250 && pos.sw.h >= 44 && !pos.round && pos.sr.l === 12 && pos.sr.t === 12 && /SOS/.test(pos.head) && !/MENU/.test(pos.head), pos);
   check('the rider\'s position carries over when the ride starts (no blank marker)', pos.meKept);
   await pg.screenshot({ path: path.join(__dirname, 'shots', 'sos-top.png') });

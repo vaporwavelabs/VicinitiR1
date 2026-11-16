@@ -49,7 +49,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   check('home: speed uses the dot-matrix font', (await pg.evaluate(() => getComputedStyle(document.getElementById('u2-spd')).fontFamily)).includes('Doto') && boot.doto !== undefined);
   check('map look defaults to WHITE 3D', (await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.hud(), __V.S.map.map.getPaintProperty('bg', 'background-color')])).join() === 'clay,clay,#c8c8c6');
 
-  await pg.click('#u2-go'); await pg.waitForTimeout(700);
+  await pg.click('#sh-head'); await pg.waitForTimeout(700);
   const opened = await st(pg);
   const tiles = await pg.evaluate(() => ['[data-go=create]', '[data-go=join]', '#btn-just-ride', '[data-go=rides]', '[data-go=maps]', '[data-go=settings]'].map((q) => { const e = document.querySelector('#sh-body [data-screen=home] ' + q); if (!e) return q + ':missing'; const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom <= innerHeight + 1 ? 'ok' : q + ':offscreen'; }));
   check('RIDE button expands the sheet with Create / Join / Just Ride / My Rides / Maps / Settings', opened.state === 'open' && tiles.every((t) => t === 'ok'), tiles);
@@ -66,9 +66,9 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
     }
     await pg.click(xs); await pg.waitForTimeout(500);
     check(`X on ${s} returns to home`, (await st(pg)).scr === 'home');
-    await pg.evaluate(() => { if (UI2.state === 'peek') document.getElementById('u2-go').click(); }); await pg.waitForTimeout(500);
+    await pg.evaluate(() => { if (UI2.state === 'peek') UI2.toggle(); }); await pg.waitForTimeout(500);
   }
-  await pg.evaluate(() => { if (UI2.state !== 'peek') document.getElementById('u2-go').click(); }); await pg.waitForTimeout(500);
+  await pg.evaluate(() => { if (UI2.state !== 'peek') UI2.toggle(); }); await pg.waitForTimeout(500);
   await pg.click('.u2-prof'); await pg.waitForTimeout(700);
   // Signed out, the app sends the profile button to the welcome screen; the signed-in case is checked in the demo ride.
   check('profile button, signed out, goes to sign-in', (await st(pg)).scr === 'login' && (await st(pg)).auth);
@@ -188,7 +188,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
     await pg.evaluate(() => __V.go('home')); await pg.waitForTimeout(5000);
     const railPeek = await pg.evaluate(() => { const rl = document.getElementById('rail').getBoundingClientRect(), pf = document.querySelector('.u2-prof').getBoundingClientRect(); return rl.top > pf.bottom && rl.right <= innerWidth; });
     check(`${vp.width}x${vp.height}: rail fully visible above the collapsed sheet`, railPeek);
-    await pg.click('#u2-go'); await pg.waitForTimeout(800);
+    await pg.click('#sh-head'); await pg.waitForTimeout(800);
     const r = await pg.evaluate(() => { const sh = document.getElementById('sheet').getBoundingClientRect(), rl = document.getElementById('rail').getBoundingClientRect(); const cut = Array.from(document.querySelectorAll('#sh-body [data-screen=home] button')).filter((b) => { const q = b.getBoundingClientRect(); return q.width > 0 && (q.right > innerWidth + 1 || q.left < -1); }).length; return { overflowX: document.documentElement.scrollWidth > innerWidth, sheetTop: Math.round(sh.top), sheetBottom: Math.round(sh.bottom), railInView: (rl.top >= 0 && rl.right <= innerWidth) || getComputedStyle(document.getElementById('rail')).opacity === '0' /* hidden by design under a tall sheet */, cut }; });
     check(`${vp.width}x${vp.height}: layout fits, nothing cut off`, !r.overflowX && r.sheetTop >= 0 && r.sheetBottom === vp.height && r.railInView && r.cut === 0 && errs.length === 0, r);
     await pg.screenshot({ path: `${SHOTS}/full-${vp.width}.png` });
