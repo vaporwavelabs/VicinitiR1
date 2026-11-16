@@ -120,8 +120,7 @@
   const POP = ['settings', 'profile', 'rides', 'maps', 'join', 'riders', 'groups', 'end'];
   const isPop = U.isPop = () => POP.includes(U.screen), popH = () => Math.round(VH() * 0.9);
   // Settings: VOICE & LANGUAGE at the top jumps straight to the voice choices further down
-  document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('#h-voice')) return; try { V.go('settings'); } catch (_) { return; } setTimeout(() => { const b = document.getElementById('set-voice'); if (b) b.click(); }, 450); });
-  document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('#set-voice')) return; tap(); const h = $('#st-voice-h'); if (!h) return; const top = h.getBoundingClientRect().top - B.getBoundingClientRect().top + B.scrollTop - 8; try { B.scrollTo({ top, behavior: 'smooth' }); } catch (_) { B.scrollTop = top; } });
+  document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('#h-voice')) return; try { V.go('settings'); } catch (_) { return; } tap(); setTimeout(() => { const h = $('#st-voice-h'); if (!h) return; const top = h.getBoundingClientRect().top - B.getBoundingClientRect().top + B.scrollTop - 8; try { B.scrollTo({ top, behavior: 'smooth' }); } catch (_) { B.scrollTop = top; } }, 450); });
   const fitH = () => { if (U.screen === 'create') return halfH(); if (isPop()) return popH(); const a = $('.screen.active', B); const ch = a ? a.scrollHeight + 24 : 0; return Math.min(fullH(), peekH() + Math.max(120, ch)); };
   /* PHONE HELD SIDEWAYS (wider than tall, under 560px high): the directions sit top centre, search top left, and this bar
      becomes a tab on the right edge that opens into a side panel and closes again. css/landscape.css draws it
