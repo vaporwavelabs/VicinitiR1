@@ -97,7 +97,7 @@
   function rideLog() {
     if (!localStorage.getItem('rideLogV')) {
       const out = [];
-      for (const r of lsJ('soloRides', [])) if (r && r.meters > 0) out.push({ at: +new Date(r.at) || Date.now(), m: Math.round(r.meters), name: 'Solo ride', solo: 1, t: thin(r.track) });
+      for (const r of lsJ('soloRides', [])) if (r && r.meters > 0) out.push({ at: +new Date(r.at) || Date.now(), m: Math.round(r.meters), name: 'Solo ride', solo: 1, s: Math.round(r.secs || 0) || undefined, v: r.avgMps ? +(+r.avgMps).toFixed(2) : undefined, t: thin(r.track) });
       for (const h of lsJ('rideHistory', [])) if (h && h.meters > 0) out.push({ at: +new Date(h.at) || Date.now(), m: Math.round(h.meters), name: h.name || 'Group ride' });
       out.sort((a, b) => b.at - a.at); lsS('rideLog', out.slice(0, 200)); try { localStorage.setItem('rideLogV', '1'); } catch (_) {}
     }
@@ -118,9 +118,12 @@
   // js/app.js calls this when a ride ends
   C.logRide = (r) => {
     if (!r || !(r.meters > 30)) return;
-    const log = rideLog(); log.unshift({ at: Date.now(), m: Math.round(r.meters), name: String(r.name || (r.solo ? 'Solo ride' : 'Group ride')).slice(0, 60), solo: r.solo ? 1 : 0, lead: r.lead ? 1 : 0, t: thin(r.track) });
+    const log = rideLog(); log.unshift({ at: Date.now(), m: Math.round(r.meters), name: String(r.name || (r.solo ? 'Solo ride' : 'Group ride')).slice(0, 60), solo: r.solo ? 1 : 0, lead: r.lead ? 1 : 0, s: Math.round(r.secs || 0) || undefined, v: r.avg > 0 ? +(+r.avg).toFixed(2) : undefined, g: r.gain > 0 ? Math.round(r.gain) : undefined, t: thin(r.track) });
     log.forEach((x, i) => { if (i >= 12) delete x.t; }); lsS('rideLog', log.slice(0, 200)); syncStats();
   };
+  // a note on one ride (kept on this phone, with the ride)
+  C.note = (i, text) => { const log = rideLog(); if (!log[i]) return; const t = String(text || '').slice(0, 280).trim(); if (t) log[i].note = t; else delete log[i].note; lsS('rideLog', log); };
+  C.sel = 0;   // which ride page 3 shows (the newest, until one is tapped on page 2)
   const MI = 1609.344, km = () => S.units === 'kmh';
   const distNum = (m) => { const v = km() ? m / 1000 : m / MI; return v < 10 ? (Math.round(v * 10) / 10).toString() : String(Math.round(v)); };
   // accolades: earned from the totals (gold), the next ones to earn shown greyed
@@ -154,6 +157,71 @@
   }
   const dateOf = (at) => { try { return new Date(at).toLocaleDateString('en-US', { month: 'short', day: '2-digit' }); } catch (_) { return ''; } };
 
+  /* ---------- page 3: one ride ---------- */
+  const fmtDist = (m) => (km() ? (m / 1000).toFixed(1) + ' km' : (m / MI).toFixed(1) + ' mi');
+  const fmtDur = (s) => (s ? Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm' : '—');
+  const fmtSpd = (v) => (v ? (km() ? (v * 3.6).toFixed(1) + ' km/h' : (v * 2.23694).toFixed(1) + ' mph') : '—');
+  const fmtEl = (g) => (g ? (km() ? Math.round(g).toLocaleString('en-US') + ' m' : Math.round(g * 3.28084).toLocaleString('en-US') + ' ft') : '—');
+  const SI = {
+    dist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/></svg>',
+    time: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    speed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-5"/></svg>',
+    elev: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 20 9 8l4 6 3-4 6 10z"/></svg>'
+  };
+  // where to share: three sites take a link and text on the web; the rest go through the phone's own share sheet with a picture of the ride
+  const SHARE = [
+    ['facebook', 'Facebook', '#1877f2', '<path fill="#fff" d="M13.6 22v-8.2h2.8l.45-3.3H13.6V8.4c0-.95.28-1.6 1.66-1.6h1.76V3.86c-.3-.04-1.36-.13-2.58-.13-2.56 0-4.3 1.56-4.3 4.42v2.35H7.2v3.3h2.94V22z"/>'],
+    ['x', 'X', '#000', '<path fill="#fff" d="M17.8 3h3.1l-6.8 7.8 8 10.2h-6.3l-4.9-6.4L5.3 21H2.2l7.3-8.3L1.9 3h6.4l4.4 5.9zm-1.1 16.2h1.7L7.4 4.7H5.6z"/>'],
+    ['linkedin', 'LinkedIn', '#0a66c2', '<path fill="#fff" d="M6.9 8.8H3.6V20h3.3zM5.3 3.6a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8zM20.4 13.6c0-3-1.6-4.9-4.3-4.9-1.5 0-2.5.8-2.9 1.6V8.8H10V20h3.3v-5.6c0-1.5.3-2.9 2.1-2.9s1.8 1.7 1.8 3V20h3.3z"/>'],
+    ['pinterest', 'Pinterest', '#e60023', '<path fill="#fff" d="M12.3 2C6.8 2 4 5.9 4 9.2c0 2 .8 3.8 2.4 4.4.3.1.5 0 .6-.3l.2-.9c.1-.3 0-.4-.2-.7-.5-.6-.8-1.3-.8-2.4 0-3 2.3-5.8 5.9-5.8 3.2 0 5 2 5 4.6 0 3.5-1.5 6.4-3.8 6.4-1.3 0-2.2-1-1.9-2.3.4-1.5 1-3.1 1-4.2 0-1-.5-1.8-1.6-1.8-1.3 0-2.3 1.3-2.3 3.1 0 1.1.4 1.9.4 1.9l-1.5 6.4c-.4 1.9-.1 4.2 0 4.4l.2.1c.1-.2 1.4-1.8 1.9-3.4l.7-2.8c.4.7 1.4 1.3 2.5 1.3 3.3 0 5.6-3 5.6-7.1C19.9 4.8 17 2 12.3 2z"/>'],
+    ['youtube', 'YouTube', '#ff0000', '<path fill="#fff" d="M9.8 15.5V8.5l6 3.5z"/>'],
+    ['tiktok', 'TikTok', '#000', '<path fill="#25f4ee" d="M15.6 3c.3 2.3 1.6 3.7 3.9 3.9v2.6c-1.3.1-2.5-.3-3.9-1.1v5.1c0 6.5-7.1 8.5-10 3.8-1.9-3 .7-8.3 6.4-7.7v2.8c-.4.1-.9.2-1.3.3-1.3.4-2 1.2-1.8 2.6.4 2.8 5.5 3.6 5.1-1.8V3z" transform="translate(-.6 -.4)"/><path fill="#fe2c55" d="M15.6 3c.3 2.3 1.6 3.7 3.9 3.9v2.6c-1.3.1-2.5-.3-3.9-1.1v5.1c0 6.5-7.1 8.5-10 3.8-1.9-3 .7-8.3 6.4-7.7v2.8c-.4.1-.9.2-1.3.3-1.3.4-2 1.2-1.8 2.6.4 2.8 5.5 3.6 5.1-1.8V3z" transform="translate(.6 .4)"/><path fill="#fff" d="M15.6 3c.3 2.3 1.6 3.7 3.9 3.9v2.6c-1.3.1-2.5-.3-3.9-1.1v5.1c0 6.5-7.1 8.5-10 3.8-1.9-3 .7-8.3 6.4-7.7v2.8c-.4.1-.9.2-1.3.3-1.3.4-2 1.2-1.8 2.6.4 2.8 5.5 3.6 5.1-1.8V3z"/>']
+  ];
+  function ridePage(r, i, n) {
+    const row = (ic, k, v) => '<li><span class="pc-si">' + SI[ic] + '</span><span>' + k + '</span><b>' + v + '</b></li>';
+    return '<div class="pc-page pc-ride" data-p="2"><h3 class="pc-h">RIDE LOG</h3><p class="pc-rsub">' + esc(r.name || 'Ride') + ' · ' + esc(dateOf(r.at)) + (n > 1 ? '<span class="pc-rnav"><button type="button" data-pc="rprev" aria-label="Newer ride"' + (i <= 0 ? ' disabled' : '') + '>‹</button><button type="button" data-pc="rnext" aria-label="Older ride"' + (i >= n - 1 ? ' disabled' : '') + '>›</button></span>' : '') + '</p>' +
+      '<div class="pc-rgrid"><div class="pc-tile pc-big">' + tile(r.t) + '</div><ul class="pc-rstats">' + row('dist', 'Distance', fmtDist(r.m || 0)) + row('time', 'Duration', fmtDur(r.s)) + row('speed', 'Avg Speed', fmtSpd(r.v)) + row('elev', 'Elevation', fmtEl(r.g)) + '</ul></div>' +
+      '<textarea class="pc-notes" data-i="' + i + '" maxlength="280" rows="2" placeholder="Add ride notes…" aria-label="Ride notes">' + esc(r.note || '') + '</textarea>' +
+      '<div class="pc-share"><span>Share on social media</span><div>' + SHARE.map(([id, name, bg, path]) => '<button type="button" data-pc="share" data-s="' + id + '" style="background:' + bg + '" aria-label="Share on ' + name + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + (id === 'youtube' ? '<rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0000"/>' : '') + path + '</svg></button>').join('') + '</div></div></div>';
+  }
+  // a picture of the ride for the share sheet: the cover colour, the line ridden, the numbers
+  function rideImage(r, c) {
+    return new Promise((res) => {
+      try {
+        const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+        const cover = /^#[0-9a-f]{6}$/i.test((c && c.cover) || '') ? c.cover : COVERS[0];
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.fillStyle = cover; g.fillRect(0, 0, W, 300);
+        g.fillStyle = inkOn(cover); g.font = '800 64px "Exo 2", sans-serif'; g.fillText(String((c && c.display_name) || 'Rider'), 70, 130);
+        g.font = '600 38px "Exo 2", sans-serif'; g.fillText((r.name || 'Ride') + ' · ' + dateOf(r.at), 70, 200);
+        g.fillStyle = '#252b33'; g.beginPath(); (g.roundRect ? g.roundRect(70, 360, 940, 600, 40) : g.rect(70, 360, 940, 600)); g.fill();
+        const t = r.t; if (t && t.length > 1) {
+          const xs = t.map((p) => p[0]), ys = t.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = Math.cos(((y0 + y1) / 2) * Math.PI / 180) || 1;
+          const sc = Math.min(800 / Math.max((x1 - x0) * k, 1e-6), 480 / Math.max(y1 - y0, 1e-6)), cx = 540, cy = 660, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+          const P = t.map((p) => [cx + (p[0] - mx) * k * sc, cy - (p[1] - my) * sc]);
+          g.strokeStyle = '#fff'; g.lineWidth = 14; g.lineCap = g.lineJoin = 'round'; g.beginPath(); P.forEach((p, j) => (j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke();
+          g.fillStyle = '#252b33'; g.beginPath(); g.arc(P[0][0], P[0][1], 16, 0, 7); g.fill(); g.lineWidth = 8; g.stroke();
+        }
+        const stats = [['Distance', fmtDist(r.m || 0)], ['Duration', fmtDur(r.s)], ['Avg speed', fmtSpd(r.v)], ['Elevation', fmtEl(r.g)]];
+        stats.forEach(([k2, v], j) => { const x = 70 + (j % 2) * 480, y = 1050 + Math.floor(j / 2) * 120; g.fillStyle = '#7d7d7d'; g.font = '600 32px "Exo 2", sans-serif'; g.fillText(k2, x, y); g.fillStyle = '#0b0b0b'; g.font = '800 52px "Exo 2", sans-serif'; g.fillText(v, x, y + 58); });
+        g.fillStyle = '#9a9a9a'; g.font = '600 30px "Exo 2", sans-serif'; g.fillText('Ridden with Viciniti · viciniti.vercel.app', 70, 1310);
+        cv.toBlob((b) => res(b), 'image/png');
+      } catch (_) { res(null); }
+    });
+  }
+  const APP = 'https://viciniti.vercel.app/';
+  C.share = async (site, r, c) => {
+    const text = 'Rode ' + fmtDist(r.m || 0) + (r.s ? ' in ' + fmtDur(r.s) : '') + (r.name ? ' (' + r.name + ')' : '') + ' with Viciniti.';
+    const open = (u) => { const w = window.open(u, '_blank', 'noopener,noreferrer'); if (!w) location.href = u; };
+    if (site === 'facebook') return open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(APP) + '&quote=' + encodeURIComponent(text));
+    if (site === 'x') return open('https://x.com/intent/post?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(APP));
+    if (site === 'linkedin') return open('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(APP));
+    // Pinterest, YouTube and TikTok post pictures and videos from the phone: the share sheet with the ride's picture
+    const blob = await rideImage(r, c), file = blob && typeof File === 'function' ? new File([blob], 'viciniti-ride.png', { type: 'image/png' }) : null;
+    try { if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text, title: 'My ride' }); return 'sheet'; } } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+    // no share sheet (a computer): save the picture, to post from the site
+    if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'viciniti-ride.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Picture of your ride saved. Post it from ' + ({ pinterest: 'Pinterest', youtube: 'YouTube', tiktok: 'TikTok' }[site] || 'the app') + '.', 4200); return 'saved'; }
+  };
+
   /* ---------- drawing it ---------- */
   function html(c) {
     const cover = /^#[0-9a-f]{6}$/i.test(c.cover || '') ? c.cover : COVERS[0], ink = inkOn(cover), ls = c.links || {}, any = Object.keys(ls).length > 0;
@@ -176,9 +244,11 @@
       '<div class="pc-handle">' + handle + (c.follows_me && !c.own ? '<span class="pc-fy">Follows you</span>' : '') + '</div>' + bio + aff + stats + '</div>'];
     if (st) {
       const log = c.own ? rideLog().slice(0, 4) : null;
-      const rl = c.own ? '<h3 class="pc-h">RIDE LOG</h3>' + (log.length ? '<div class="pc-log">' + log.map((r) => '<figure><div class="pc-tile">' + tile(r.t) + '</div><figcaption>' + esc(dateOf(r.at)) + '</figcaption></figure>').join('') + '</div>'
+      const rl = c.own ? '<h3 class="pc-h">RIDE LOG</h3>' + (log.length ? '<div class="pc-log">' + log.map((r, i) => '<figure><button type="button" class="pc-tile" data-pc="ride" data-i="' + i + '" aria-label="Ride on ' + esc(dateOf(r.at)) + ': details">' + tile(r.t) + '</button><figcaption>' + esc(dateOf(r.at)) + '</figcaption></figure>').join('') + '</div>'
         : '<p class="pc-none">Your rides show here after your first ride.</p>') : '';
-      pages.push('<div class="pc-page" data-p="1">' + rl + '<h3 class="pc-h">ACCOLADES</h3><div class="pc-acc">' + accolades(st).map((a) => '<figure class="' + (a.on ? 'on' : 'off') + '" title="' + esc(a.name + (a.on ? '' : ' (not yet)')) + '">' + BADGE[a.icon] + '<figcaption>' + esc(a.name) + '</figcaption></figure>').join('') + '</div></div>');
+      const all = c.own ? rideLog() : [], one = all[Math.min(C.sel, all.length - 1)];
+      if (one) pages.push(ridePage(one, Math.min(C.sel, all.length - 1), all.length));
+      pages.splice(1, 0, '<div class="pc-page" data-p="1">' + rl + '<h3 class="pc-h">ACCOLADES</h3><div class="pc-acc">' + accolades(st).map((a) => '<figure class="' + (a.on ? 'on' : 'off') + '" title="' + esc(a.name + (a.on ? '' : ' (not yet)')) + '">' + BADGE[a.icon] + '<figcaption>' + esc(a.name) + '</figcaption></figure>').join('') + '</div></div>');
     }
     const dots = pages.length > 1 ? '<div class="pc-dots" role="tablist">' + pages.map((_, i) => '<button type="button" role="tab" data-pc="dot" data-i="' + i + '" aria-label="Page ' + (i + 1) + ' of ' + pages.length + '"' + (i === 0 ? ' class="on" aria-selected="true"' : ' aria-selected="false"') + '></button>').join('') + '</div>' : '';
     return '<div class="pc-cover">' + (c.own ? '<button type="button" class="pc-cam" data-pc="photo" aria-label="Change your picture and cover colour">' + ICON.camera + '</button>' : '') + '<div class="pc-right"><div class="pc-soc">' + soc + '</div>' + miles + '</div></div>' +
@@ -224,7 +294,7 @@
   }
   // called by js/app.js each time the PROFILE screen opens
   C.fill = () => {
-    const el = mine(); if (!el) return; const c = ownLocal(); C.edit(false, true); el._page = 0; draw(el, c);
+    const el = mine(); if (!el) return; const c = ownLocal(); C.edit(false, true); el._page = 0; C.sel = 0; draw(el, c);
     const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v || ''; };
     set('pf-handle', c.handle); set('pf-bio', c.bio); set('pf-aff', c.affiliation);
     if (C.stats().m > 0 && !(S.user && S.user.user_metadata && S.user.user_metadata.stats)) syncStats();   // the first time: my totals go with my account
@@ -308,6 +378,8 @@
       const k = t.dataset.pc, card = t.closest('.pc'), c = card && card._card;
       if (k === 'close') return C.close();
       if (k === 'dot') return C.page(card, +t.dataset.i || 0);
+      if (k === 'ride' || k === 'rprev' || k === 'rnext') { C.sel = k === 'ride' ? +t.dataset.i || 0 : Math.max(0, C.sel + (k === 'rnext' ? 1 : -1)); card._page = 2; draw(card, card._card || ownLocal()); return C.page(card, 2); }
+      if (k === 'share') { const log = rideLog(), r = log[Math.min(C.sel, log.length - 1)]; if (r) C.share(t.dataset.s, r, card._card); return; }
       if (k === 'cancel') return C.edit(false);
       const f = { edit: 'pf-name', photo: 'pf-avatars', handle: 'pf-handle', bio: 'pf-bio', aff: 'pf-aff', links: 'pf-ig' }[k];
       if (f) { C.edit(true); return setTimeout(() => toField(f), 60); }
@@ -328,6 +400,8 @@
     const a = e.target.closest ? e.target.closest('[data-card]') : null;
     if (a && a.dataset.card) { e.preventDefault(); e.stopPropagation(); C.open(a.dataset.card); }
   });
+  let noteT = 0; const noteSave = (e) => { const n = e.target; if (!n.classList || !n.classList.contains('pc-notes')) return; clearTimeout(noteT); noteT = setTimeout(() => C.note(+n.dataset.i || 0, n.value), e.type === 'input' ? 600 : 0); };
+  document.addEventListener('input', noteSave); document.addEventListener('focusout', noteSave);
   document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.dataset && e.target.dataset.card) { e.preventDefault(); C.open(e.target.dataset.card); } });
   if ($('[data-screen=profile].active') || (window.UI2 && UI2.screen === 'profile')) { try { C.fill(); } catch (_) {} }
 })();

@@ -1744,7 +1744,8 @@
   /* end */
   function showEnd() {
     fx('end'); if (S.startedAt) cue('ride_complete_' + (1 + Math.floor(Math.random() * 3)), 'Ride complete.');
-    try { if (!S.sim && !S.demo && window.ProfileCard) ProfileCard.logRide({ meters: S.trip, name: S.solo ? 'Solo ride' : S.ride?.name, solo: S.solo, lead: !S.solo && leaderId() === S.user?.id, track: S.track }); } catch (_) {}
+    try { if (!S.sim && !S.demo && window.ProfileCard) ProfileCard.logRide({ meters: S.trip, name: S.solo ? 'Solo ride' : S.ride?.name, solo: S.solo, lead: !S.solo && leaderId() === S.user?.id, track: S.track,
+      secs: S.startedAt ? (Date.now() - S.startedAt) / 1000 : 0, avg: S.speedN ? S.speedSum / S.speedN : 0, gain: S.elev?.gain || 0 }); } catch (_) {}
     const mi = Geo.metersToMiles(S.trip); if (!S.sim) localStorage.setItem('odo', ((+localStorage.getItem('odo') || 0) + (S.units === 'kmh' ? S.trip / 1000 : mi)).toFixed(1));
     if (S.solo) { const r = saveSoloRide(); leaveRide(); S.solo = false; document.body.classList.remove('solo'); return showSoloStats(r); }
     $('#en-extra').hidden = true; $('#en-acts').hidden = true;

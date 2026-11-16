@@ -136,27 +136,43 @@ const set = ([id, v]) => { const e = document.getElementById(id); e.value = v; e
     localStorage.setItem('rideHistory', JSON.stringify([{ at: +new Date('2026-09-28T15:00:00Z'), meters: 120701, name: 'Kanto Boys Run' }])); }); } }));
   E = (f, a) => pg.evaluate(f, a);
   await pg.waitForTimeout(1200); await E(() => __V.go('profile')); await pg.waitForTimeout(1200);
-  let cz = await E(() => ({ miles: document.querySelector('#pc-me .pc-miles').innerText.replace(/\n+/g, ' '), dots: document.querySelectorAll('#pc-me .pc-dots button').length, pages: document.querySelectorAll('#pc-me .pc-page').length, tiles: [...document.querySelectorAll('#pc-me .pc-log figcaption')].map((x) => x.textContent), won: [...document.querySelectorAll('#pc-me .pc-acc .on figcaption')].map((x) => x.textContent), lines: document.querySelectorAll('#pc-me .pc-tile polyline').length }));
+  let cz = await E(() => ({ miles: document.querySelector('#pc-me .pc-miles').innerText.replace(/\n+/g, ' '), dots: document.querySelectorAll('#pc-me .pc-dots button').length, pages: document.querySelectorAll('#pc-me .pc-page').length, tiles: [...document.querySelectorAll('#pc-me .pc-log figcaption')].map((x) => x.textContent), won: [...document.querySelectorAll('#pc-me .pc-acc .on figcaption')].map((x) => x.textContent), lines: document.querySelectorAll('#pc-me .pc-log .pc-tile polyline').length }));
   check('the cover shows the distance ridden in the app, counting rides from before (solo and group): 50 + 10 + 75 = 135 miles', cz.miles === '135 Miles Logged', cz.miles);
-  check('the card is two pages with dots: about, then ride log and accolades', cz.pages === 2 && cz.dots === 2, cz);
+  check('the card is three pages with dots: about; ride log and accolades; one ride in detail', cz.pages === 3 && cz.dots === 3, cz);
   check('the ride log shows the rides newest first with their dates, and draws the line ridden where there is one', cz.tiles.join() === 'Oct 12,Sep 28,Aug 15' && cz.lines === 1, cz);
   check('accolades earned so far are lit: First Ride and 100 Miles', cz.won.join() === 'First Ride,100 Miles', cz.won);
   const sw = await E(() => { const box = document.querySelector('#pc-me .pc-pages'), p1 = box.children[0].offsetHeight, h1 = box.offsetHeight; return { p1, h1 }; });
   await E(() => document.querySelector('#pc-me [data-pc=dot][data-i="1"]').click()); await pg.waitForTimeout(900);
   const sw2 = await E(() => { const box = document.querySelector('#pc-me .pc-pages'), r = box.children[1].getBoundingClientRect(), c = document.getElementById('pc-me').getBoundingClientRect(); return { left: Math.round(r.left - c.left), h: box.offsetHeight, p2: box.children[1].offsetHeight, on: [...document.querySelectorAll('#pc-me .pc-dots button')].map((x) => x.classList.contains('on')).join() }; });
-  check('tapping the second dot slides to the ride log; the card is as tall as the page showing', sw.h1 === sw.p1 && Math.abs(sw2.left) <= 2 && sw2.h === sw2.p2 && sw2.on === 'false,true', { sw, sw2 });
+  check('tapping the second dot slides to the ride log; the card is as tall as the page showing', sw.h1 === sw.p1 && Math.abs(sw2.left) <= 2 && sw2.h === sw2.p2 && sw2.on === 'false,true,false', { sw, sw2 });
   // swiping with a finger
   await E(() => document.querySelector('#pc-me [data-pc=dot][data-i="0"]').click()); await pg.waitForTimeout(800);
   const bx = await E(() => { const r = document.querySelector('#pc-me .pc-pages').getBoundingClientRect(); return [r.left, r.top, r.width]; });
   const cdp = await ctx.newCDPSession(pg); await cdp.send('Input.synthesizeScrollGesture', { x: Math.round(bx[0] + bx[2] * 0.7), y: Math.round(bx[1] + 30), xDistance: -260, yDistance: 0, speed: 1200, gestureSourceType: 'mouse' }); await pg.waitForTimeout(1200);   // (synthetic touch scrolls nothing in headless Chromium; a sideways scroll gesture drives the same native scroller)
-  check('a sideways scroll (a swipe on a phone) moves to the next page, and the dots follow', (await E(() => [...document.querySelectorAll('#pc-me .pc-dots button')].map((x) => x.classList.contains('on')).join())) === 'false,true');
+  check('a sideways scroll (a swipe on a phone) moves to the next page, and the dots follow', (await E(() => [...document.querySelectorAll('#pc-me .pc-dots button')].map((x) => x.classList.contains('on')).join())) === 'false,true,false');
+  // page 3: one ride in detail
+  await E(() => document.querySelector('#pc-me [data-pc=ride][data-i="0"]').click()); await pg.waitForTimeout(1000);
+  let rd = await E(() => { const p = document.querySelector('#pc-me .pc-ride'), c = document.getElementById('pc-me').getBoundingClientRect(), r = p.getBoundingClientRect();
+    return { left: Math.round(r.left - c.left), sub: p.querySelector('.pc-rsub').innerText.replace(/\n+/g, ' '), stats: [...p.querySelectorAll('.pc-rstats li')].map((x) => x.innerText.replace(/\n+/g, ' ')), map: !!p.querySelector('.pc-big polyline'), share: [...p.querySelectorAll('[data-pc=share]')].map((x) => x.dataset.s).join(), notesBg: getComputedStyle(p.querySelector('.pc-notes')).backgroundColor, dots: document.querySelectorAll('#pc-me .pc-dots button').length }; });
+  check('tapping a ride opens page 3: its map, distance, duration, average speed and elevation (a dash where an older ride did not record it), notes, and six share buttons',
+    rd.left === 0 && rd.dots === 3 && /^Solo ride · Oct 12/.test(rd.sub) && rd.stats.join(' ; ') === 'Distance 50.0 mi ; Duration 1h 0m ; Avg Speed — ; Elevation —' && rd.map && rd.share === 'facebook,x,linkedin,pinterest,youtube,tiktok' && rd.notesBg === 'rgb(255, 255, 255)', rd);
+  await pg.tap('#pc-me .pc-notes'); await pg.keyboard.type('Fog on the ridge, cleared by noon.'); await E(() => document.activeElement.blur()); await pg.waitForTimeout(300);
+  check('ride notes are kept with that ride', (await E(() => JSON.parse(localStorage.getItem('rideLog'))[0].note)) === 'Fog on the ridge, cleared by noon.');
+  await E(() => document.querySelector('#pc-me [data-pc=rnext]').click()); await pg.waitForTimeout(900);
+  check('the arrows step to an older ride', /^Kanto Boys Run · Sep 28/.test(await E(() => document.querySelector('#pc-me .pc-rsub').innerText)));
+  const opened = []; await ctx.exposeFunction('__opened', (u) => opened.push(u)).catch(() => {}); await E(() => { window.open = (u) => { window.__opened(u); return {}; }; });
+  for (const s2 of ['facebook', 'x', 'linkedin']) { await E((x) => document.querySelector('#pc-me [data-pc=share][data-s="' + x + '"]').click(), s2); await pg.waitForTimeout(200); }
+  check('Facebook, X and LinkedIn open their share pages with the ride and the app link', opened.length === 3 && /^https:\/\/www\.facebook\.com\/sharer\/sharer\.php\?u=https%3A%2F%2Fviciniti\.vercel\.app/.test(opened[0]) && /^https:\/\/x\.com\/intent\/post\?text=Rode%2075\.0%20mi%20\(Kanto%20Boys%20Run\)/.test(opened[1]) && /linkedin\.com\/sharing\/share-offsite/.test(opened[2]), opened);
+  const dl = pg.waitForEvent('download', { timeout: 8000 }).catch(() => null); await E(() => document.querySelector('#pc-me [data-pc=share][data-s="tiktok"]').click()); const d = await dl;
+  check('TikTok (and YouTube, Pinterest) share a picture of the ride through the phone’s share sheet; where there is none, the picture is saved to post', !!d && d.suggestedFilename() === 'viciniti-ride.png', d && d.suggestedFilename());
+  await E(() => document.querySelector('#pc-me [data-pc=dot][data-i="0"]').click()); await pg.waitForTimeout(700);
   // a solo ride ends: it is logged, the total goes up, and goes with the account
   await E(() => { const S = __V.S; S.solo = true; S.ride = null; S.trip = 32187; S.track = [[-117, 32.6, 1], [-117.01, 32.62, 2], [-117.03, 32.63, 3]]; S.startedAt = Date.now() - 1800e3; });
   await E(() => { window.confirm = () => true; document.getElementById('btn-stop').click(); }); await pg.waitForTimeout(1500);
   await E(() => __V.go('profile')); await pg.waitForTimeout(1500);
-  cz = await E(() => ({ miles: document.querySelector('#pc-me .pc-miles').innerText.replace(/\n+/g, ' '), tiles: [...document.querySelectorAll('#pc-me .pc-log figcaption')].length, lines: document.querySelectorAll('#pc-me .pc-tile polyline').length }));
+  cz = await E(() => ({ miles: document.querySelector('#pc-me .pc-miles').innerText.replace(/\n+/g, ' '), tiles: [...document.querySelectorAll('#pc-me .pc-log figcaption')].length, lines: document.querySelectorAll('#pc-me .pc-log .pc-tile polyline').length, newest: [...document.querySelectorAll('#pc-me .pc-rstats li')].map((x) => x.innerText.replace(/\n+/g, ' ')).join(' ; ') }));
   const st = db.auth.filter((x) => x && x.data && x.data.stats).map((x) => x.data.stats).pop();
-  check('a ride that ends goes into the log: 155 miles now, the newest tile first with its line, and the totals go with the account', cz.miles === '155 Miles Logged' && cz.tiles === 4 && cz.lines === 2 && st && Math.round(st.m) === 249448 && st.n === 4, { cz, st });
+  check('a ride that ends goes into the log: 155 miles now, the newest tile first with its line, and the totals go with the account', cz.miles === '155 Miles Logged' && cz.tiles === 4 && cz.lines === 2 && cz.newest === 'Distance 20.0 mi ; Duration 0h 30m ; Avg Speed — ; Elevation —' && st && Math.round(st.m) === 249448 && st.n === 4, { cz, st });
   check('no page errors (carousel)', errs.length === 0, errs); await b.close();
 
   /* ================= from A to B: what was typed before the script was run ================= */
