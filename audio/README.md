@@ -3,9 +3,9 @@
 Recorded announcements played by `js/piper.js`. Vercel serves this folder as-is, at `/audio/...`.
 
 ```
-audio/filipino/viciniti_<key>.mp3   (default language)
+audio/filipino/viciniti_<key>.mp3
 audio/spanish/viciniti_<key>.mp3
-audio/english/viciniti_<key>.mp3
+audio/english/viciniti_<key>.mp3    (default language)
 ```
 
 64 keys per language, listed in `manifest.json` (22 fixed lines, plus 6 distance lines at 100, 250, 300, 500, 1000, 1500 and 2500 ft).

@@ -52,7 +52,7 @@
   const NAV = /^(turn_left|turn_right|continue_straight|lead_distance)_/;
   const prioOf = (k) => (k ? PRIO[k] ?? PRIO[k.replace(/_\d+ft$/, '')] ?? 1 : 1);
   const EMERGENCY = 3;   // SOS, medical, rider down, crash countdown: always heard, even with MUTE on or the VOICE switch off
-  const P = window.Piper = { LANGS, KEYS, FT, CACHE, lang: LANGS[lsGet('voiceLang')] ? lsGet('voiceLang') : 'filipino', muted: lsGet('voiceMute') === '1', missing: new Set(), clips: new Map() };
+  const P = window.Piper = { LANGS, KEYS, FT, CACHE, lang: LANGS[lsGet('voiceLang')] ? lsGet('voiceLang') : 'english', /* Standard English unless the rider picked another language */ muted: lsGet('voiceMute') === '1', missing: new Set(), clips: new Map() };
   const url = (k, l) => new URL((P.PACKS && P.PACKS[l] && l !== 'standard' ? 'audio/' + l + '/' + k : 'audio/' + (l || P.lang) + '/viciniti_' + k) + '.mp3', location.href).href;
   /* WHO SPEAKS. Each voice is one Piper voice model; the speech service makes any line in it.
      model: the name api/tts.py knows it by. Standard has one per language (the voices its recordings were made with). */

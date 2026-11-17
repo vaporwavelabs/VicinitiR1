@@ -2,7 +2,7 @@
   "version": 1,
   "generator": "viciniti_piper_multilang.py",
   "path": "audio/{lang}/viciniti_{key}.mp3",
-  "default": "filipino",
+  "default": "english",
   "languages": {
     "filipino": "Filipino",
     "spanish": "Español",

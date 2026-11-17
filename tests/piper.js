@@ -60,7 +60,8 @@ const { chromium } = require('playwright');
   const E = (f, a) => pg.evaluate(f, a), sleep = (ms) => pg.waitForTimeout(ms);
   const until = (f, ms = 10000, a) => pg.waitForFunction(f, a, { timeout: ms, polling: 100 }).then(() => true, () => false);   // poll until true (real clips run 1 to 5 s)
 
-  ok('default language is Filipino', await E(() => Piper.lang) === 'filipino');
+  ok('default language is English', await E(() => Piper.lang) === 'english');
+  await E(() => Piper.setLang('filipino'));   // the checks below were written for Filipino recordings
   ok('64 keys, same as audio/manifest.json', await E((k) => Piper.KEYS.length === 64 && JSON.stringify(Piper.KEYS) === JSON.stringify(k), M.keys));
   ok('settings: language buttons and mute', await E(() => document.querySelectorAll('#st-vlang button').length === 3 && !!document.querySelector('#st-vmute') && !!document.querySelector('#mn-mute') && !!document.querySelector('#mn-vlang')));
   ok('distance snaps to the nearest recording', await E(() => [Piper.keyFt('drifting', 90), Piper.keyFt('drifting', 280), Piper.keyFt('drifting', 760), Piper.keyFt('drifting', 2900), Piper.keyFt('drifting', 4000), Piper.key('lead_distance', 100)].join()) === 'drifting_100ft,drifting_300ft,drifting_1000ft,drifting_2500ft,,lead_distance_300ft');

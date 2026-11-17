@@ -183,7 +183,7 @@ const noPhone = (h) => !h.some((x) => /^phone:/.test(x));
   ({ b, ctx, pg, errs, db } = await H.open({ before: pick('', '') })); E = (f, a) => pg.evaluate(f, a);
   await pg.waitForTimeout(1500);
   const d0 = await E(() => ({ pack: Piper.pack, lang: Piper.lang, model: Piper.model() }));
-  check('a rider who never chose gets Standard in Filipino, one voice (newstts)', d0.pack === 'standard' && d0.lang === 'filipino' && d0.model === 'newstts', d0);
+  check('a rider who never chose gets Standard English, one voice (lessac)', d0.pack === 'standard' && d0.lang === 'english' && d0.model === 'lessac' && (await E(() => document.querySelector('#st-vlang button.on').dataset.l + '/' + document.getElementById('mn-vlang').textContent)) === 'english/ENGLISH', d0);
   await E(() => { Piper.setPack('gthang'); }); await pg.waitForTimeout(2600);
   const saved = db.auth.filter((x) => x && x.data && x.data.voice).map((x) => x.data.voice);
   check('choosing a voice saves it on the phone and with the rider’s account', (await E(() => localStorage.getItem('voicePack'))) === 'gthang' && saved.length >= 1 && saved[saved.length - 1].pack === 'gthang' && saved[saved.length - 1].at > 0, saved);
@@ -191,7 +191,7 @@ const noPhone = (h) => !h.some((x) => /^phone:/.test(x));
   const d1 = await E(() => { const seen = []; for (const s of ['home', 'settings', 'profile', 'rides']) { try { __V.go(s); } catch (_) {} seen.push(Piper.pack + '/' + Piper.model()); } return seen; });
   check('after a restart it is still that voice, on every screen', d1.every((x) => x === 'gthang/norman'), d1);
   await E(() => { localStorage.setItem('voicePack', 'phone'); }); await pg.reload(); await pg.waitForFunction(() => window.Piper, null, { timeout: 20000 });
-  check('a phone that still has the removed PHONE VOICE saved goes to Standard (a Piper voice)', (await E(() => Piper.pack + '/' + Piper.model())) === 'standard/newstts');
+  check('a phone that still has the removed PHONE VOICE saved goes to Standard (a Piper voice)', (await E(() => Piper.pack + '/' + Piper.model())) === 'standard/lessac');
   await b.close();
   // a new phone: nothing chosen here, the account remembers Gen Z at BRAINROT
   ({ b, ctx, pg, errs, db } = await H.open({ before: pick('', ''), meta: { voice: { pack: 'genz', lang: 'english', level: { genz: 'brainrot' }, at: Date.now() - 60000 } } })); E = (f, a) => pg.evaluate(f, a);
