@@ -298,7 +298,10 @@
     const m = String(error?.message || error || ''), c = error?.code;
     if (c === 'invalid_credentials' || /invalid login/i.test(m)) return 'Wrong email or password. Tap “Forgot password?” to reset it, or “Email me a sign-in link” to sign in without one.';
     if (c === 'email_not_confirmed' || /not confirmed/i.test(m)) return 'This email isn’t confirmed yet. Tap “Email me a sign-in link” and open the link we send you.';
-    if (c === 'over_email_send_rate_limit' || /rate limit|only request this after/i.test(m)) return 'Too many emails requested. Wait a few minutes, then try again.';
+    // two different limits: one rider asking twice within a minute, and the app's own email limit (shared by everyone,
+    // a few emails an hour until the project has its own email sender), which is not the rider's doing
+    { const w = /only request this after (\d+) second/i.exec(m); if (w) return 'Please wait ' + w[1] + ' seconds, then try again.'; }
+    if (c === 'over_email_send_rate_limit' || /rate limit/i.test(m)) return 'Viciniti can’t send more sign-up emails right now (it can only send a few each hour). Nothing is wrong with your details: please try again in about an hour.';
     if (c === 'weak_password' || /password should/i.test(m)) return 'Pick a longer password (at least 6 characters).';
     if (/failed to fetch|network|load failed/i.test(m)) return 'No connection. Check your signal and try again.';
     return m || 'Something went wrong. Try again.';
