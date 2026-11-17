@@ -60,6 +60,14 @@ exports.open = async (o = {}) => {
       r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ code: 'Ok', routes: [{ distance: 16700, duration: 960, geometry: { type: 'LineString', coordinates: line }, legs: [{ steps: [{ distance: 1100, duration: 60, name: 'South Bay Expressway', maneuver: { type: 'depart', modifier: 'straight', location: pts[0] } }, { distance: 900, duration: 50, name: '', maneuver: { type: 'off ramp', modifier: 'slight right', location: line[4] } }, { distance: 14700, duration: 850, name: 'Olympic Parkway', maneuver: { type: 'turn', modifier: 'left', location: line[8] } }, { distance: 0, duration: 0, name: '', maneuver: { type: 'arrive', location: pts[pts.length - 1] } }] }] }] }) }); });
     await ctx.route(/https:\/\/overpass[^/]*\//, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"elements":[]}' }));
   }
+  // weather stand-ins (js/weather.js): clear skies and no alerts unless o.weather says otherwise
+  // o.weather = { at: (lat, lng) => ({ code, rain, temp, gust, vis }) , alerts: [{ event, headline }] }; db.wx lists what was asked
+  db.wx = [];
+  await ctx.route('https://api.open-meteo.com/**', (r) => { const u = new URL(r.request().url()), la = u.searchParams.get('latitude').split(',').map(Number), ln = u.searchParams.get('longitude').split(',').map(Number); db.wx.push(la.length);
+    const now = Math.floor(Date.now() / 3600e3) * 3600, time = Array.from({ length: 48 }, (_, i) => now + i * 3600);
+    const one = (i) => { const v = Object.assign({ code: 1, rain: 0, temp: 18, gust: 15, vis: 24000 }, o.weather && o.weather.at ? o.weather.at(la[i], ln[i]) || {} : {}); return { latitude: la[i], longitude: ln[i], hourly: { time, weather_code: time.map(() => v.code), precipitation: time.map(() => v.rain), temperature_2m: time.map(() => v.temp), wind_gusts_10m: time.map(() => v.gust), visibility: time.map(() => v.vis) } }; };
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(la.length === 1 ? one(0) : la.map((_, i) => one(i))) }); });
+  await ctx.route('https://api.weather.gov/**', (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify({ features: ((o.weather && o.weather.alerts) || []).map((a, i) => ({ properties: Object.assign({ id: 'a' + i, status: 'Actual', severity: 'Severe' }, a) })) }) }));
   if (o.before) await o.before(ctx);   // extra routes or init scripts for one test, before the page loads
   const pg = await ctx.newPage(); const errs = []; const dlg = { accept: true, seen: [] }; pg.on('dialog', (d) => { dlg.seen.push(d.message()); return dlg.accept ? d.accept() : d.dismiss(); });
   pg.on('pageerror', (e) => errs.push('PE ' + (e.stack || e.message).slice(0, 400)));

@@ -126,7 +126,12 @@
     finally { L.hazBusy = false; }
   }
   const hazOn = (f) => (f.properties.kind === 'fire' ? L.on.fire : L.on.roads);
-  function hazData() { return L.haz ? L.haz.features.filter(hazOn) : []; }
+  // the road sign for a closure, an incident or a fire (js/signs.js draws them; the map shows them as icons)
+  const signOf = (p) => (p.kind === 'fire' ? 'fire' : p.kind === 'closure' ? (p.full ? 'closed' : 'roadwork') : /collision|crash/i.test(p.title || '') ? 'crash' : /fire/i.test(p.title || '') ? 'fire' : /animal/i.test(p.title || '') ? 'animal'
+    : /debris|object/i.test(p.title || '') ? 'debris' : /disabled|stall|1125|1126/i.test(p.title || '') ? 'disabled' : /closure|sigalert/i.test(p.title || '') ? 'closed' : /flood|water/i.test(p.title || '') ? 'flood' : /rock|slide/i.test(p.title || '') ? 'rocks' : 'hazard');
+  L.signOf = signOf;
+  function hazData() { return L.haz ? L.haz.features.filter(hazOn).map((f) => Object.assign({}, f, { properties: Object.assign({}, f.properties, { sign: signOf(f.properties) }) })) : []; }
+  const flash = (k, t, sub) => { try { window.Signs && Signs.flash(k, t, sub); } catch (_) {} };
   // nearest point of a feature to me, roughly (vertices only; good enough at road scale)
   function nearest(f, me) {
     const g = f.geometry; let best = Infinity; const pts = g.type === 'Point' ? [g.coordinates] : g.type === 'LineString' ? g.coordinates : g.type === 'Polygon' ? g.coordinates.flat() : g.type === 'MultiPolygon' ? g.coordinates.flat(2) : [];
@@ -143,16 +148,16 @@
       warnOnce(p.id, null, () => {
         const what = p.kind === 'fire' ? 'Wildfire ' + spoken(d) + ' away. ' + p.title.replace(/^FIRE · /, '').toLowerCase() + '.' : p.kind === 'closure' ? (p.full ? 'Road closed ' : 'Lane closure ') + spoken(d) + ' away.' : chpSay(p.title) + ' ' + spoken(d) + ' away.';
         // crashes, stalls and closures are traffic; fires, debris and animals are hazards (the toast keeps the detail)
-        cue(p.kind === 'fire' ? 'hazard' : p.kind === 'closure' || /collision|crash|disabled|stall|1125|1126|closure|sigalert/i.test(p.title) ? 'traffic' : 'hazard', what); toast(p.title + ' · ' + fmt(d), 5000);
+        cue(p.kind === 'fire' ? 'hazard' : p.kind === 'closure' || /collision|crash|disabled|stall|1125|1126|closure|sigalert/i.test(p.title) ? 'traffic' : 'hazard', what); flash(signOf(p), Signs && Signs.name ? Signs.name(signOf(p)) : p.title, p.title + ' · ' + fmt(d));
       });
     }
   }
 
   /* ================= HAZARD PINS ================= */
   const PINS = {
-    gravel: { label: 'GRAVEL', color: '#b08d57', say: 'Gravel' }, oil: { label: 'OIL / SLICK', color: '#7c3aed', say: 'Oil on the road' },
-    pothole: { label: 'POTHOLE', color: '#f97316', say: 'Pothole' }, animal: { label: 'ANIMAL', color: '#b6d64a', say: 'Animal on the road' },
-    debris: { label: 'DEBRIS', color: '#ef4444', say: 'Debris' }, water: { label: 'WATER', color: '#0ea5e9', say: 'Water on the road' }
+    gravel: { label: 'GRAVEL', color: '#b08d57', say: 'Gravel', sign: 'gravel' }, oil: { label: 'OIL / SLICK', color: '#7c3aed', say: 'Oil on the road', sign: 'oil' },
+    pothole: { label: 'POTHOLE', color: '#f97316', say: 'Pothole', sign: 'pothole' }, animal: { label: 'ANIMAL', color: '#b6d64a', say: 'Animal on the road', sign: 'animal' },
+    debris: { label: 'DEBRIS', color: '#ef4444', say: 'Debris', sign: 'debris' }, water: { label: 'WATER', color: '#0ea5e9', say: 'Water on the road', sign: 'flood' }
   };
   const PIN_MS = 3 * 3600e3;
   const localPins = () => lsGet('lyPins', []).filter((p) => p && Date.now() - p.t < PIN_MS && PINS[p.k]);
@@ -172,11 +177,11 @@
     const all = localPins(); all.push(Object.assign({ id: 'p' + Date.now(), t: Date.now(), by: meId() }, h)); lsSet('lyPins', all.slice(-200)); L.dirty = true;
   }
   function pinData() {
-    return pins().map((p) => ({ type: 'Feature', properties: { kind: 'pin', id: String(p.id), color: PINS[p.k].color, t: PINS[p.k].label, title: '⚠️ ' + PINS[p.k].label, detail: (p.by === meId() ? 'You' : first(p.by)) + ' · ' + new Date(p.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] } }));
+    return pins().map((p) => ({ type: 'Feature', properties: { kind: 'pin', sign: PINS[p.k].sign, id: String(p.id), color: PINS[p.k].color, t: PINS[p.k].label, title: '⚠️ ' + PINS[p.k].label, detail: (p.by === meId() ? 'You' : first(p.by)) + ' · ' + new Date(p.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] } }));
   }
   function pinWarn() {
     if (!riding() || !S.me || S.me.lat == null) return;
-    for (const p of pins()) { if (p.by === meId()) continue; const d = dist(S.me, p); if (d < 700) warnOnce('pin' + p.id, null, () => { cue('hazard', PINS[p.k].say + ' reported ahead.'); toast('⚠️ ' + PINS[p.k].label + ' AHEAD · ' + fmt(d), 4000); }); }
+    for (const p of pins()) { if (p.by === meId()) continue; const d = dist(S.me, p); if (d < 700) warnOnce('pin' + p.id, null, () => { cue('hazard', PINS[p.k].say + ' reported ahead.'); flash(PINS[p.k].sign, PINS[p.k].label + ' AHEAD', fmt(d) + ' · reported by ' + (p.by ? first(p.by) : 'your group')); }); }
   }
 
   /* ================= FUEL RANGE ================= */
@@ -250,11 +255,13 @@
       add({ id: 'ly-fuel-line', type: 'line', source: 'ly-fuel', filter: ['==', ['get', 'k'], 'edge'], paint: { 'line-color': '#f08a24', 'line-width': 2, 'line-dasharray': [1, 2.5], 'line-opacity': 0.85 } }, before);
       add({ id: 'ly-trail-line', type: 'line', source: 'ly-trail', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-opacity': ['get', 'op'] } }, before);
       add({ id: 'ly-close-line', type: 'line', source: 'ly-haz', filter: ['all', ['==', ['get', 'kind'], 'closure'], ['==', ['geometry-type'], 'LineString']], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['case', ['get', 'full'], '#dc2626', '#f97316'], 'line-width': 6, 'line-opacity': ['case', ['get', 'active'], 0.95, 0.5] } });
-      add({ id: 'ly-haz-pt', type: 'circle', source: 'ly-haz', filter: ['all', ['!=', ['get', 'kind'], 'fire'], ['==', ['geometry-type'], 'Point']],
-        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 4, 14, 8], 'circle-color': ['match', ['get', 'sev'], 3, '#dc2626', 2, '#f97316', '#eab308'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
-      add({ id: 'ly-pin-pt', type: 'circle', source: 'ly-pin', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 5, 15, 10], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#111111', 'circle-stroke-width': 2.5 } });
-      const lab = (id, src, filter, color, size, minzoom) => add({ id, type: 'symbol', source: src, filter, minzoom, layout: { 'text-field': ['get', 't'], 'text-font': FONT, 'text-size': size, 'text-offset': [0, -1.3], 'text-allow-overlap': false }, paint: { 'text-color': color, 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
-      lab('ly-pin-lab', 'ly-pin', ['has', 't'], '#111111', 12, 12);
+      // closures, incidents and the group's hazard pins are road signs on the map (js/signs.js)
+      try { window.Signs && Signs.addTo(m); } catch (_) {}
+      const signLayer = (id, src, filter) => add({ id, type: 'symbol', source: src, filter, layout: { 'icon-image': ['concat', 'sg-', ['get', 'sign']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.62, 14, 1, 17, 1.15], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'bottom' } });
+      signLayer('ly-haz-pt', 'ly-haz', ['all', ['!=', ['get', 'kind'], 'fire'], ['==', ['geometry-type'], 'Point']]);
+      signLayer('ly-pin-pt', 'ly-pin', ['has', 'sign']);
+      const lab = (id, src, filter, color, size, minzoom, off = -1.3) => add({ id, type: 'symbol', source: src, filter, minzoom, layout: { 'text-field': ['get', 't'], 'text-font': FONT, 'text-size': size, 'text-offset': [0, off], 'text-allow-overlap': false }, paint: { 'text-color': color, 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
+      lab('ly-pin-lab', 'ly-pin', ['has', 't'], '#111111', 12, 12, -3.6);   // above the sign
       lab('ly-spread-lab', 'ly-spread', ['==', ['get', 'k'], 'lab'], ['get', 'color'], 13, 9);
       lab('ly-fuel-lab', 'ly-fuel', ['==', ['get', 'k'], 'lab'], '#c2410c', 12, 6);
       if (!m.__lyClick) {

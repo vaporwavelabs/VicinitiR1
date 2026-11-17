@@ -58,7 +58,7 @@
   // (stop is the round ✕ in the banner's corner; time and distance left show in the sheet header: X.eta, read by js/ui2.js)
   // route summary shown before anything starts
   const sum = document.createElement('div'); sum.id = 'sr-sum'; sum.hidden = true;
-  sum.innerHTML = `<small id='sm-kick'>DIRECTIONS TO</small><b id='sm-name'></b><span id='sm-addr'></span><div class='sm-stats'><strong id='sm-time'>--</strong><em id='sm-dist'></em></div><span id='sm-via'></span><div id='sm-ride' hidden></div><div class='sm-keys'><button type='button' id='sm-cancel'>CANCEL</button><button type='button' id='sm-start'>START</button></div>`;
+  sum.innerHTML = `<small id='sm-kick'>DIRECTIONS TO</small><b id='sm-name'></b><span id='sm-addr'></span><div class='sm-stats'><strong id='sm-time'>--</strong><em id='sm-dist'></em></div><span id='sm-via'></span><div id='sm-ride' hidden></div><div id='sm-wx' hidden></div><div class='sm-keys'><button type='button' id='sm-cancel'>CANCEL</button><button type='button' id='sm-start'>START</button></div>`;
   // arrival: checkered flags over a finish line, for a few seconds (it never takes a tap away from the map or the buttons)
   const arr = document.createElement('div'); arr.id = 'arr-fx'; arr.hidden = true; arr.setAttribute('role', 'status');
   arr.innerHTML = `<div class='af-line'></div><div class='af-flags'><span class='af-flag l'><i></i></span><span class='af-flag r'><i></i></span></div><b>YOU HAVE ARRIVED<em>AT YOUR DESTINATION</em></b><small id='af-where'></small>`;
@@ -122,7 +122,7 @@
       const street = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
       const fuels = k === 'fuel' ? [Object.keys(t).some((x) => /^fuel:octane_(8|9[01])/.test(x) && t[x] === 'yes') && 'REGULAR', Object.keys(t).some((x) => /^fuel:octane_(9[1-9]|100)/.test(x) && t[x] === 'yes') && 'PREMIUM', t['fuel:diesel'] === 'yes' && 'DIESEL', t['fuel:e85'] === 'yes' && 'E85'].filter(Boolean).join(' · ') : '';
       const p = { lat, lng };
-      out.push({ lat, lng, name, icon: k ? KINDS[k].icon : fallbackIcon, sub: [what && what !== name.toLowerCase() ? what.toUpperCase() : '', street].filter(Boolean).join(' · '), d: dist(o, p), dir: dirTo(o, p), open: openNow(t.opening_hours), hours: t.opening_hours || '', fuels, updated: e.timestamp ? ago(e.timestamp) : '', kind: 'poi' });
+      out.push({ lat, lng, name, cat: k || null, icon: k ? KINDS[k].icon : fallbackIcon, sub: [what && what !== name.toLowerCase() ? what.toUpperCase() : '', street].filter(Boolean).join(' · '), d: dist(o, p), dir: dirTo(o, p), open: openNow(t.opening_hours), hours: t.opening_hours || '', fuels, updated: e.timestamp ? ago(e.timestamp) : '', kind: 'poi' });
     }
     return out.sort((a, b) => a.d - b.d).slice(0, 40);
   }
@@ -343,9 +343,11 @@
     const m = S.map && S.map.map; if (!m || typeof maplibregl === 'undefined') return;
     items.forEach((it, i) => {
       if (it.kind !== 'poi') return;
-      const el = document.createElement('div'); el.className = 'poi sr-mk'; el.textContent = it.icon; el.title = it.name;
+      // a pin with the place's symbol (js/signs.js); the emoji dot where that file is missing
+      const el = document.createElement('div'); el.title = it.name;
+      if (window.Signs && Signs.pin) { el.className = 'sg-mk sr-mk'; el.innerHTML = Signs.pin(it.cat || 'place'); } else { el.className = 'poi sr-mk'; el.textContent = it.icon; }
       el.onclick = (e) => { e.stopPropagation(); if (X.picking) return donePick(X.items[i]); if (!X.open) show(true, true); select(i, true); };
-      X.marks[i] = new maplibregl.Marker({ element: el }).setLngLat([it.lng, it.lat]).addTo(m);
+      X.marks[i] = new maplibregl.Marker({ element: el, anchor: el.classList.contains('sg-mk') ? 'bottom' : 'center' }).setLngLat([it.lng, it.lat]).addTo(m);
     });
   }
   function fitAll() {
@@ -394,6 +396,9 @@
     $('#sm-time').textContent = mins(rt.duration); $('#sm-dist').textContent = fmt(rt.distance) + ' · ARRIVE ' + clock(rt.duration).toUpperCase();
     const main = (rt.steps || []).filter((x) => x.name).sort((a, b) => (b.dist || 0) - (a.dist || 0))[0];
     $('#sm-via').textContent = rt.direct ? 'No road route available. Showing a straight line.' : main ? 'Via ' + main.name : '';
+    // the weather on the way, for when it will be ridden (js/weather.js)
+    const wx = $('#sm-wx'); if (wx && window.Weather && !rt.direct) { wx.hidden = false; wx.innerHTML = "<div class='wx-h'>WEATHER ON YOUR ROUTE</div><div class='wx-none'>Checking…</div>";
+      Weather.check(rt).then((a) => { if (X.pending === it) { wx.innerHTML = Weather.html(a); Weather.draw(); } }); } else if (wx) wx.hidden = true;
     try {
       S.map.setRoute(rt.geometry); S.map.setTarget(it.lat, it.lng, String(it.name).toUpperCase().slice(0, 24));
       const b = new maplibregl.LngLatBounds(); rt.geometry.coordinates.forEach((c) => b.extend(c)); S.camFree = true;
@@ -565,6 +570,22 @@
     RES.innerHTML = h;
   }
   X.mine = mine;
+  // HOME, WORK and saved places stay on the map as pins; tapping one gives directions there
+  let pmSig = '', pmarks = [];
+  function placeMarks() {
+    const m = S.map && S.map.map; if (!m || typeof maplibregl === 'undefined' || !window.Signs || document.body.classList.contains('ui2-auth')) return;
+    const list = [PL.home && Object.assign({ cat: 'home', label: 'Home' }, PL.home), PL.work && Object.assign({ cat: 'work', label: 'Work' }, PL.work)].filter(Boolean).concat(PL.saved.map((p) => Object.assign({ cat: 'saved' }, p)));
+    const sig = list.map((p) => p.cat + p.lat + ',' + p.lng).join('|'); if (sig === pmSig && pmarks.every((x) => x._map === m)) return; pmSig = sig;
+    pmarks.splice(0).forEach((x) => { try { x.remove(); } catch (_) {} });
+    for (const p of list) {
+      const el = document.createElement('div'); el.className = 'sg-mk sg-place'; el.title = (p.label ? p.label + ': ' : '') + p.name; el.innerHTML = Signs.pin(p.cat);
+      el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Directions to ' + (p.label || p.name));
+      el.onclick = (e) => { e.stopPropagation(); go(Object.assign({}, p, p.label ? { kicker: 'DIRECTIONS TO ' + p.label.toUpperCase() } : {})); };
+      const mk = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([p.lng, p.lat]).addTo(m); mk._map = m; pmarks.push(mk);
+      el.setAttribute('aria-label', 'Directions to ' + (p.label || p.name));   // (the map library puts its own label on markers)
+    }
+  }
+  X.placeMarks = placeMarks;
 
   /* ---------- picking a place for something else (the create-ride tiles): the same panel, the same search ----------
      Search.pick({ title, kinds, onPick }) opens the panel with the keyboard up. Typing searches addresses and places as
@@ -578,6 +599,6 @@
     X.busy++; Q.value = ''; clearMarks(); X.items = []; RES.innerHTML = ''; setMode('addr'); Q.placeholder = 'Search an address or place';
     show(true); Q.focus();   // called from a tap, so the keyboard opens with it
   };
-  setInterval(tick, 1000);
+  setInterval(tick, 1000); setInterval(() => { try { placeMarks(); } catch (_) {} }, 1500);
   setMode('addr');
 })();

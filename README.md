@@ -106,6 +106,20 @@ large type ("LEFT TURN ON" / "OLYMPIC PARKWAY"). Both come from `js/navicon.js` 
 Olympic Parkway.", "Prepare for a left turn on Olympic Parkway." at 500 feet, "Left turn now." at the turn. `js/nav.js`
 decides when to speak.
 
+## Weather on the route, road signs, warning badges, place pins
+
+- **Weather advisory** (`js/weather.js`): when a route is planned and while it is ridden, the forecast is checked at
+  points along it for the hour each is reached (Open-Meteo, free, no key) together with US National Weather Service
+  alerts. Stretches of rain, ice, snow, fog, high wind, storms, flooding or heat become an advisory with a caution for
+  riders: on the trip summary (WEATHER ON YOUR ROUTE), as signs on the map, and as a flashing badge with a spoken line
+  when navigation starts and again on nearing each stretch. Checked again every 30 minutes.
+- **Road signs** (`js/signs.js`): drawn in the warning / prohibition / information styles supplied (not copies of
+  them). Map icons for the group's hazard pins, closures, CHP incidents and the weather.
+- **Warning badge**: the yellow-and-navy striped badge flashes three times and stays a few seconds for hazards ahead,
+  closures, incidents and the weather (✕ puts it away).
+- **Place pins**: search results and your Home / Work / saved places are black map pins with a symbol (house,
+  briefcase, cafe, gym, hospital, airport…); tapping a saved place gives directions there.
+
 ## Phone held sideways (ride view)
 
 `css/landscape.css`, `js/orb.js`. Search at the top left, the directions at the top centre, the map buttons in a row at
