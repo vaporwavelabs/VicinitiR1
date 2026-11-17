@@ -65,7 +65,15 @@ exports.open = async (o = {}) => {
   db.wx = [];
   await ctx.route('https://api.open-meteo.com/**', (r) => { const u = new URL(r.request().url()), la = u.searchParams.get('latitude').split(',').map(Number), ln = u.searchParams.get('longitude').split(',').map(Number); db.wx.push(la.length);
     const now = Math.floor(Date.now() / 3600e3) * 3600, time = Array.from({ length: 48 }, (_, i) => now + i * 3600);
-    const one = (i) => { const v = Object.assign({ code: 1, rain: 0, temp: 18, gust: 15, vis: 24000 }, o.weather && o.weather.at ? o.weather.at(la[i], ln[i]) || {} : {}); return { latitude: la[i], longitude: ln[i], hourly: { time, weather_code: time.map(() => v.code), precipitation: time.map(() => v.rain), temperature_2m: time.map(() => v.temp), wind_gusts_10m: time.map(() => v.gust), visibility: time.map(() => v.vis) } }; };
+    // with models=best_match,gfs_hrrr each variable comes twice, suffixed; o.weather.hrrr gives HRRR's own values (null: none there)
+    const models = u.searchParams.get('models'); db.wxModels = (db.wxModels || []).concat([models || '']);
+    if (models && o.weather && o.weather.hrrrDown) return r.fulfill({ status: 400, contentType: 'application/json', body: '{"error":true,"reason":"Cannot initialize"}' });
+    const series = (v) => ({ weather_code: time.map(() => v.code), precipitation: time.map(() => v.rain), temperature_2m: time.map(() => v.temp), wind_gusts_10m: time.map(() => v.gust), visibility: time.map(() => v.vis) });
+    const one = (i) => { const v = Object.assign({ code: 1, rain: 0, temp: 18, gust: 15, vis: 24000 }, o.weather && o.weather.at ? o.weather.at(la[i], ln[i]) || {} : {}), hourly = { time };
+      if (!models) Object.assign(hourly, series(v));
+      else { const hv = o.weather && o.weather.hrrr ? o.weather.hrrr(la[i], ln[i]) : null, hs = hv ? series(Object.assign({}, v, hv)) : null;
+        for (const [k, arr] of Object.entries(series(v))) { hourly[k + '_best_match'] = arr; hourly[k + '_gfs_hrrr'] = hs ? hs[k] : arr.map(() => null); } }
+      return { latitude: la[i], longitude: ln[i], hourly }; };
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(la.length === 1 ? one(0) : la.map((_, i) => one(i))) }); });
   await ctx.route('https://api.weather.gov/**', (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify({ features: ((o.weather && o.weather.alerts) || []).map((a, i) => ({ properties: Object.assign({ id: 'a' + i, status: 'Actual', severity: 'Severe' }, a) })) }) }));
   if (o.before) await o.before(ctx);   // extra routes or init scripts for one test, before the page loads

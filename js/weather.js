@@ -62,13 +62,25 @@
     for (let i = 0; i < c.length; i++) if (cum[i] >= next || i === c.length - 1) { out.push({ lng: +c[i][0].toFixed(4), lat: +c[i][1].toFixed(4), m: cum[i], t: now + dur * cum[i] / total }); next = cum[i] + step; }
     return out.slice(0, 13);
   }
+  /* In the lower 48 the forecast also asks for NOAA's HRRR (about 3 km, updated every hour): sharper about when and
+     where showers and storms come, for rides in the next 18 hours or so. Each value is taken from HRRR where it has one,
+     from Open-Meteo's own best model everywhere else (later hours, other countries). If HRRR cannot be had, the plain
+     forecast is used. */
+  const CONUS = (p) => p.lat > 24 && p.lat < 50 && p.lng > -125 && p.lng < -66;
+  const VARS = ['weather_code', 'precipitation', 'temperature_2m', 'wind_gusts_10m', 'visibility'];
   async function forecast(pts) {
-    const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + pts.map((p) => p.lat).join(',') + '&longitude=' + pts.map((p) => p.lng).join(',') +
-      '&hourly=weather_code,precipitation,temperature_2m,wind_gusts_10m,visibility&forecast_days=2&timeformat=unixtime&wind_speed_unit=kmh';
-    const r = await fetch(u); if (!r.ok) throw new Error('forecast ' + r.status);
+    const base = 'https://api.open-meteo.com/v1/forecast?latitude=' + pts.map((p) => p.lat).join(',') + '&longitude=' + pts.map((p) => p.lng).join(',') +
+      '&hourly=' + VARS.join(',') + '&forecast_days=2&timeformat=unixtime&wind_speed_unit=kmh';
+    const hrrr = pts.some(CONUS);
+    let r = await fetch(base + (hrrr ? '&models=best_match,gfs_hrrr' : ''));
+    let both = hrrr && r.ok; if (hrrr && !r.ok) r = await fetch(base);
+    if (!r.ok) throw new Error('forecast ' + r.status);
     let j = await r.json(); if (!Array.isArray(j)) j = [j];
+    // a value at hour n: HRRR's when it has one, otherwise the best-match model's (or the only one asked for)
+    const val = (h, v, n) => { if (!both) return h[v] ? h[v][n] : null; const a = h[v + '_gfs_hrrr'], b = h[v + '_best_match'] || h[v]; return a && a[n] != null ? a[n] : b ? b[n] : null; };
+    W.models = both ? 'hrrr+best' : 'best';
     return pts.map((p, i) => { const h = j[i] && j[i].hourly; if (!h || !h.time) return null; let k = 0, best = Infinity; h.time.forEach((t, n) => { const d = Math.abs(t - p.t); if (d < best) { best = d; k = n; } });
-      return { code: h.weather_code[k], rain: +h.precipitation[k] || 0, temp: h.temperature_2m[k], gust: h.wind_gusts_10m[k], vis: h.visibility ? h.visibility[k] : null }; });
+      return { code: val(h, 'weather_code', k), rain: +val(h, 'precipitation', k) || 0, temp: val(h, 'temperature_2m', k), gust: val(h, 'wind_gusts_10m', k), vis: val(h, 'visibility', k) }; });
   }
   async function alerts(pts) {
     const us = (p) => p.lat > 17 && p.lat < 72 && p.lng < -60 && p.lng > -180; const pick = [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]].filter((p, i, a) => p && us(p) && a.indexOf(p) === i);

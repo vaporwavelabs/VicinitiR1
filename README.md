@@ -112,7 +112,13 @@ decides when to speak.
   points along it for the hour each is reached (Open-Meteo, free, no key) together with US National Weather Service
   alerts. Stretches of rain, ice, snow, fog, high wind, storms, flooding or heat become an advisory with a caution for
   riders: on the trip summary (WEATHER ON YOUR ROUTE), as signs on the map, and as a flashing badge with a spoken line
-  when navigation starts and again on nearing each stretch. Checked again every 30 minutes.
+  when navigation starts and again on nearing each stretch. Checked again every 30 minutes. In the lower 48 it also asks for
+  NOAA's HRRR (about 3 km, hourly) and uses it where it has a value, which is better at the timing of showers and storms
+  over the next 18 hours or so; anywhere else, or if HRRR cannot be had, Open-Meteo's best model alone.
+- **Snapping to the route** (`snapToRoute` in `js/app.js`): while navigating, a GPS fix within a few metres of the planned
+  route is moved onto it and the arrow takes the road's direction, so it does not wander off the road between buildings.
+  Fixes further away are left alone, and a reroute needs three off-route fixes running. The position shared with the
+  group, the trip distance and the ride log keep the real fix.
 - **Road signs** (`js/signs.js`): drawn in the warning / prohibition / information styles supplied (not copies of
   them). Map icons for the group's hazard pins, closures, CHP incidents and the weather.
 - **Warning badge**: the yellow-and-navy striped badge flashes three times and stays a few seconds for hazards ahead,

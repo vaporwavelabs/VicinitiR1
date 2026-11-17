@@ -58,5 +58,29 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   check('… tapping HOME opens the route summary to it', (await E(() => [document.getElementById('sm-kick').textContent, document.getElementById('sm-name').textContent].join('|'))) === 'DIRECTIONS TO HOME|Casa');
   await pg.screenshot({ path: path.join(SHOTS, 'weather-pins.png') });
   check('no page errors (clear day)', errs.length === 0, errs); await b.close();
+  /* ---------- HRRR in the US; the plain forecast when it cannot be had ---------- */
+  ({ b, ctx, pg, errs, db } = await H.open({ h: 844, weather: { hrrr: () => ({ code: 95 }) } })); E = (f, a) => pg.evaluate(f, a);
+  await pg.waitForTimeout(1500);
+  const rt = { geometry: { type: 'LineString', coordinates: [[-116.9716, 32.6401], [-116.99, 32.66], [-117.05, 32.70]] }, distance: 9000, duration: 700 };
+  let hr = await E(async (rt) => { const a = await Weather.check(rt); return { segs: a && a.segs.map((s) => s.k), models: Weather.models }; }, rt);
+  check('in the US the forecast also asks for NOAA\'s HRRR, and its value is used where it has one (a storm the default model does not show)', db.wxModels.slice(-1)[0] === 'best_match,gfs_hrrr' && hr.models === 'hrrr+best' && hr.segs.includes('storm'), { hr, models: db.wxModels });
+  await b.close();
+  ({ b, ctx, pg, errs, db } = await H.open({ h: 844, weather: { hrrrDown: true, at: () => ({ code: 45, vis: 300 }) } })); E = (f, a) => pg.evaluate(f, a);
+  await pg.waitForTimeout(1500);
+  hr = await E(async (rt) => { const a = await Weather.check(rt); return { segs: a && a.segs.map((s) => s.k), models: Weather.models }; }, rt);
+  check('if HRRR cannot be had the plain forecast is used instead (fog found)', db.wxModels.join('|') === 'best_match,gfs_hrrr|' && hr.models === 'best' && hr.segs.includes('fog'), { hr, models: db.wxModels });
+  const far = await E(async () => { const a = await Weather.check({ geometry: { type: 'LineString', coordinates: [[120.98, 14.6], [121.05, 14.65]] }, distance: 9000, duration: 700 }); return Weather.models; });
+  check('outside the US only the plain forecast is asked for', far === 'best' && db.wxModels.slice(-1)[0] === '', db.wxModels);
+
+  /* ---------- snapping to the route while navigating ---------- */
+  const sn = await E(() => { const S = __V.S; S.target = { lat: 32.70, lng: -117.0, kind: 'search' };
+    S.nav = { rt: { direct: false, geometry: { type: 'LineString', coordinates: [[-117.0000, 32.6400], [-117.0000, 32.6500]] } }, i: 0, update: () => ({ off: false }) };   // a road running due north
+    const f = __V.snapToRoute; const r = (x) => x && { lat: +x.lat.toFixed(6), lng: +x.lng.toFixed(6), h: Math.round(x.heading), d: Math.round(x.d) };
+    return { near: r(f(32.6450, -117.0001, 10, 12, 12)), wrongWay: r(f(32.6450, -117.0001, 10, 190, 12)), far: f(32.6450, -117.0008, 10, 12, 12), noRoute: (S.nav.rt.direct = true, f(32.6450, -117.0001, 10, 12, 12)) }; });
+  check('a fix 9 m beside the route is moved onto it and the arrow takes the road\'s direction', sn.near && sn.near.lng === -117 && sn.near.lat === 32.645 && sn.near.h === 0 && sn.near.d === 9, sn.near);
+  check('riding the other way keeps the phone\'s own heading', sn.wrongWay && sn.wrongWay.h === 190, sn.wrongWay);
+  check('a fix 75 m away is left alone (leaving the route is still noticed), and nothing snaps without a road route', sn.far === null && sn.noRoute === null, sn);
+  check('no page errors (HRRR, snapping)', errs.length === 0, errs); await b.close();
+
   if (results.includes(false)) process.exit(1);
 })().catch((e) => { console.log('FATAL', e.message.slice(0, 900)); process.exit(1); });

@@ -1180,6 +1180,26 @@
     if ($('#st-wake').checked && 'wakeLock' in navigator) navigator.wakeLock.request('screen').then((w) => (S.wake = w)).catch(() => {});
     if (!S.demo && !S.watch) S.watch = navigator.geolocation.watchPosition(onGps, () => $('#led-gps').classList.remove('on'), { enableHighAccuracy: true, maximumAge: 500, timeout: 15000 });
   }
+  /* SNAPPING TO THE ROUTE (map-matching, the simple kind). While navigating, a fix that lands within a few metres of the
+     planned route is moved onto it, and the arrow takes the road's direction. Between buildings and under trees the
+     phone's position wanders a few metres either side; the arrow no longer drifts off the road. A fix further away than
+     that is left alone, so leaving the route is still noticed. Only what this phone shows and steers by is snapped: the
+     position shared with the group, the trip distance and the ride log keep the real fix. */
+  function snapToRoute(lat, lng, acc, hd, speed) {
+    const rt = S.nav && S.nav.rt, cs = rt && !rt.direct && rt.geometry && rt.geometry.coordinates;
+    if (!cs || cs.length < 2 || (S.target && S.target.kind === 'leader')) return null;
+    const M = 111320, k = Math.cos(lat * Math.PI / 180) || 1; let best = null;
+    for (let i = 0; i < cs.length - 1; i++) {
+      const ax = (cs[i][0] - lng) * k * M, ay = (cs[i][1] - lat) * M, dx = (cs[i + 1][0] - cs[i][0]) * k * M, dy = (cs[i + 1][1] - cs[i][1]) * M, L = dx * dx + dy * dy;
+      const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0, px = ax + t * dx, py = ay + t * dy, d = Math.hypot(px, py);
+      if (!best || d < best.d) best = { d, px, py, dx, dy };
+    }
+    if (!best || best.d > Math.min(30, Math.max(12, (acc || 15) * 0.8))) return null;
+    const seg = (Math.atan2(best.dx, best.dy) * 180 / Math.PI + 360) % 360;
+    // heading: riding along the route (within 70 degrees of it), the road's direction; otherwise the phone's own
+    const h = speed > 2 && (hd == null || isNaN(hd) || Math.abs(((hd - seg + 540) % 360) - 180) < 70) ? seg : hd;
+    return { lat: lat + best.py / M, lng: lng + best.px / (k * M), heading: h, d: best.d };
+  }
   function onGps(p) {
     const c = p.coords; const prev = S.lastPos; const now = Date.now(); S.gpsT = now;
     // a much worse fix right after a good one is noise (buildings, tunnels); a jump no vehicle could make is a glitch
@@ -1193,9 +1213,10 @@
     speed = Math.max(0, speed || 0);
     if (prev) { const d = Geo.distanceMeters(prev.lat, prev.lng, c.latitude, c.longitude); if (d < 300) S.trip += d; }
     let heading = c.heading; if ((heading == null || isNaN(heading)) && prev && speed > 1) heading = Geo.bearing(prev.lat, prev.lng, c.latitude, c.longitude);
-    S.me = { lat: c.latitude, lng: c.longitude, speed, heading, acc: c.accuracy, alt: c.altitude, t: now, ft }; S.lastPos = S.me; if (S.track.length === 0 || now - S.track[S.track.length - 1][2] > 3000) S.track.push([c.longitude, c.latitude, now]);
+    const raw = { lat: c.latitude, lng: c.longitude, speed, heading, acc: c.accuracy, alt: c.altitude, t: now, ft }, sn = snapToRoute(c.latitude, c.longitude, c.accuracy, heading, speed);
+    S.me = sn ? Object.assign({}, raw, { lat: sn.lat, lng: sn.lng, heading: sn.heading, snapped: Math.round(sn.d * 10) / 10 }) : raw; S.lastPos = raw;   // (the jump checks above compare real fixes) if (S.track.length === 0 || now - S.track[S.track.length - 1][2] > 3000) S.track.push([c.longitude, c.latitude, now]);
     S.top = Math.max(S.top, speed); if (speed > 0.5) { S.speedSum += speed; S.speedN++; } if (c.altitude != null && (c.altitudeAccuracy == null || c.altitudeAccuracy < 20)) elevStep(c.altitude);
-    $('#led-gps').classList.add('on'); S.map && S.map.setPosition(c.latitude, c.longitude, heading);
+    $('#led-gps').classList.add('on'); S.map && S.map.setPosition(S.me.lat, S.me.lng, S.me.heading);
     navUpdate(); hudTape();
     if (sb && !S.demo && !S.solo && shouldShareLobby() && now - S.lastUpsert > 2000) { S.lastUpsert = now; posSend({ ride_id: S.ride.id, user_id: S.user.id, lat: c.latitude, lng: c.longitude, speed_mph: Geo.mpsToMph(speed), heading, accuracy_m: c.accuracy, battery: S.battery, recorded_at: new Date().toISOString() }).then(({ error }) => $('#led-sync').classList.toggle('blue', !error)); }
   }
@@ -1523,7 +1544,9 @@
     navAhead();
     if (I.arrived && !T.reached && T.kind !== 'leader') { T.reached = true; arrivedAt(T); }
     if (!navigator.onLine || S.navBusy || T.kind === 'leader' || T.kind === 'sim') return;
-    if (I.off && Date.now() - S.navLast > 15000) navRoute('reroute');
+    // off the route for three fixes running before a new route is fetched (one wild fix is not a wrong turn)
+    S.offN = I.off ? (S.offN || 0) + 1 : 0;
+    if (I.off && S.offN >= 3 && Date.now() - S.navLast > 15000) navRoute('reroute');
     else if (S.nav.rt.direct && Date.now() - S.navLast > 30000) navRoute();
   }
   // A voice with its own model makes street names on the server: fetch the next two maneuvers' lines ahead, so each plays
@@ -2373,7 +2396,7 @@
   if (qs.get('ride')) S.openRide = qs.get('ride');
   const pm = location.pathname.match(/^\/i\/([A-Za-z0-9]{3,8})/); if (pm) { localStorage.setItem('pendingJoin', pm[1].toUpperCase()); history.replaceState(null, '', '/'); }
   if (qs.get('join') || qs.get('ride')) history.replaceState(null, '', location.pathname + location.hash);
-  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, voiceSaved: () => (S.user && S.user.user_metadata && S.user.user_metadata.voice) || null,
+  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, snapToRoute: g(() => snapToRoute), voiceSaved: () => (S.user && S.user.user_metadata && S.user.user_metadata.voice) || null,
       // keep the chosen voice with the account (not for a practice run or signed out; never awaited inside an auth callback)
       saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
   boot();
