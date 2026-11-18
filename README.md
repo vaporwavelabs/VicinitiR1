@@ -126,6 +126,19 @@ decides when to speak.
 - **Place pins**: search results and your Home / Work / saved places are black map pins with a symbol (house,
   briefcase, cafe, gym, hospital, airport…); tapping a saved place gives directions there.
 
+## Ride invites (riders you follow)
+When a rider you follow sets up a new ride, you hear about it and can answer GOING, MAYBE or CAN'T MAKE IT.
+- **Database** (`db/2026-11-18-ride-invites.sql`, applied 2026-11-18): `rides.tell_followers` (on unless the host
+  unticks *Tell riders who follow me* in Create ride › more), `ride_invites` (one row per follower per ride, readable only
+  by that follower), the `rides_invite_followers` trigger, and two functions: `my_invites()` and `answer_invite(ride, answer)`.
+  GOING or MAYBE puts you on the ride with that RSVP; CAN'T MAKE IT sets it to cancelled. MAYBE is a new RSVP value.
+- **Push**: the trigger calls the `push` Edge Function with `invite_ride`; followers who have not answered get
+  "New ride from <host>" and the notification opens `/?invites=1` (MY RIDES).
+- **App** (`js/invites.js`, `css/invites.css`): fetched after sign-in, every 3 minutes, when the app comes back and when
+  MY RIDES opens. A pill on the home map (NEW RIDE · HOST › ANSWER) and a count on the MY RIDES button show what waits;
+  the cards sit at the top of MY RIDES. Answering tells the ride ("I'm in 👍", "Maybe…", or can't make it), so the host hears it.
+- Tests: `tests/invites.js` (and a check in `tests/create.js` for the tick box).
+
 ## Phone held sideways (ride view)
 
 `css/landscape.css`, `js/orb.js`. Search at the top left, the directions at the top centre, the map buttons in a row at

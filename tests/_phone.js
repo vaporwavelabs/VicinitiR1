@@ -22,6 +22,14 @@ exports.open = async (o = {}) => {
     if (CARD && !db.cards) { db.cards = Object.assign({}, CARD.riders); db.cards[UID] = Object.assign({ display_name: 'Tess', avatar: 3 }, CARD.me); db.follows = (CARD.follows || []).map((x) => x.slice()); }
     const count = (k, id) => db.follows.filter((f) => f[k] === id).length, has = (a, b2) => db.follows.some((f) => f[0] === a && f[1] === b2);
     if (/\/rpc\//.test(u.pathname)) { db.writes.push({ m, t, body });
+      // ---- ride invites (js/invites.js). o.invites = [{ ride_id, name, host_name, … }]; db.invites holds them with the answers
+      if (o.invites && /^(my_invites|answer_invite)$/.test(t)) { if (!db.invites) db.invites = o.invites.map((x) => Object.assign({ status: 'scheduled', going: 1, maybe: 0, answer: null, created_at: new Date().toISOString() }, x));
+        if (o.invitesDown) return no('PGRST202', 'Could not find the function public.' + t + ' in the schema cache');
+        if (t === 'my_invites') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(db.invites) });
+        const iv = db.invites.find((x) => x.ride_id === (body && body.p_ride)); if (!iv) return no('P0001', 'You were not invited to this ride', 400);
+        if (!/^(going|maybe|no)$/.test(body.p_answer)) return no('P0001', 'Answer going, maybe or no', 400);
+        if (iv.answer === 'going') iv.going--; if (iv.answer === 'maybe') iv.maybe--; iv.answer = body.p_answer; if (iv.answer === 'going') iv.going++; if (iv.answer === 'maybe') iv.maybe++;
+        return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body.p_answer) }); }
       if (!CARD || !/^rider_(card|follows)$/.test(t)) return no('PGRST202', 'Could not find the function public.' + t + ' in the schema cache');
       if (t === 'rider_card') { const id = body && body.p_id, c = db.cards[id]; if (!c || (id !== UID && c.stranger && !has(UID, id) && !has(id, UID))) return r.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
         return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id, display_name: c.display_name, avatar: c.avatar ?? null, vehicle_class: c.vehicle_class || null, handle: c.handle || null, bio: c.bio || null, links: c.links || {}, cover: c.cover || null, verified: !!c.verified,

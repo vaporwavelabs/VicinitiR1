@@ -20,8 +20,8 @@
   const Geo = OfflineMap.Geo;
 
   const GROUP_COLORS = ['#e5322d', '#f2a81d', '#b6d64a', '#2f8cff', '#9b59ff', '#ff4fd8', '#00c2c7', '#8a8f9c'];
-  const RSVP_TXT = { going: 'GOING', on_way: 'ON THE WAY', late: 'RUNNING LATE', cancelled: 'CAN\'T MAKE IT', checked_in: 'CHECKED IN' };
-  const RSVP_COL = { going: 'var(--dim)', on_way: 'var(--ok)', late: 'var(--warn)', cancelled: 'var(--bad)', checked_in: 'var(--blue)' };
+  const RSVP_TXT = { going: 'GOING', on_way: 'ON THE WAY', late: 'RUNNING LATE', cancelled: 'CAN\'T MAKE IT', checked_in: 'CHECKED IN', maybe: 'MAYBE' };
+  const RSVP_COL = { going: 'var(--dim)', on_way: 'var(--ok)', late: 'var(--warn)', cancelled: 'var(--bad)', checked_in: 'var(--blue)', maybe: 'var(--warn)' };
   const S = {
     user: null, profile: null, ride: null, members: new Map(), positions: new Map(), me: null,
     skin: localStorage.getItem('skin') || 'sport', units: localStorage.getItem('units') || 'mph',
@@ -180,6 +180,7 @@
     setTopAvatar(); syncPush();
     if (S.openRide) { const id = S.openRide; S.openRide = null; return enterRide(id); }
     if (!S.profile?.onboarded) return startOnboarding();
+    if (S.openInvites) { S.openInvites = false; return go('rides'); }   // a new-ride notification was tapped
     const c = localStorage.getItem('pendingJoin'); if (c) { localStorage.removeItem('pendingJoin'); return joinCode(c); }
     if ($('.screen.active')?.dataset.screen !== 'ride') go('home');
   }
@@ -459,7 +460,7 @@
     cwPaint(); pvShow(n);
     const sc = $('#sh-body'); if (sc) sc.scrollTop = 0; window.scrollTo(0, 0);
   }
-  function crwReset() { crTeams = []; renderTeams(); $('#crw-more').hidden = true; $('#crw-more-ic').textContent = '+'; crwSaved(false); setStep(1); }
+  function crwReset() { { const t = $('#cr-tell'); if (t) { t.checked = true; t.closest('label').hidden = false; } } crTeams = []; renderTeams(); $('#crw-more').hidden = true; $('#crw-more-ic').textContent = '+'; crwSaved(false); setStep(1); }
   function crwSaved(on) { S.crSaved = on; $('#crw-share').hidden = !on; $('#crw-edit').hidden = on; cwPaint(); }
   function resetCreateForm() {
     S.editing = null; meetCoords = null; endCoords = null; endOpen = false; crStops = [];
@@ -544,6 +545,7 @@
     $('#cr-radius').value = r.radius_ft || 200; $('#cr-radius-v').textContent = $('#cr-radius').value;
     $('#cr-cradius').value = r.checkin_radius_ft || 300; $('#cr-cradius-v').textContent = $('#cr-cradius').value;
     $('#cr-public').checked = !!r.is_public;
+    { const t = $('#cr-tell'); if (t) t.closest('label').hidden = true; }   // followers hear about a ride once, when it is created
     setWhen(r.reminder_min != null);
     if (r.scheduled_at) { const d = new Date(r.scheduled_at); $('#cr-date').value = ymd(d); $('#cr-time').value = hm(d); $('#cr-checkin').value = r.checkin_at ? hm(new Date(r.checkin_at)) : ''; } else fillNow();
     crStops = (r.route_stops || []).filter((s) => s.lat != null).map((s) => ({ ...s })); renderStops();
@@ -578,6 +580,7 @@
         S.ride = data; S.editing = null; await event('ride_updated', { text: 'Ride details updated' }); done(); toast('Ride updated'); return renderLobby();
       }
       const tl = teamLines(); if (tl) fields.notes = [fields.notes, tl].filter(Boolean).join('\n');
+      if ($('#cr-tell') && !$('#cr-tell').checked) fields.tell_followers = false;   // on by default (db/2026-11-18-ride-invites.sql)
       const { data, error } = await sb.from('rides').insert({ ...fields, code: code(4), spectator_code: code(6), host_id: S.user.id, status: 'scheduled', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }).select().single();
       if (error || !data) { done(); return err(saveMsg(error)); }
       await createTeams(data.id);
@@ -843,6 +846,7 @@
   /* ---------- rides list ---------- */
   async function loadRides() {
     const el0 = $('#rides-list'); el0.innerHTML = '';
+    try { window.Invites && Invites.load(); } catch (_) {}   // rides from riders you follow sit above your own (js/invites.js)
     if (!S.user || S.demo) { renderSoloRides(el0); if (!el0.children.length) el0.innerHTML = '<div class="dim">no rides yet</div>'; return; }
     const { data } = await sb.from('ride_members').select('role, rides(id,name,status,code,created_at)').eq('user_id', S.user.id).order('joined_at', { ascending: false }).limit(30);
     const el = $('#rides-list');
@@ -2394,11 +2398,12 @@
   const qs = new URLSearchParams(location.search);
   if (qs.get('join')) localStorage.setItem('pendingJoin', qs.get('join').toUpperCase().slice(0, 8));
   if (qs.get('ride')) S.openRide = qs.get('ride');
+  if (qs.get('invites')) S.openInvites = true;
   const pm = location.pathname.match(/^\/i\/([A-Za-z0-9]{3,8})/); if (pm) { localStorage.setItem('pendingJoin', pm[1].toUpperCase()); history.replaceState(null, '', '/'); }
-  if (qs.get('join') || qs.get('ride')) history.replaceState(null, '', location.pathname + location.hash);
+  if (qs.get('join') || qs.get('ride') || qs.get('invites')) history.replaceState(null, '', location.pathname + location.hash);
   try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, snapToRoute: g(() => snapToRoute), voiceSaved: () => (S.user && S.user.user_metadata && S.user.user_metadata.voice) || null,
       // keep the chosen voice with the account (not for a practice run or signed out; never awaited inside an auth callback)
-      saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
+      saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), enterRide: g(() => enterRide), loadRides: g(() => loadRides), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
   boot();
 })();
 ;

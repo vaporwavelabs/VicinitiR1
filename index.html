@@ -33,6 +33,7 @@
 <link rel="stylesheet" href="css/landscape.css">
 <link rel="stylesheet" href="css/profile.css">
 <link rel="stylesheet" href="css/signs.css">
+<link rel="stylesheet" href="css/invites.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <!-- if the first CDN is unreachable, load the same file (same hash) from a second CDN before the app starts -->
 <script src="js/sb-fallback.js"></script>
@@ -167,7 +168,7 @@
       <button class="key wide" id="btn-resume" hidden>RESUME RIDE</button>
     </div>
     <div class="keys grid4 minor h-short">
-      <button class="key small ghost" data-go="rides">MY RIDES</button>
+      <button class="key small ghost" data-go="rides" id="h-rides">MY RIDES<span class="inv-badge" id="h-rides-n" hidden></span></button>
       <button class="key small ghost" data-go="maps">MAPS</button>
       <button class="key small ghost" data-go="profile" id="h-profile">PROFILE</button>
       <a class="key small ghost" href="./speedometer/" style="text-decoration:none;display:flex;align-items:center;justify-content:center">SPEEDO</a>
@@ -248,6 +249,7 @@
           <div class="row2"><input id="cr-cradius" type="range" min="100" max="3000" step="50" value="300"><span class="mono" id="cr-cradius-v">300</span></div></label>
         <label><span class="cw-lbl">Notes for riders</span><textarea id="cr-notes" rows="3" placeholder="Route, gas stops, gear…"></textarea></label>
         <label class="check"><input id="cr-public" type="checkbox"> Public: riders nearby can find it</label>
+        <label class="check"><input id="cr-tell" type="checkbox" checked> Tell riders who follow me</label>
       </div>
     </div>
 
@@ -414,6 +416,7 @@
 
   <!-- MY RIDES -->
   <section data-screen="rides" class="screen">
+    <div class="inv-wrap" id="rides-invites" hidden></div>
     <div class="panel list" id="rides-list"><div class="dim">loading…</div></div>
     <div class="keys"><button class="key wide ghost" data-go="home">BACK</button></div>
   </section>
@@ -674,5 +677,6 @@
 <script src="js/profile.js"></script>
 <script src="js/orb.js"></script>
 <script src="js/weather.js"></script>
+<script src="js/invites.js"></script>
 </body>
 </html>
