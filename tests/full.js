@@ -43,7 +43,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   const home = { map: await box(pg, '#map canvas'), sheet: await box(pg, '#sheet'), rail: await box(pg, '#rail'), prof: await box(pg, '.u2-prof'), top: await box(pg, '#topbar'), s: await st(pg) };
   check('home: map canvas fills the screen', home.map && home.map.w === VP.width && home.map.h === VP.height, home.map);
   check('home: sheet collapsed at the bottom', home.s.state === 'peek' && home.sheet.y + home.sheet.h === VP.height && home.sheet.h < 140, home.sheet);
-  check('home: top bar removed, rail and profile button shown', (!home.top || !home.top.shown) && home.rail.shown && home.prof.shown);
+  check('home: top bar removed, rail shown, profile picture in the menu (not on the map)', (!home.top || !home.top.shown) && home.rail.shown && !home.prof.shown);
   check('home: rail has 4 buttons (layers live under the magnifier)', (await pg.evaluate(() => document.querySelectorAll('#rail button').length)) === 4);
   const headTxt = await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' '));
   check('home: collapsed sheet shows speed, VICINITI and GPS status (no RIDE button: tapping the bar opens the menu)', /MPH|KM\/H/.test(headTxt) && /VICINITI/.test(headTxt) && /GPS|LOCATING/.test(headTxt) && !/RIDE/.test(headTxt), headTxt);
