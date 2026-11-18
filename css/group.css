@@ -2,14 +2,14 @@
 /* the old host-only chat bubble is replaced */
 body.ui2 #chat-btn,body.ui2 #chat{display:none!important}
 
-body.ui2 #gc-btn{position:fixed;right:12px;top:calc(var(--safe-t) + 70px);z-index:25;width:48px;height:48px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;
+body.ui2 #gc-btn{position:fixed;right:12px;top:calc(var(--safe-t) + 12px);z-index:25;width:48px;height:48px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;
   background:#fff;color:#111;box-shadow:0 4px 16px rgba(0,0,0,.18);cursor:pointer}
 body.ui2 #gc-btn[hidden],body.ui2.ui2-auth #gc-btn,body.ui2.u2-tall #gc-btn,body.ui2.sr-sumon #gc-btn{display:none!important}
 body.ui2 #gc-btn svg{width:22px;height:22px}
 body.ui2 #gc-btn.new{background:var(--v-green);color:#04130a}
 #gc-btn #gc-n{position:absolute;right:-3px;top:-3px;min-width:21px;height:21px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#ef4444;color:#fff;font:800 12px/21px 'Exo 2',sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
 #gc-btn #gc-n[hidden]{display:none}
-body.ui2.sr-navon #gc-btn{top:calc(var(--safe-t) + var(--nav-h,120px) + 76px)}
+body.ui2.sr-navon #gc-btn{top:calc(var(--safe-t) + var(--nav-h,120px) + 18px)}   /* the top right corner (the profile picture moved into the menu) */
 
 body.ui2 #gc-pan{position:fixed;left:10px;right:10px;top:calc(var(--safe-t) + 10px);z-index:60;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:24px;background:#0b0b0b;color:#f2f2f2;
   box-shadow:0 14px 40px rgba(0,0,0,.35);font-family:'Exo 2',system-ui,sans-serif;max-height:min(calc(var(--app-h,100vh)*.64),calc(var(--app-h,100vh) - var(--safe-t) - 130px));animation:sr-in .22s cubic-bezier(.2,.8,.2,1)}

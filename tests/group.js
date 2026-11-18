@@ -101,7 +101,7 @@ const path = require('path');
   await pg.goto('http://localhost:8080/'); await pg.waitForTimeout(3000);
   await pg.evaluate(() => document.getElementById('btn-demo').click()); await pg.waitForTimeout(6000);
   const b0 = { gc: await box('#gc-btn'), prof: await box('.u2-prof'), old: await box('#chat-btn'), host: await pg.evaluate(() => __V.S.ride.host_id === __V.S.user.id) };
-  check('a non-host rider gets the chat button, under the profile button', !b0.host && b0.gc[4] === 'ok' && b0.gc[0] === b0.prof[0] && b0.gc[1] > b0.prof[1] + b0.prof[3] && (!b0.old || b0.old[4] === 'NONE' || b0.old[2] === 0), b0);
+  check('a non-host rider gets the chat button, in the top right corner (the profile picture is in the menu)', !b0.host && b0.gc[4] === 'ok' && b0.gc[0] === 390 - 12 - 48 && b0.gc[1] === 12 && b0.prof[4] === 'NONE' && (!b0.old || b0.old[4] === 'NONE' || b0.old[2] === 0), b0);
   await pg.click('#gc-btn'); await pg.waitForTimeout(500);
   const p0 = await pg.evaluate(() => ({ shown: !document.getElementById('gc-pan').hidden, title: document.getElementById('gc-title').textContent, alerts: Array.from(document.querySelectorAll('#gc-pan [data-al]')).map((b) => b.dataset.al) }));
   check('chat panel opens with the rider count and six quick alerts', p0.shown && /5 RIDERS/.test(p0.title) && p0.alerts.join() === 'gas,stop,hazard,slow,wait,ok', p0);

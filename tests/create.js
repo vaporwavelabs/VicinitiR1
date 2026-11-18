@@ -160,7 +160,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   await pg.waitForTimeout(16000);
   check('a simulation never raises a GPS LOST alarm (the phone is not really moving)', await pg.evaluate(() => Overwatch.gps.state !== 'lost' && !document.body.classList.contains('ow-est')));
   await pg.screenshot({ path: path.join(SHOTS, 'nav-banner.png') });
-  for (const s of ['#sr-stop', '#u2-sosw', '#sr-btn', '.u2-prof', '#gc-btn', '#sim-bar [data-sim=rollcall]', '#rl-ov', '#rl-rc']) { const t = await H.tappable(pg, s); if (!t.ok) check(s + ' can be tapped while navigating', false, t); }
+  for (const s of ['#sr-stop', '#u2-sosw', '#sr-btn', '#gc-btn', '#sim-bar [data-sim=rollcall]', '#rl-ov', '#rl-rc']) { const t = await H.tappable(pg, s); if (!t.ok) check(s + ' can be tapped while navigating', false, t); }
   await pg.tap('#sr-stop'); await pg.waitForTimeout(1200);
   const stopd = await pg.evaluate(() => ({ nav: !document.getElementById('sr-nav').hidden, target: !!__V.S.target, title: document.getElementById('u2-t').textContent, eta: document.getElementById('u2-t').classList.contains('eta'), simTop: Math.round(document.getElementById('sim-bar').getBoundingClientRect().top), srTop: Math.round(document.getElementById('sr-btn').getBoundingClientRect().top) }));
   check('tapping ✕ stops navigating: banner gone, and the ride name is back in the header', !stopd.nav && !stopd.target && stopd.title === 'KANTO BOYS RUN' && !stopd.eta, stopd);
@@ -193,7 +193,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   await pg.evaluate(() => { const S = __V.S, me = S.user.id; S.demo = false; S.solo = false; S.ride = { id: '22222222-2222-4222-8222-222222222222', name: 'Kanto Boys Run', code: 'KNT1', host_id: me, status: 'live', radius_ft: 300, meeting_lat: 32.6401, meeting_lng: -116.9716 }; S.members.clear(); S.members.set(me, { user_id: me, role: 'host', status: 'synced', profile: { display_name: 'Tess' } }); localStorage.removeItem('crashDetect'); __V.startRideUI(); });
   await pg.waitForTimeout(2500); await pg.evaluate(() => Safety.offer(false)); await pg.waitForTimeout(400);
   const cd = await pg.evaluate(() => { const r = (s) => { const e = document.querySelector(s); const x = e.getBoundingClientRect(); return [Math.round(x.left), Math.round(x.top), Math.round(x.width), Math.round(x.height)]; }; return { ask: r('#cd-ask'), shown: !document.getElementById('cd-ask').hidden, sos: r('#sr-btn'), search: r('#sr-btn'), prof: r('.u2-prof'), chat: r('#gc-btn'), rail: r('#rail') }; });
-  const blocked = []; for (const s of ['#u2-sosw', '#sr-btn', '.u2-prof', '#gc-btn', '#rl-ov', '#rl-pov', '#rl-ori', '#rl-rc', '#cd-yes', '#cd-no']) { const t = await H.tappable(pg, s); if (!t.ok) blocked.push(s + ': ' + t.why); }
+  const blocked = []; for (const s of ['#u2-sosw', '#sr-btn', '#gc-btn', '#rl-ov', '#rl-pov', '#rl-ori', '#rl-rc', '#cd-yes', '#cd-no']) { const t = await H.tappable(pg, s); if (!t.ok) blocked.push(s + ': ' + t.why); }
   check('the "Turn on crash detection?" card sits between the top buttons: search, profile, chat, the side buttons and the SOS switch all stay tappable', cd.shown && blocked.length === 0 && cd.ask[0] >= cd.sos[0] + cd.sos[2] && cd.ask[0] + cd.ask[2] <= cd.prof[0], { ask: cd.ask, blocked });
   await pg.screenshot({ path: path.join(SHOTS, 'crash-offer.png') });
   check('no page errors (ride)', errs.length === 0, errs); await b.close();
