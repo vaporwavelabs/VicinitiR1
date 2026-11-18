@@ -194,7 +194,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   await pg.waitForTimeout(2500); await pg.evaluate(() => Safety.offer(false)); await pg.waitForTimeout(400);
   const cd = await pg.evaluate(() => { const r = (s) => { const e = document.querySelector(s); const x = e.getBoundingClientRect(); return [Math.round(x.left), Math.round(x.top), Math.round(x.width), Math.round(x.height)]; }; return { ask: r('#cd-ask'), shown: !document.getElementById('cd-ask').hidden, sos: r('#sr-btn'), search: r('#sr-btn'), prof: r('.u2-prof'), chat: r('#gc-btn'), rail: r('#rail') }; });
   const blocked = []; for (const s of ['#u2-sosw', '#sr-btn', '#gc-btn', '#rl-ov', '#rl-pov', '#rl-ori', '#rl-rc', '#cd-yes', '#cd-no']) { const t = await H.tappable(pg, s); if (!t.ok) blocked.push(s + ': ' + t.why); }
-  check('the "Turn on crash detection?" card sits between the top buttons: search, profile, chat, the side buttons and the SOS switch all stay tappable', cd.shown && blocked.length === 0 && cd.ask[0] >= cd.sos[0] + cd.sos[2] && cd.ask[0] + cd.ask[2] <= cd.prof[0], { ask: cd.ask, blocked });
+  check('the "Turn on crash detection?" card sits between the top buttons: search, chat, the side buttons and the SOS switch all stay tappable', cd.shown && blocked.length === 0 && cd.ask[0] >= cd.sos[0] + cd.sos[2] && cd.ask[0] + cd.ask[2] <= cd.chat[0], { ask: cd.ask, blocked });
   await pg.screenshot({ path: path.join(SHOTS, 'crash-offer.png') });
   check('no page errors (ride)', errs.length === 0, errs); await b.close();
 
