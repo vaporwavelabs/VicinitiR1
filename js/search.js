@@ -79,7 +79,7 @@
       try {
         const res = await tfetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, ms);
         if (!res.ok) throw new Error('places ' + res.status);      // busy (429/504) or down: try the next server rather than hammering this one
-        const j = await res.json(); X.source = new URL(url).hostname; return j.elements || [];
+        const j = await res.json(); X.source = X.opHost = new URL(url).hostname; return j.elements || [];
       } catch (e) { err = e; }
     }
     throw err || new Error('places');
@@ -112,13 +112,15 @@
   const ago = (iso) => { const d = (Date.now() - new Date(iso).getTime()) / 86400000; if (!(d >= 0)) return ''; return d < 1 ? 'TODAY' : d < 45 ? Math.round(d) + ' D AGO' : d < 700 ? Math.round(d / 30.4) + ' MO AGO' : Math.round(d / 365) + ' YR AGO'; };
   const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   const dirTo = (a, b) => { const l1 = a.lat * D2R, l2 = b.lat * D2R, dn = (b.lng - a.lng) * D2R; return DIRS[Math.round(((Math.atan2(Math.sin(dn) * Math.cos(l2), Math.cos(l1) * Math.sin(l2) - Math.sin(l1) * Math.cos(l2) * Math.cos(dn)) / D2R + 360) % 360) / 45) % 8]; };
+  // the same place mapped twice (its grounds and its building) or found by two sources: same name within 200 m is kept once
+  const dupOf = (list, name, p) => { const n = name.toLowerCase(); return list.some((x) => x.name.toLowerCase() === n && dist(x, p) < 200); };
   function toItems(els, o, fallbackIcon) {
     const seen = new Set(), out = [];
     for (const e of els) {
       const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon; if (lat == null) continue;
       const t = e.tags || {}; if (t.disused === 'yes' || t.abandoned === 'yes' || t['disused:amenity'] || t['abandoned:amenity']) continue;   // closed for good
       const k = kindOf(t), what = (t.cuisine || t.amenity || t.shop || t.tourism || t.leisure || '').replace(/[_;]/g, ' ');
-      const name = t.name || t.brand || t.operator || (k ? KINDS[k].label : what) || 'Place', key = name + '|' + lat.toFixed(3) + '|' + lng.toFixed(3); if (seen.has(key)) continue; seen.add(key);
+      const name = t.name || t.brand || t.operator || (k ? KINDS[k].label : what) || 'Place', key = name + '|' + lat.toFixed(3) + '|' + lng.toFixed(3); if (seen.has(key) || (t.name && dupOf(out, name, { lat, lng }))) continue; seen.add(key);
       const street = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
       const fuels = k === 'fuel' ? [Object.keys(t).some((x) => /^fuel:octane_(8|9[01])/.test(x) && t[x] === 'yes') && 'REGULAR', Object.keys(t).some((x) => /^fuel:octane_(9[1-9]|100)/.test(x) && t[x] === 'yes') && 'PREMIUM', t['fuel:diesel'] === 'yes' && 'DIESEL', t['fuel:e85'] === 'yes' && 'E85'].filter(Boolean).join(' · ') : '';
       const p = { lat, lng };
@@ -126,18 +128,63 @@
     }
     return out.sort((a, b) => a.d - b.d).slice(0, 40);
   }
-  async function nearby(body, emptyMsg, icon) {
+  /* Nearby places ask several open sources at once and list whatever answers first, merging as more arrives (the same
+     way GAS does): Overpass (richest, but often busy or down), Nominatim (by kind of place, in a box around you) and Photon
+     (by name). Before, the kinds other than gas waited on Overpass alone and riders often saw nothing. */
+  async function nearby(body, emptyMsg, icon, extra) {
     const o = origin(); if (!o) return msg('Waiting for GPS. Try again in a moment.');
-    const run = ++X.busy; msg('Searching nearby…');
-    try {
-      let r = 8000, els = await overpass(body, o, r);
-      if (!els.length) { r = 40000; if (run === X.busy) msg('Nothing close. Looking farther out…'); els = await overpass(body, o, r); }
-      if (run !== X.busy) return;
+    const run = ++X.busy, live = () => run === X.busy, all = new Map(), srcs = new Set(), mode = X.mode; let shown = 0, errs = 0, far = false;
+    msg('Searching nearby…');
+    const show = (final) => {
+      if (!live() || X.mode !== mode) return;
+      let els = [...all.values()]; const near = els.filter((e) => dist(o, { lat: e.lat, lng: e.lon }) <= 25000); if (near.length) els = near;
+      X.source = [...srcs].join(', ');
       const items = toItems(els, o, icon);
-      if (!items.length) { setItems([]); return msg(emptyMsg + ' within ' + fmt(r).toLowerCase() + '.'); }
-      setItems(items); fitAll();
-    } catch (e) { if (run === X.busy) msg(navigator.onLine === false ? 'You’re offline. Nearby search needs a connection.' : 'Couldn’t load nearby places. Check your signal and try again.'); }
+      if (items.length) { if (items.length !== shown || final) { setItems(items); if (!shown || final) fitAll(); shown = items.length; } }
+      else if (final) { setItems([]); msg(errs && errs >= jobs.length ? (navigator.onLine === false ? 'You’re offline. Nearby search needs a connection.' : 'Couldn’t load nearby places. Check your signal and try again.') : emptyMsg + ' within ' + fmt(far ? 40000 : 25000).toLowerCase() + '.'); }
+    };
+    const add = (src) => (els) => { if (!live()) return; mergeAny(all, els || [], src); if (els && els.length) srcs.add(src === 'overpass' ? X.opHost || 'overpass' : SRCN[src] || src); show(false); };
+    const miss = () => { errs++; };
+    const jobs = [(async () => {
+      let els = await overpass(body, o, 8000, 9000);
+      if (!els.length && !all.size && live()) { far = true; msg('Nothing close. Looking farther out…'); els = await overpass(body, o, 40000, 12000); }
+      return els;
+    })().then(add('overpass'), miss)].concat((extra || []).map((f) => f(o, (src, els) => add(src)(els)).catch(miss)));
+    await Promise.allSettled(jobs);
+    show(true);
   }
+  /* ---------- the other sources, as Overpass-shaped places so one list and one set of pins serves them all ---------- */
+  const SRCN = { nominatim: 'nominatim.openstreetmap.org', photon: 'photon.komoot.io' };
+  const anyEl = (type, id, lat, lon, tags, src) => ({ type: OSMT[type] || 'node', id: id || 0, lat: +lat, lon: +lon, tags, _src: src });
+  const clean = (t) => { Object.keys(t).forEach((k) => (t[k] == null || t[k] === '') && delete t[k]); return t; };
+  const nomEl = (r) => { const a = r.address || {}; return anyEl(r.osm_type, r.osm_id, r.lat, r.lon, clean(Object.assign({ [r.category || 'place']: r.type || 'yes', name: r.name || '', 'addr:street': a.road, 'addr:housenumber': a.house_number, 'addr:city': a.city || a.town || a.village || a.suburb || a.county, 'addr:state': a.state }, r.extratags || {})), 'nominatim'); };
+  const phoEl = (f) => { const p = f.properties || {}, c = f.geometry.coordinates; return anyEl(p.osm_type, p.osm_id, c[1], c[0], clean({ [p.osm_key || 'place']: p.osm_value || 'yes', name: p.name || '', 'addr:street': p.street, 'addr:housenumber': p.housenumber, 'addr:city': p.city || p.town || p.village || p.district || p.county, 'addr:state': p.state }), 'photon'); };
+  const box = (o, d) => [o.lng - d / Math.cos(o.lat * D2R), o.lat + d, o.lng + d / Math.cos(o.lat * D2R), o.lat - d].map((v) => v.toFixed(4)).join(',');
+  // Nominatim in a box around you (about 11 km, then about 40 km when that finds few): p = { amenity: 'cafe' } or { q: 'tacos' }
+  async function nomNear(p, o, d) {
+    const res = await tfetch(NOMINATIM + 'search?' + new URLSearchParams(Object.assign({ format: 'jsonv2', limit: '40', extratags: '1', addressdetails: '1', viewbox: box(o, d), bounded: '1' }, p)), {}, 9000);
+    if (!res.ok) throw new Error('nominatim ' + res.status);
+    return (await res.json()).map(nomEl);
+  }
+  const nomWide = async (p, o) => { const a = await nomNear(p, o, 0.1); return a.length >= 5 ? a : a.concat(await nomNear(p, o, 0.35)); };
+  // Photon by name, only inside a box around you (about 33 km); tags = ['shop:motorcycle', …] limits it to those kinds
+  async function phoNear(q, o, tags, limit) {
+    const u = new URLSearchParams({ q, lat: o.lat.toFixed(5), lon: o.lng.toFixed(5), limit: String(limit || 15), lang: 'en', bbox: box(o, 0.3) });
+    (tags || []).forEach((t) => u.append('osm_tag', t));
+    const res = await tfetch(PHOTON + '?' + u, {}, 8000);
+    if (!res.ok) throw new Error('photon ' + res.status);
+    return ((await res.json()).features || []).filter((f) => f.geometry && f.geometry.coordinates).map(phoEl);
+  }
+  // what each kind of place is called on Nominatim; kinds it does not know are looked up on Photon by common names
+  const NOMK = { food: ['restaurant', 'fast food'], coffee: ['cafe'], market: ['supermarket', 'convenience store'], rest: ['toilets'], lodge: ['hotel', 'motel'], park: ['parking', 'motorcycle parking'], charge: ['charging station'], med: ['hospital', 'clinic'], atm: ['atm', 'bank'] };
+  const PHOK = { moto: [['motorcycle', 'moto', 'cycle', 'harley', 'honda', 'yamaha', 'kawasaki', 'suzuki', 'ducati', 'triumph', 'ktm', 'bmw', 'powersports'], ['shop:motorcycle', 'shop:motorcycle_repair']],
+    view: [['vista', 'viewpoint', 'overlook', 'lookout', 'scenic', 'view', 'point'], ['tourism:viewpoint']] };
+  // one job per kind; each hands over what it finds as it comes in (put), three Photon names at a time (it drops bursts)
+  const only = (k, els) => els.filter((e) => kindOf(e.tags || {}) === k);
+  const kindJobs = (kinds) => kinds.map((k) => (NOMK[k] ? async (o, put) => { let n = 0, bad = 0; for (const a of NOMK[k]) { try { const els = only(k, await nomWide({ amenity: a }, o)); n += els.length; put('nominatim', els); } catch (e) { bad++; } } if (bad === NOMK[k].length) throw new Error('nominatim'); return n; }
+    : PHOK[k] ? async (o, put) => { const w = PHOK[k][0]; let bad = 0; for (let i = 0; i < w.length; i += 3) await Promise.all(w.slice(i, i + 3).map((x) => phoNear(x, o, PHOK[k][1]).then((els) => put('photon', only(k, els)), () => { bad++; }))); if (bad === w.length) throw new Error('photon'); } : null)).filter(Boolean);
+  X.kindJobs = kindJobs;
+
   /* ---------- GAS: search by station brand ----------
      The "every fuel station" query to Overpass is often slow or down for minutes at a time, and riders saw no gas at all.
      GAS now asks three sources at once and lists whatever comes back first, merging as more arrives:
@@ -192,16 +239,17 @@
   }
   // one map of stations: the same station from two sources is kept once, with the richer details on top
   const RANK = { overpass: 3, nominatim: 2, route: 2, photon: 1 };
-  function mergeFuel(into, els, src) {
+  function mergeAny(into, els, src, keep) {
     for (const e of els) {
       const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon; if (lat == null || isNaN(lat)) continue;
-      const t = e.tags || {}; if (t.amenity && t.amenity !== 'fuel') continue;
+      const t = e.tags || {}; if (keep && !keep(t)) continue;
       const k = e.type && e.id ? e.type[0] + e.id : 'p' + (+lat).toFixed(4) + ',' + (+lon).toFixed(4), s = e._src || src;
       const was = into.get(k);
       if (!was) into.set(k, Object.assign({}, e, { lat, lon, _src: s, tags: Object.assign({}, t) }));
       else { const hi = (RANK[s] || 0) >= (RANK[was._src] || 0); Object.assign(was, hi ? { lat, lon, _src: s, timestamp: e.timestamp || was.timestamp } : {}); was.tags = hi ? Object.assign({}, was.tags, t) : Object.assign({}, t, was.tags); }
     }
   }
+  const mergeFuel = (into, els, src) => mergeAny(into, els, src, (t) => !t.amenity || t.amenity === 'fuel');
   // results kept for 5 minutes per area (~1 km), so tapping GAS again does not ask the free services all over again
   const GC = new Map(); X.gasCache = GC;
   async function gas() {
@@ -301,48 +349,94 @@
   X.prescan = prescan; X.routeGas = 0; X._rg = RG;
   setInterval(() => { try { if (S.ride && !S.solo && !S.demo) prescan(); } catch (_) {} }, 15000);
 
-  async function photon(q, o) {
+  /* ---------- typed search: by name, or by any word in it ----------
+     "elementary" or "school" lists Veterans Elementary School: a word counts wherever it is in the name, and part of a
+     word works too ("elem"). Asked at once, and listed as they answer:
+       - Photon near you (only inside a box around you, so a local school is not crowded out by famous places far away)
+       - Photon everywhere, biased to you (cities, far addresses)
+       - on SEARCH (not while typing): Nominatim near you, which also understands kinds ("school", "pharmacy"), and
+         Overpass, every place nearby whose name contains all the words, even mid-word.
+     Places with every word in their name come first, then ones whose kind or street has them; nearest first in each. */
+  async function photonAll(q, o) {
     const res = await tfetch(PHOTON + '?limit=8&lang=en&q=' + encodeURIComponent(q) + (o ? `&lat=${o.lat.toFixed(5)}&lon=${o.lng.toFixed(5)}&zoom=12&location_bias_scale=0.5` : ''), {}, 8000);
     if (!res.ok) throw new Error('search ' + res.status);
-    return ((await res.json()).features || []).filter((f) => f.geometry && f.geometry.coordinates).map((f) => {
-      const p = f.properties || {}, c = f.geometry.coordinates, street = [p.housenumber, p.street].filter(Boolean).join(' '), name = p.name || street || p.city || p.county || 'Place';
-      return { lat: c[1], lng: c[0], name, sub: [p.name ? street : '', p.city || p.town || p.village || p.county, p.state].filter(Boolean).join(', '), icon: p.osm_value === 'fuel' ? '⛽' : '📍', kind: 'search' };
-    });
+    return ((await res.json()).features || []).filter((f) => f.geometry && f.geometry.coordinates).map(phoEl);
   }
-  async function address(q, quiet) {
-    const run = ++X.busy; if (!quiet) msg('Searching…');
-    const o = origin(); let list = null;
-    try { list = await photon(q, o); } catch (_) { list = null; }
-    if (run !== X.busy) return;
-    if (!list || !list.length) {
-      try { const res = await window.Nav.search(q, o); if (run !== X.busy) return; list = res.map((r) => ({ lat: r.lat, lng: r.lng, name: r.short, sub: r.name, icon: '📍', kind: 'search' })); }
-      catch (e) { if (run === X.busy && !list) return msg('Search needs a connection. Check your signal and try again.'); }
+  const ROADS = /^(motorway|trunk|primary|secondary|tertiary|residential|service|unclassified|living_street|track|path|footway|cycleway|pedestrian|steps|road)(_link)?$/;
+  const KEYS = /^(amenity|shop|tourism|leisure|highway|place|office|craft|historic|natural|railway|aeroway|healthcare|sport|club|building)$/;
+  function ranked(els, o, w) {
+    const out = [], seen = new Set();
+    for (const e of els) {
+      const t = e.tags || {}, street = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
+      const name = t.name || street || t['addr:city'] || 'Place', key = name.toLowerCase() + '|' + (+e.lat).toFixed(3) + '|' + (+e.lon).toFixed(3);
+      if (seen.has(key) || dupOf(out, name, { lat: +e.lat, lng: +e.lon })) continue; seen.add(key);
+      const [tk, tv] = Object.entries(t).find(([a]) => KEYS.test(a)) || [], k = kindOf(t), p = { lat: +e.lat, lng: +e.lon }, nm = name.toLowerCase();
+      const what = tv && tk !== 'place' && tk !== 'building' && !/^(yes|house|unclassified)$/.test(tv) ? tv.replace(/_/g, ' ') : '';
+      const road = tk === 'highway' && ROADS.test(tv || ''), d = o ? dist(o, p) : null, hay = nm + ' ' + what + ' ' + street.toLowerCase();
+      const score = (w.length && w.every((x) => nm.includes(x)) ? 0 : w.length && w.every((x) => hay.includes(x)) ? 1 : 2) + (road ? 0.5 : 0) + (d != null && d > 80000 ? 1.5 : 0);
+      out.push({ lat: p.lat, lng: p.lng, name, cat: k || (tv === 'park' || tv === 'nature_reserve' ? 'greenpark' : tv === 'viewpoint' ? 'view' : tv) || null, icon: k ? KINDS[k].icon : tv === 'fuel' ? '⛽' : '📍', d, dir: o ? dirTo(o, p) : '', score, kind: 'search',
+        sub: [what && !road && what !== nm ? what.toUpperCase() : '', [t.name ? street : '', t['addr:city'], t['addr:state']].filter(Boolean).join(', ')].filter(Boolean).join(' · '), open: openNow(t.opening_hours), hours: t.opening_hours || '' });
     }
-    if (run !== X.busy) return;
-    if (!list || !list.length) { setItems([]); return msg('No places found. Try a street address, a city or a business name.'); }
-    list.forEach((it) => { if (o) { it.d = dist(o, it); it.dir = dirTo(o, it); } });
-    if (o) list.sort((a, b) => a.d - b.d);   // nearest first, since the search is already biased to where you are
-    setItems(list);
+    // with places near you in the list, same-named ones on the far side of the world only get in the way
+    const near = out.filter((x) => x.d != null && x.d < 80000).length >= 3;
+    return out.filter((x) => !near || x.d == null || x.d < 500000).sort((a, b) => a.score - b.score || (a.d ?? 0) - (b.d ?? 0)).slice(0, 30);
+  }
+  async function address(q, quiet, typing) {
+    const run = ++X.busy, live = () => run === X.busy && X.mode === 'addr'; if (!quiet) msg('Searching…');
+    const o = origin(), w = words(q), all = new Map(); let shown = '', errs = 0, fitted = false;
+    const show = (final) => {
+      if (!live()) return;
+      const items = ranked([...all.values()], o, w), sig = items.map((x) => x.name + x.lat).join('|');
+      if (items.length) { if (sig !== shown || final) { shown = sig; setItems(items); if (!fitted || final) { fitAll(); fitted = true; } } }
+      else if (final) { setItems([]); msg(errs >= jobs.length ? 'Search needs a connection. Check your signal and try again.' : 'No places found. Try a street address, a city, a business name or any word in its name.'); }
+    };
+    const add = (src) => (els) => { if (!live()) return; mergeAny(all, els || [], src); show(false); };
+    const miss = () => { errs++; };
+    const jobs = [photonAll(q, o).then(add('photon'), miss)];
+    if (o) jobs.push(phoNear(q, o, null, 20).then(add('photon'), miss));
+    if (o && !typing) {
+      jobs.push(nomNear({ q }, o, 0.08).then(add('nominatim'), miss), nomNear({ q }, o, 0.3).then(add('nominatim'), miss));   // close by, and the wider area
+      const ws = w.filter((x) => x.length >= 3);
+      if (ws.length && !w.some((x) => /^\d+$/.test(x)))   // a street address ("1549 El Prado") is not a name to look inside
+        jobs.push(overpass(['nwr' + ws.map((x) => `["name"~"${x}",i]`).join('')], o, 25000, 10000).then(add('overpass'), miss));
+    }
+    await Promise.allSettled(jobs);
+    if (!live()) return;
+    // nothing from any of them: the address search the app used before
+    if (!all.size) { try { const res = await window.Nav.search(q, o); if (!live()) return; res.forEach((r, i) => all.set('n' + i, anyEl('node', 0, r.lat, r.lng, { name: r.short, 'addr:city': r.name }, 'nominatim'))); } catch (_) {} }
+    show(true);
   }
   const words = (q) => q.toLowerCase().replace(/[^a-z0-9À-ɏ ]+/g, ' ').trim().split(/\s+/).filter(Boolean).slice(0, 4);
+  // CUSTOM: things to find nearby by what they are or what they are called (tacos, tire shop…)
+  const poiOnly = (els) => els.filter((e) => { const t = e.tags || {}; return !t.highway && !t.place && !t.boundary && !(t.building && Object.keys(t).length < 3); });
   function custom(q) {
     const w = words(q); if (!w.length) return msg('Type what you’re looking for, then press search.');
     const rx = w.join('[ _]'), stem = w.map((x) => (x.length > 4 ? x.replace(/s$/, '') : x)).join('[ _]');
-    return nearby([`nwr[name~"${stem}",i]`, `nwr[~"^(amenity|shop|tourism|leisure|craft|cuisine|brand)$"~"${stem}",i]`], `No “${rx.replace(/\[ _\]/g, ' ')}” found`, '📍');
+    return nearby([`nwr[name~"${stem}",i]`, `nwr[~"^(amenity|shop|tourism|leisure|craft|cuisine|brand)$"~"${stem}",i]`], `No “${rx.replace(/\[ _\]/g, ' ')}” found`, '📍',
+      [async (o, put) => put('nominatim', poiOnly(await nomWide({ q }, o))), async (o, put) => put('photon', poiOnly(await phoNear(q, o, null, 20)))]);
   }
 
   /* ---------- results + markers ---------- */
   const msg = (t) => { RES.innerHTML = `<div class='sr-msg'>${esc(t)}</div>`; };
   function clearMarks() { X.marks.splice(0).forEach((m) => { try { m.remove(); } catch (_) {} }); }
+  /* MAP VIEW: every result is a pin on the map, and the map moves to show them. The list keeps to the top part of the
+     screen so the pins show below it; MAP folds the list away (only the place you tap stays, with GO), LIST brings it back. */
+  function viewBar(n) { return `<div class='sr-vbar'><span>${n} PLACE${n === 1 ? '' : 'S'}${X.mapView ? ' · TAP A PIN' : ''}</span><button type='button' id='sr-view' aria-pressed='${X.mapView ? 'true' : 'false'}' aria-label='${X.mapView ? 'Show the list' : 'Show them on the map'}'>${X.mapView ? '☰ LIST' : '🗺 MAP'}</button></div>`; }
+  function setView(on) {
+    X.mapView = !!on; pan.classList.toggle('sr-map', X.mapView && X.items.length > 0);
+    const b = $('.sr-vbar', RES); if (b) b.outerHTML = viewBar(X.items.length);
+    setTimeout(fitAll, 30);
+  }
+  X.setView = setView;
   function setItems(items) {
     X.items = items; X.sel = -1; clearMarks();
-    RES.innerHTML = items.map((it, i) => {
+    pan.classList.toggle('sr-has', items.length > 0); pan.classList.toggle('sr-map', !!X.mapView && items.length > 0);
+    RES.innerHTML = (items.length ? viewBar(items.length) : '') + items.map((it, i) => {
       const tags = [it.open === true ? `<u class='ok'>OPEN NOW</u>` : it.open === false ? `<u class='no'>CLOSED NOW</u>` : '', it.fuels ? `<u>${esc(it.fuels)}</u>` : '', it.updated ? `<u class='dim'>UPDATED ${it.updated}</u>` : ''].join('');
       return `<div class='sr-row' role='listitem' data-i='${i}'><i>${it.icon}</i><span><b>${esc(it.name)}</b><small>${esc(it.sub || '')}</small>${tags ? `<small class='sr-tags'>${tags}</small>` : ''}</span><em>${it.d != null ? fmt(it.d) + (it.dir ? `<br><s>${it.dir}</s>` : '') : ''}</em>${X.picking ? '' : `<button type='button' class='sr-star${saved(it) ? ' on' : ''}' data-sv='${i}' aria-label='Save ${esc(it.name)} to your places' aria-pressed='${saved(it) ? 'true' : 'false'}'>${saved(it) ? '★' : '☆'}</button>`}<button type='button' data-go='${i}' aria-label='${X.picking ? 'Use' : 'Directions to'} ${esc(it.name)}'>${X.picking ? 'USE' : 'GO'}</button></div>`;
     }).join('') + (items.some((it) => it.kind === 'poi') ? `<div class='sr-src'>Place data © OpenStreetMap contributors${X.source ? ' · via ' + esc(X.source) : ''}</div>` : '');
     const m = S.map && S.map.map; if (!m || typeof maplibregl === 'undefined') return;
     items.forEach((it, i) => {
-      if (it.kind !== 'poi') return;
       // a pin with the place's symbol (js/signs.js); the emoji dot where that file is missing
       const el = document.createElement('div'); el.title = it.name;
       if (window.Signs && Signs.pin) { el.className = 'sg-mk sr-mk'; el.innerHTML = Signs.pin(it.cat || 'place'); } else { el.className = 'poi sr-mk'; el.textContent = it.icon; }
@@ -352,7 +446,9 @@
   }
   function fitAll() {
     const m = S.map && S.map.map, o = origin(); if (!m || !X.items.length || typeof maplibregl === 'undefined') return;
-    try { const b = new maplibregl.LngLatBounds(); if (o) b.extend([o.lng, o.lat]); X.items.slice(0, 12).forEach((it) => b.extend([it.lng, it.lat])); S.camFree = true; m.fitBounds(b, { padding: { top: pan.offsetHeight + 40, bottom: 140, left: 50, right: 70 }, duration: 700, maxZoom: 15, pitch: 0, bearing: 0 }); } catch (_) {}
+    // the places near you (a famous one far away would zoom the map out to the whole country)
+    let pts = X.items.filter((it) => it.d == null || it.d < 80000).slice(0, 12); const near = pts.length > 0; if (!near) pts = X.items.slice(0, 1);
+    try { const b = new maplibregl.LngLatBounds(); if (o && near) b.extend([o.lng, o.lat]); pts.forEach((it) => b.extend([it.lng, it.lat])); S.camFree = true; m.fitBounds(b, { padding: { top: pan.offsetHeight + 40, bottom: 140, left: 50, right: 70 }, duration: 700, maxZoom: 15, pitch: 0, bearing: 0 }); } catch (_) {}
   }
   function select(i, scroll) {
     X.sel = i; $$('.sr-row', RES).forEach((r) => r.classList.toggle('on', +r.dataset.i === i));
@@ -499,7 +595,7 @@
     if (!v && X.mode === 'layers') { try { window.dispatchEvent(new CustomEvent('viciniti:layers', { detail: false })); } catch (_) {} }
     if (v) { setMode(X.mode); if (!Q.value.trim() && !X.items.length && X.mode === 'addr') mine(); if (!keep && X.mode !== 'gas' && X.mode !== 'poi') setTimeout(() => Q.focus(), 60); } else Q.blur();
   }
-  const runPoi = () => (X.poi.length ? nearby(X.poi.map((k) => KINDS[k].q), 'No places of those kinds', '📍') : (setItems([]), msg('Pick at least one kind of place above.')));
+  const runPoi = () => (X.poi.length ? nearby(X.poi.map((k) => KINDS[k].q), 'No places of those kinds', '📍', kindJobs(X.poi)) : (setItems([]), msg('Pick at least one kind of place above.')));
   btn.onclick = () => { tap(); show(true); };
   $('#sr-x').onclick = () => { tap(); if (X.picking && !Q.value && !X.items.length) return show(false); if (Q.value || X.items.length || X.mode !== 'addr') { X.busy++; Q.value = ''; setItems([]); setMode('addr'); RES.innerHTML = ''; mine(); Q.focus(); } else show(false); };
   $$('.sr-chips button', pan).forEach((b) => (b.onclick = () => {
@@ -520,8 +616,9 @@
   });
   // address mode searches as you type, once you pause
   let typeT = 0;
-  Q.addEventListener('input', () => { clearTimeout(typeT); if (!Q.value.trim() && X.mode === 'addr') { X.busy++; X.items = []; clearMarks(); return mine(); } if (X.mode === 'layers' && Q.value.trim()) setMode('addr'); if (X.mode !== 'addr') return; const q = Q.value.trim(); if (q.length < 3) return; typeT = setTimeout(() => { if (X.open && X.mode === 'addr' && Q.value.trim() === q) address(q, X.items.length > 0); }, 550); });
+  Q.addEventListener('input', () => { clearTimeout(typeT); if (!Q.value.trim() && X.mode === 'addr') { X.busy++; X.items = []; clearMarks(); return mine(); } if (X.mode === 'layers' && Q.value.trim()) setMode('addr'); if (X.mode !== 'addr') return; const q = Q.value.trim(); if (q.length < 3) return; typeT = setTimeout(() => { if (X.open && X.mode === 'addr' && Q.value.trim() === q) address(q, X.items.length > 0, true); }, 550); });
   RES.addEventListener('click', (e) => {
+    if (e.target.closest('#sr-view')) { e.stopPropagation(); tap(); return setView(!X.mapView); }
     // your places: set / change HOME or WORK, save a recent one, remove one
     const ms = e.target.closest('[data-mset]'); if (ms) { e.stopPropagation(); return setSlot(ms.dataset.mset); }
     const mv = e.target.closest('[data-msave]'); if (mv) { e.stopPropagation(); tap(); const it = X.mineList[+mv.dataset.msave]; if (it) { addSaved(it); mine(); } return; }
@@ -531,7 +628,7 @@
     if (X.picking) { const row = e.target.closest('.sr-row'); if (row) donePick(X.items[+row.dataset.i]); return; }
     const g = e.target.closest('[data-go]'); if (g) return go(X.items[+g.dataset.go]);
     const r = e.target.closest('.sr-row'); if (!r) return; tap(); const i = +r.dataset.i, it = X.items[i];
-    if (it.kind === 'poi') select(i); else go(it);   // an address has nothing to preview, so tapping it starts directions
+    select(i);   // shown on the map; GO starts directions
   });
   // tapping the map behind the panel closes it but leaves the markers up
   document.addEventListener('pointerdown', (e) => { if (X.open && !pan.contains(e.target) && !e.target.closest('.sr-mk') && e.target !== btn) show(false, true); }, true);

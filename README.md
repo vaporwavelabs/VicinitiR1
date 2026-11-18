@@ -126,6 +126,20 @@ decides when to speak.
 - **Place pins**: search results and your Home / Work / saved places are black map pins with a symbol (house,
   briefcase, cafe, gym, hospital, airport…); tapping a saved place gives directions there.
 
+## Search: keywords, every kind of place, map view
+- **Typed search** finds a place by any word in its name, not only the first ("elementary" or "school" lists Veterans
+  Elementary School), and by part of a word on SEARCH ("elem"). It asks Photon near you (inside a box around you), Photon
+  everywhere (cities, far addresses), and on SEARCH also Nominatim near you (understands kinds: "school", "pharmacy") and
+  Overpass (every nearby place whose name contains all the words). Results with every word in the name come first,
+  nearest first; same-named places on the far side of the world are dropped when there are local ones.
+- **POI kinds** (food, coffee, markets, moto shops, restrooms, viewpoints, lodging, parking, charging, hospital, ATM) and
+  **CUSTOM** no longer wait on Overpass alone (often busy or down, which is why only GAS worked): Nominatim by kind and
+  Photon by name answer at the same time, merged as they arrive.
+- **Map view**: every result is a pin and the map moves to show them below the list (the list keeps to the top part of
+  the screen). MAP folds the list away; tapping a pin shows that place with GO; LIST brings the list back. Tapping a
+  result shows it on the map; GO starts directions.
+- Tests: `tests/search.js` (keywords, map view, POI with Overpass down).
+
 ## Ride invites (riders you follow)
 When a rider you follow sets up a new ride, you hear about it and can answer GOING, MAYBE or CAN'T MAKE IT.
 - **Database** (`db/2026-11-18-ride-invites.sql`, applied 2026-11-18): `rides.tell_followers` (on unless the host

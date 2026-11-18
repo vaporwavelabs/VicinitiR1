@@ -116,7 +116,7 @@
     place: `<circle cx='16' cy='16' r='5' fill='${K}'/>`
   };
   // the search's place kinds and other words, onto a pin symbol
-  const CAT = { food: 'food', coffee: 'cafe', market: 'shop', moto: 'moto', rest: 'restroom', view: 'view', lodge: 'lodging', park: 'parking', charge: 'charging', med: 'hospital', atm: 'money', fuel: 'fuel', gym: 'gym', airport: 'airport', shop: 'shop', cafe: 'cafe', home: 'home', work: 'work', saved: 'saved', hospital: 'hospital', parking: 'parking', lodging: 'lodging', charging: 'charging' };
+  const CAT = { food: 'food', coffee: 'cafe', market: 'shop', moto: 'moto', rest: 'restroom', view: 'view', lodge: 'lodging', park: 'parking', charge: 'charging', med: 'hospital', atm: 'money', fuel: 'fuel', gym: 'gym', airport: 'airport', shop: 'shop', cafe: 'cafe', home: 'home', work: 'work', saved: 'saved', hospital: 'hospital', parking: 'parking', lodging: 'lodging', charging: 'charging', greenpark: 'park', school: 'place' };   /* greenpark: a park with trees ("park" here means parking, the search's kind) */
   S.pinCat = (k) => CAT[k] || (PI[k] ? k : 'place');
   S.pin = (cat) => { const c = S.pinCat(cat); return `<svg class='sg-pin' viewBox='0 0 40 52' aria-hidden='true'><path d='M20 51 C20 51 3 31 3 19 A17 17 0 0 1 37 19 C37 31 20 51 20 51 Z' fill='${K}' stroke='${W}' stroke-width='2'/><circle cx='20' cy='19' r='12.5' fill='${W}'/><g transform='translate(4 3)'>${PI[c]}</g></svg>`; };
   S.pinKinds = Object.keys(PI);

@@ -29,6 +29,7 @@ const path = require('path');
     let els = [];
     if (/amenity=fuel/.test(q)) els = [Object.assign(el(1, 32.7180, -117.1600, { amenity: 'fuel', name: 'Shell', 'addr:street': 'Broadway', 'addr:housenumber': '100', opening_hours: '24/7', 'fuel:octane_87': 'yes', 'fuel:octane_91': 'yes', 'fuel:diesel': 'yes' }), { timestamp: new Date(Date.now() - 20 * 864e5).toISOString() }), el(2, 32.7250, -117.1500, { amenity: 'fuel', brand: 'Chevron' }), Object.assign(el(3, 32.7100, -117.1700, { amenity: 'fuel', name: 'Arco', opening_hours: 'Mo-Su 00:00-00:01' }), { timestamp: '2024-01-15T00:00:00Z' }), el(9, 32.7170, -117.1610, { amenity: 'fuel', name: 'Old Pump', disused: 'yes' })];
     else if (/taco/.test(q)) els = [el(7, 32.7170, -117.1620, { amenity: 'fast_food', cuisine: 'mexican', name: 'Tacos El Gordo' })];
+    else if (/\["name"~/.test(q)) els = /"(elem|elementary|veter)"/.test(q) ? [el(9, 32.7230, -117.1500, { amenity: 'school', name: 'Veterans Elementary School' })] : [];   // typed search: names containing every word
     else els = [el(4, 32.7165, -117.1605, { amenity: 'cafe', name: 'Bean Bar' }), el(5, 32.7200, -117.1650, { amenity: 'restaurant', name: 'The Diner', cuisine: 'american' }), el(6, 32.7140, -117.1580, { shop: 'motorcycle', name: 'Moto Works' })].filter((e) => (/cafe/.test(q) || e.tags.amenity !== 'cafe'));
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ elements: els }) });
   });
@@ -37,11 +38,14 @@ const path = require('path');
     if (u.searchParams.get('osm_tag') === 'amenity:fuel') { brandQ.push(q); const F = { Chevron: [{ t: 'N', id: 2, lat: 32.7250, lng: -117.1500 }], Mobil: [{ t: 'N', id: 30, lat: 32.7400, lng: -117.1300, street: 'University Avenue' }] }[q] || [];
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: F.map((s) => ({ geometry: { coordinates: [s.lng, s.lat] }, properties: { name: q, osm_type: s.t, osm_id: s.id, street: s.street } })) }) }); }
     if (/fallback/i.test(q)) return r.fulfill({ status: 500, body: 'down' });
+    // a school named just "Elementary" on the other side of the country: the one near you must still come first
+    if (/^elementary$/i.test(q)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: [{ geometry: { coordinates: [-81.87, 36.16] }, properties: { name: 'Elementary', city: 'Banner Elk', state: 'North Carolina', osm_key: 'amenity', osm_value: 'school', osm_type: 'N', osm_id: 77 } }] }) });
+    if (/taco|elem|school|veteran/i.test(q)) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"features":[]}' });
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: [{ geometry: { coordinates: [-117.1490, 32.7353] }, properties: { name: 'Balboa Park', street: 'El Prado', housenumber: '1549', city: 'San Diego', state: 'California', osm_key: 'leisure', osm_value: 'park' } }, { geometry: { coordinates: [-118.25, 34.05] }, properties: { name: 'Balboa Boulevard', city: 'Los Angeles', state: 'California' } }] }) }); });
   const photonQ = [], brandQ = [], nomQ = [];
   await ctx.route('https://nominatim.openstreetmap.org/**', (r) => (nomQ.push(r.request().url()), /amenity=fuel/.test(r.request().url())) ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
     { osm_type: 'node', osm_id: 1, lat: '32.7180', lon: '-117.1600', name: 'Shell', address: { road: 'Broadway', house_number: '100' }, extratags: { brand: 'Shell' } },
-    { osm_type: 'way', osm_id: 20, lat: '32.7300', lon: '-117.1400', name: 'Valero', address: { road: 'Market Street' }, extratags: { opening_hours: '24/7', 'fuel:diesel': 'yes' } }]) }) : r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(/search/.test(r.request().url()) ? [{ lat: '32.7353', lon: '-117.1490', display_name: '1549 El Prado, Balboa Park, San Diego, California, 92101, United States', name: 'Balboa Park', address: { house_number: '1549', road: 'El Prado', city: 'San Diego', state: 'California' } }] : { display_name: 'El Prado, San Diego', address: { road: 'El Prado', city: 'San Diego' } }) }));
+    { osm_type: 'way', osm_id: 20, lat: '32.7300', lon: '-117.1400', name: 'Valero', address: { road: 'Market Street' }, extratags: { opening_hours: '24/7', 'fuel:diesel': 'yes' } }]) }) : r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(/search/.test(r.request().url()) ? /amenity=cafe/.test(r.request().url()) ? [{ osm_type: 'node', osm_id: 41, lat: '32.7166', lon: '-117.1630', name: 'Nom Cafe', category: 'amenity', type: 'cafe', address: { road: 'C Street' } }] : /amenity=/.test(r.request().url()) ? [] : /[?&]q=(school|elementary)/i.test(r.request().url()) ? [{ osm_type: 'node', osm_id: 9, lat: '32.7230', lon: '-117.1500', name: 'Veterans Elementary School', category: 'amenity', type: 'school', address: { road: 'Veterans Way', city: 'San Diego', state: 'California' } }] : !/prado|balboa|fallback/i.test(decodeURIComponent(r.request().url())) ? [] : [{ lat: '32.7353', lon: '-117.1490', display_name: '1549 El Prado, Balboa Park, San Diego, California, 92101, United States', name: 'Balboa Park', address: { house_number: '1549', road: 'El Prado', city: 'San Diego', state: 'California' } }] : { display_name: 'El Prado, San Diego', address: { road: 'El Prado', city: 'San Diego' } }) }));
   await ctx.route('https://router.project-osrm.org/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ code: 'Ok', routes: [{ distance: 2600, duration: 420, geometry: { type: 'LineString', coordinates: [[-117.1611, 32.7157], [-117.1611, 32.7300], [-117.1490, 32.7353]] }, legs: [{ steps: [{ distance: 1590, duration: 200, name: '6th Avenue', maneuver: { type: 'depart', modifier: '', location: [-117.1611, 32.7157] }, geometry: { type: 'LineString', coordinates: [[-117.1611, 32.7157], [-117.1611, 32.7300]] } }, { distance: 1010, duration: 220, name: 'El Prado', maneuver: { type: 'turn', modifier: 'right', location: [-117.1611, 32.7300] }, geometry: { type: 'LineString', coordinates: [[-117.1611, 32.7300], [-117.1490, 32.7353]] } }, { distance: 0, duration: 0, name: 'El Prado', maneuver: { type: 'arrive', modifier: '', location: [-117.1490, 32.7353] }, geometry: { type: 'LineString', coordinates: [[-117.1490, 32.7353]] } }] }] }] }) }));
   await pg.goto('http://localhost:8080/'); await pg.waitForTimeout(3500);
   check('search button hidden on the log-in screen', (await box('#sr-btn'))[4] === 'NONE');
@@ -79,7 +83,7 @@ const path = require('path');
   check('tapping a place highlights it on the map', (await pg.evaluate(() => [document.querySelectorAll('#sr-res .sr-row.on').length, document.querySelectorAll('#map .sr-mk.on').length])).join() === '1,1');
   await pg.click('#sr-pan [data-k=poi]'); await pg.waitForTimeout(1800);
   const poi = await pg.evaluate(() => ({ rows: Array.from(document.querySelectorAll('#sr-res .sr-row b')).map((b) => b.textContent), kinds: Array.from(document.querySelectorAll('#sr-kinds button.on')).map((b) => b.dataset.kind), marks: document.querySelectorAll('#map .sr-mk').length }));
-  check('POI shows nearby places with kind filters', poi.rows.length === 3 && poi.marks === 3 && poi.kinds.includes('coffee'), poi);
+  check('POI shows nearby places with kind filters, from Overpass and Nominatim together', poi.rows.join() === 'Bean Bar,Nom Cafe,Moto Works,The Diner' && poi.marks === 4 && poi.kinds.includes('coffee'), poi);
   await pg.click('#sr-kinds [data-kind=coffee]'); await pg.waitForTimeout(1800);
   check('turning a kind off refreshes the list', (await pg.evaluate(() => document.querySelectorAll('#sr-res .sr-row').length)) === 2);
   await pg.click('#sr-kinds [data-kind=coffee]'); await pg.waitForTimeout(800);
@@ -96,9 +100,39 @@ const path = require('path');
   await pg.click('#sr-btn'); await pg.waitForTimeout(300); await pg.click('#sr-pan [data-k=custom]'); await pg.waitForTimeout(300);
   await pg.fill('#sr-q', '1549 El Prado San Diego'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(1800);
   const addr = await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-res .sr-row')).map((r) => r.innerText.replace(/\s+/g, ' ')));
-  check('typed search uses the open geocoder biased to my GPS position, nearest result first', addr.length === 2 && /Balboa Park 1549 El Prado, San Diego/.test(addr[0]) && /lat=32\.71570&lon=-117\.16110/.test(photonQ[photonQ.length - 1]), { addr, q: photonQ[photonQ.length - 1] });
+  check('typed search uses the open geocoder biased to my GPS position, nearest result first', addr.length === 2 && /Balboa Park PARK · 1549 El Prado, San Diego/.test(addr[0]) && /lat=32\.71570&lon=-117\.16110/.test(photonQ[photonQ.length - 1]), { addr, q: photonQ[photonQ.length - 1] });
   await pg.fill('#sr-q', 'fallback el prado'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(1800);
   check('if that geocoder is down the search falls back to the old one', (await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-res .sr-row b')).map((b) => b.textContent))).length === 1);
+  // ---- keywords: a word anywhere in the name, part of a word, or the kind of place ----
+  const rows = () => pg.evaluate(() => Array.from(document.querySelectorAll('#sr-res .sr-row')).map((r) => r.querySelector('b').textContent + ' | ' + r.querySelector('small').textContent));
+  await pg.fill('#sr-q', 'elementary'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500);
+  let kw = await rows();
+  check('ELEMENTARY lists Veterans Elementary School (the word is not at the start), before a school named “Elementary” far away', /^Veterans Elementary School \| SCHOOL/.test(kw[0]) && kw.length === 2 && /^Elementary \| SCHOOL · Banner Elk/.test(kw[1]), kw);
+  await pg.fill('#sr-q', 'school'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500); kw = await rows();
+  check('SCHOOL lists it too (the kind of place)', kw.length === 1 && /^Veterans Elementary School/.test(kw[0]) && nomQ.some((u) => /[?&]q=school/.test(u) && /bounded=1/.test(u)), kw);
+  await pg.fill('#sr-q', 'elem'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500); kw = await rows();
+  check('part of a word works: ELEM finds it (every nearby place whose name contains it)', kw.length === 1 && /^Veterans Elementary School/.test(kw[0]) && /\["name"~"elem",i\]\(around:25000/.test(asked[asked.length - 1]), { kw, q: asked[asked.length - 1].slice(0, 120) });
+  // ---- map view ----
+  await pg.fill('#sr-q', 'elementary'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500);
+  const mv = await pg.evaluate(() => ({ bar: document.querySelector('#sr-res .sr-vbar').innerText.replace(/\s+/g, ' '), pins: document.querySelectorAll('#map .sr-mk').length, rows: document.querySelectorAll('#sr-res .sr-row').length,
+    clear: document.getElementById('sr-pan').getBoundingClientRect().bottom < innerHeight * 0.62, pinBelow: Array.from(document.querySelectorAll('#map .sr-mk')).some((m) => m.getBoundingClientRect().top > document.getElementById('sr-pan').getBoundingClientRect().bottom) }));
+  check('a list of results puts every one on the map as a pin, and the map shows them below the list', mv.pins === mv.rows && mv.rows === 2 && /^2 PLACES 🗺 MAP$/.test(mv.bar) && mv.clear && mv.pinBelow, mv);
+  await pg.click('#sr-view'); await pg.waitForTimeout(500);
+  const fold = await pg.evaluate(() => ({ bar: document.querySelector('#sr-res .sr-vbar').innerText.replace(/\s+/g, ' '), shown: Array.from(document.querySelectorAll('#sr-res .sr-row')).filter((r) => r.offsetHeight).length, h: Math.round(document.getElementById('sr-pan').getBoundingClientRect().height) }));
+  check('MAP folds the list away so the whole map shows', fold.shown === 0 && /2 PLACES · TAP A PIN ☰ LIST/.test(fold.bar) && fold.h < 220, fold);
+  await pg.evaluate(() => document.querySelectorAll('#map .sr-mk')[0].click()); await pg.waitForTimeout(600);
+  const one = await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-res .sr-row')).filter((r) => r.offsetHeight).map((r) => r.querySelector('b').textContent + (r.querySelector('[data-go]') ? ' +GO' : '')));
+  check('tapping a pin shows just that place, with GO', one.join() === 'Veterans Elementary School +GO', one);
+  await pg.click('#sr-view'); await pg.waitForTimeout(400);
+  check('LIST brings the list back', (await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-res .sr-row')).filter((r) => r.offsetHeight).length)) === 2);
+  await pg.click('#sr-res .sr-row:nth-child(3)'); await pg.waitForTimeout(700);
+  check('tapping a typed-search result shows it on the map (GO starts directions)', await pg.evaluate(() => document.querySelector('#sr-res .sr-row.on b').textContent === 'Elementary' && document.querySelector('#map .sr-mk.on') && document.getElementById('sr-sum').hidden && !__V.S.target));
+  // ---- places near you with the main place server down: the other sources answer ----
+  opDown = true; await pg.click('#sr-x'); await pg.waitForTimeout(300); await pg.click('#sr-pan [data-k=poi]'); await pg.waitForTimeout(2500);
+  const kinds = await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-kinds button.on')).map((b) => b.dataset.kind));
+  const cafes = await rows(); opDown = false;
+  check('with Overpass down, POI still lists places from the other sources', cafes.some((r) => /^Nom Cafe \| CAFE/.test(r)) && nomQ.some((u) => /amenity=cafe/.test(u)), { kinds, cafes });
+  await pg.click('#sr-pan [data-k=poi]'); await pg.waitForTimeout(300);
   await pg.fill('#sr-q', ''); await pg.type('#sr-q', 'balboa', { delay: 40 }); await pg.waitForTimeout(1800);
   check('results appear as you type, without pressing search', (await pg.evaluate(() => document.querySelectorAll('#sr-res .sr-row').length)) === 2);
   await shot('search-address');
