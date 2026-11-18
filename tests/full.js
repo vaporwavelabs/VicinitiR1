@@ -4,6 +4,7 @@ const path = require('path');
 const BASE = process.argv[2] || 'https://viciniti.vercel.app/';
 const SHOTS = path.join(__dirname, 'shots');
 const results = [];
+const H2tap = (pg, sel) => pg.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return false; const r = e.getBoundingClientRect(); if (r.width < 4) return false; const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (t === e || e.contains(t)); }, sel);   // visible and on top at its centre
 const check = (name, ok, detail) => { results.push({ name, ok: !!ok, detail }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  ' + JSON.stringify(detail) : '')); };
 
 async function open(browser, vp, opts = {}) {
@@ -69,6 +70,10 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
     await pg.evaluate(() => { if (UI2.state === 'peek') UI2.toggle(); }); await pg.waitForTimeout(500);
   }
   await pg.evaluate(() => { if (UI2.state !== 'peek') UI2.toggle(); }); await pg.waitForTimeout(500);
+  check('the profile picture is not on the map while the menu is down', !(await box(pg, '.u2-prof')).shown);
+  await pg.evaluate(() => { if (UI2.state === 'peek') UI2.toggle(); }); await pg.waitForTimeout(600);
+  const pm = await box(pg, '.u2-prof'), shb = await box(pg, '#sheet');
+  check('with the menu up it sits in the menu’s top right corner', pm.shown && pm.x > VP.width - 80 && pm.y >= shb.y && pm.y < shb.y + 80, { pm, shb });
   await pg.click('.u2-prof'); await pg.waitForTimeout(700);
   // Signed out, the app sends the profile button to the welcome screen; the signed-in case is checked in the demo ride.
   check('profile button, signed out, goes to sign-in', (await st(pg)).scr === 'login' && (await st(pg)).auth);
@@ -103,7 +108,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   const ovOpen = await pg.evaluate(() => { const o = document.getElementById('ovsheet'); return !!o && !o.hidden && o.getBoundingClientRect().height > 0; });
   check('map colors button cycles all 10 looks back to WHITE 3D without opening a menu', new Set(lk).size === 10 && lk[0] === 'cb' && lk[9] === 'clay' && !ovOpen, lk);
   const tp = { sr: await box(pg, '#sr-btn'), prof: await box(pg, '.u2-prof'), info: await pg.evaluate(() => { const e = document.querySelector('.maplibregl-ctrl-attrib'); return !!e && getComputedStyle(e).display !== 'none'; }) };
-  check('magnifying glass top-left, profile top-right, no info icon', tp.sr.shown && tp.sr.x < 40 && tp.prof.x > VP.width - 80 && !tp.info, tp);
+  check('magnifying glass top-left, no profile picture on the map (it is in the menu), no info icon', tp.sr.shown && tp.sr.x < 40 && !tp.prof.shown && !tp.info, tp);
   await pg.click('#sr-btn'); await pg.waitForTimeout(500);
   check('search panel opens with GAS / POI / CUSTOM / LAYERS', (await box(pg, '#sr-pan')).shown && (await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-pan .sr-chips button')).map((b) => b.textContent.trim()).join())) === 'GAS,POI,CUSTOM,LAYERS');
   await pg.screenshot({ path: SHOTS + '/full-search.png' });
@@ -171,6 +176,8 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   check('riders list opens in the sheet', (await st(pg)).scr === 'riders' && (await pg.evaluate(() => document.querySelector('#sh-body [data-screen=riders]').innerText.length)) > 20);
   await pg.click('#u2-x'); await pg.waitForTimeout(600);
   check('X returns to the ride, not home', (await st(pg)).scr === 'ride');
+  await pg.evaluate(() => { if (UI2.state === 'peek') UI2.toggle(); }); await pg.waitForTimeout(600);
+  check('in a ride the picture sits above the SOS slider, both tappable', (await H2tap(pg, '.u2-prof')) && (await H2tap(pg, '#u2-sosw')));
   await pg.click('.u2-prof'); await pg.waitForTimeout(800);
   check('profile button opens profile in the sheet with an X', (await st(pg)).scr === 'profile' && (await box(pg, '#u2-x')).shown && (await box(pg, '#sh-body [data-screen=profile]')).shown);
   const pcard = await pg.evaluate(() => { const c = document.querySelector('#pc-me'), q = (s) => c && c.querySelector(s), r = (e) => (e ? e.getBoundingClientRect() : null), cv = r(q('.pc-cover')), av = r(q('.pc-av')), act = q('.pc-act');
@@ -186,7 +193,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   for (const vp of [{ width: 360, height: 640 }, { width: 430, height: 932 }]) {
     ({ ctx, pg, errs, bad } = await open(browser, vp));
     await pg.evaluate(() => __V.go('home')); await pg.waitForTimeout(5000);
-    const railPeek = await pg.evaluate(() => { const rl = document.getElementById('rail').getBoundingClientRect(), pf = document.querySelector('.u2-prof').getBoundingClientRect(); return rl.top > pf.bottom && rl.right <= innerWidth; });
+    const railPeek = await pg.evaluate(() => { const rl = document.getElementById('rail').getBoundingClientRect(), pf = document.getElementById('sr-btn').getBoundingClientRect(); return rl.top > pf.bottom && rl.right <= innerWidth; });
     check(`${vp.width}x${vp.height}: rail fully visible above the collapsed sheet`, railPeek);
     await pg.click('#sh-head'); await pg.waitForTimeout(800);
     const r = await pg.evaluate(() => { const sh = document.getElementById('sheet').getBoundingClientRect(), rl = document.getElementById('rail').getBoundingClientRect(); const cut = Array.from(document.querySelectorAll('#sh-body [data-screen=home] button')).filter((b) => { const q = b.getBoundingClientRect(); return q.width > 0 && (q.right > innerWidth + 1 || q.left < -1); }).length; return { overflowX: document.documentElement.scrollWidth > innerWidth, sheetTop: Math.round(sh.top), sheetBottom: Math.round(sh.bottom), railInView: (rl.top >= 0 && rl.right <= innerWidth) || getComputedStyle(document.getElementById('rail')).opacity === '0' /* hidden by design under a tall sheet */, cut }; });

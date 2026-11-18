@@ -73,25 +73,40 @@
   };
   S.ready = () => load();
 
-  /* ---------- the flashing warning badge ---------- */
-  let box = null, hideT = 0;
+  /* ---------- the flashing warning badge ----------
+     It flashes three times and then stays. GOT IT puts it away. A plain warning also goes by itself after ms; one given
+     { stay: true } (the weather advisories) stays until GOT IT is pressed. A second one that must stay waits its turn and
+     shows after GOT IT; a passing warning can cut in and the one that must stay comes back after it. */
+  let box = null, hideT = 0, cur = null; const queue = [];
   function el() {
     if (box) return box;
     box = document.createElement('div'); box.id = 'sg-warn'; box.setAttribute('role', 'alert'); box.hidden = true;
-    box.innerHTML = `<i class='sg-stripe l'></i><span class='sg-ic'></span><span class='sg-tx'><b></b><small></small></span><i class='sg-stripe r'></i><button type='button' class='sg-x' aria-label='Dismiss'>✕</button>`;
+    box.innerHTML = `<i class='sg-stripe l'></i><span class='sg-ic'></span><span class='sg-tx'><b></b><small></small><button type='button' class='sg-x' aria-label='Got it'>GOT IT</button></span><i class='sg-stripe r'></i>`;
     (document.getElementById('device') || document.body).appendChild(box);
     box.querySelector('.sg-x').onclick = () => S.hide();
     return box;
   }
-  // kind: a sign above; title/sub: the words (title defaults to the sign's name); ms: how long it stays (flashes first)
-  S.flash = (kind, title, sub, ms = 7000) => {
+  function show(w) {
     const b = el(); clearTimeout(hideT);
-    b.querySelector('.sg-ic').innerHTML = svg(kind); b.querySelector('b').textContent = String(title || S.name(kind)).toUpperCase(); b.querySelector('small').textContent = sub || '';
-    b.dataset.kind = kind; b.hidden = false; b.classList.remove('sg-on'); void b.offsetWidth; b.classList.add('sg-on');
-    S.last = { kind, title: b.querySelector('b').textContent, sub: sub || '', at: Date.now() };
-    hideT = setTimeout(S.hide, ms);
+    b.querySelector('.sg-ic').innerHTML = svg(w.kind); b.querySelector('b').textContent = String(w.title || S.name(w.kind)).toUpperCase(); b.querySelector('small').textContent = w.sub || '';
+    b.dataset.kind = w.kind; b.dataset.stay = w.stay ? '1' : ''; b.hidden = false; b.classList.remove('sg-on'); void b.offsetWidth; b.classList.add('sg-on');
+    S.last = { kind: w.kind, title: b.querySelector('b').textContent, sub: w.sub || '', at: Date.now(), stay: w.stay };
+    if (!w.stay) hideT = setTimeout(S.hide, w.ms);
+  }
+  // kind: a sign above; title/sub: the words (title defaults to the sign's name); ms: how long it stays (flashes first)
+  // o = { stay: true } stays until GOT IT; o.done() runs when it is put away
+  S.flash = (kind, title, sub, ms = 7000, o) => {
+    const w = { kind, title, sub, ms, stay: !!(o && o.stay), done: o && o.done };
+    if (cur && cur.stay) { if (w.stay) { queue.push(w); return; } queue.unshift(cur); }
+    cur = w; show(w);
   };
-  S.hide = () => { clearTimeout(hideT); if (box) { box.hidden = true; box.classList.remove('sg-on'); } };
+  S.hide = () => {
+    clearTimeout(hideT); const was = cur; cur = null;
+    if (box) { box.hidden = true; box.classList.remove('sg-on'); }
+    if (was && was.done) { try { was.done(); } catch (_) {} }
+    if (queue.length) setTimeout(() => { if (!cur && queue.length) { cur = queue.shift(); show(cur); } }, 450);
+  };
+  S.waiting = () => queue.length;
 
   /* ---------- place pins (map markers) ---------- */
   const PI = {

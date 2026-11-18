@@ -51,7 +51,7 @@ const path = require('path');
   check('search button hidden on the log-in screen', (await box('#sr-btn'))[4] === 'NONE');
   await pg.evaluate(() => __V.go('home')); await pg.waitForTimeout(6500);
   const top = { sr: await box('#sr-btn'), prof: await box('.u2-prof'), info: await pg.evaluate(() => { const e = document.querySelector('.maplibregl-ctrl-attrib'); return !!e && getComputedStyle(e).display !== 'none'; }), credit: await pg.evaluate(() => document.getElementById('u2-credit').textContent) };
-  check('magnifying glass top-left, profile top-right, info icon gone, map credit kept as small text', top.sr[0] === 12 && top.sr[1] === 12 && top.prof[0] === 390 - 12 - 48 && top.prof[1] === 12 && !top.info && /OpenStreetMap/.test(top.credit), top);
+  check('magnifying glass top-left, profile picture not on the map (it is in the menu), info icon gone, map credit kept as small text', top.sr[0] === 12 && top.sr[1] === 12 && top.prof[4] === 'NONE' && !top.info && /OpenStreetMap/.test(top.credit), top);
   check('app starts on the WHITE 3D map look', (await pg.evaluate(() => __V.S.hudTheme)) === 'clay');
   await shot('search-home');
   const seq = [];

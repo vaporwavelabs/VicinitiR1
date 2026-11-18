@@ -38,7 +38,8 @@
   dev.append(rail, rec, sh);
   const G = $('#sh-grip'), H = $('#sh-head'), B = $('#sh-body');
   $$('section.screen', dev).forEach((s) => { if (!AUTH.includes(s.dataset.screen)) B.appendChild(s); });
-  const pb = $('#btn-profile'); if (pb) { dev.appendChild(pb); pb.classList.add('u2-prof'); }
+  // the profile picture sits in the menu's top right corner, and shows only while the menu is pulled up (home and ride)
+  const pb = $('#btn-profile'); if (pb) { sh.appendChild(pb); pb.classList.add('u2-prof'); }
   const cf = $('#cw-foot'); if (cf) sh.appendChild(cf);   // create-ride: the Next / Save button stays put under the tiles
 
   /* SOS confirm: lifted out of the sheet so it is a dialog over the whole screen, not a strip drawn across the open menu */
@@ -354,7 +355,7 @@
     const auth = !n || AUTH.includes(n);
     document.body.classList.toggle('ui2-auth', auth); document.documentElement.classList.toggle('u2-fit', !auth); if (!auth) fit();
     document.querySelectorAll('#device>section.screen.u2-kb').forEach((x) => { x.style.top = x.style.height = x.style.bottom = ''; x.classList.remove('u2-kb'); }); setTimeout(() => { try { U.authFit && U.authFit(); } catch (_) {} }, 0);
-    liveCls(); document.body.dataset.scr = n || '';
+    liveCls(); document.body.dataset.scr = n || ''; sh.classList.toggle('u2-menu', n === 'home' || n === 'ride');
     if (auth) { stopGps(); return; }
     startGps(); ensureMap();
     if (U.rcOn && n !== 'rollcall' && n !== 'riders') endRc();

@@ -36,7 +36,7 @@ body.ui2.u2-side #sheet.open #sh-body{flex:1;min-height:0}
 
 /* ---------- top: search left, directions centre, profile and chat right ---------- */
 body.ui2.u2-side #sr-btn,body.ui2.u2-side.sr-navon #sr-btn,body.ui2.u2-side.u2-live #sr-btn{left:calc(var(--sl) + 12px)!important;top:calc(var(--safe-t) + 10px)!important}
-body.ui2.u2-side .u2-prof,body.ui2.u2-side.sr-navon .u2-prof{right:calc(var(--side-full,0px) + var(--sr) + 12px)!important;top:calc(var(--safe-t) + 10px)!important;transition:right .26s cubic-bezier(.2,.8,.2,1)}
+body.ui2.u2-side #sheet .u2-prof{top:14px!important;right:14px!important}
 body.ui2.u2-side #gc-btn{right:calc(var(--side-full,0px) + var(--sr) + 12px)!important;top:calc(var(--safe-t) + 66px)!important;transition:right .26s cubic-bezier(.2,.8,.2,1)}
 body.ui2.u2-side #sr-nav{left:var(--mid)!important;right:auto!important;transform:translateX(-50%);top:calc(var(--safe-t) + 6px)!important;width:min(470px,calc(100vw - var(--side-full,0px) - var(--sr) - var(--sl) - 144px))!important;border-radius:18px}
 body.ui2.u2-side #sr-nav .sr-now{padding:8px 52px 7px 12px;gap:10px}
@@ -94,7 +94,7 @@ body.ui2.u2-side.sos-open #sheet{z-index:97}
    distance left on one line. The bar's tab is gone; the menu still opens as the side panel on the right (HIDE closes it).
    No picture button at the top right sideways: PROFILE is in the menu. */
 body.ui2.u2-side:not(.u2-typing) #sheet:not(.open){visibility:hidden!important;pointer-events:none!important}
-body.ui2.u2-side .u2-prof{display:none!important}
+/* sideways too, the picture is in the menu's top right corner while it is open */
 body.ui2.u2-side #rail{top:calc(var(--safe-t) + 10px)!important;bottom:auto!important;right:calc(var(--side-full,0px) + var(--sr) + 12px)!important;gap:10px}
 body.ui2.u2-side #rail #rl-rc{display:none!important}
 body.ui2.u2-side #rail button{width:50px;height:50px}

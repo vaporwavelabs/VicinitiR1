@@ -137,7 +137,8 @@
     if (name === 'create' && !S.editing && !S.crwHold) resetCreateForm();   // (not after a save: the summary keeps what was entered)
   }
   $$('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
-  $('#btn-profile').onclick = () => go(S.user ? 'profile' : 'welcome');
+  // the picture in the menu's top right corner (js/ui2.js); from the ride menu, BACK on the profile returns to the ride
+  $('#btn-profile').onclick = () => { if (S.user && $('.screen.active')?.dataset.screen === 'ride') { try { menu(false); } catch (_) {} S.backTo = 'ride'; } go(S.user ? 'profile' : 'welcome'); };
   /* theme */
   const applyTheme = (t) => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; const dark = t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches); document.querySelector('meta[name=theme-color]').content = dark ? '#1c1d21' : '#e4e6ea'; };
   applyTheme(localStorage.getItem('theme') || '');
@@ -1657,7 +1658,6 @@
   }
   $('#btn-menu').onclick = () => { renderNavNote(); renderNavRoute(); $('#nav-meet').hidden = !S.ride || S.ride.meeting_lat == null; $('#nav-lead').hidden = !S.ride || S.solo || leaderId() === S.user?.id; $('#nav-sec').hidden = $('#nav-meet').hidden && $('#nav-lead').hidden && !S.target; /* nothing to pick and no target: no section */ $('#btn-stop').textContent = S.solo ? 'STOP & SAVE RIDE' : S.ride?.host_id === S.user?.id ? 'STOP / END RIDE' : 'LEAVE RIDE'; menu(true); fx('tap'); };
   $('#mn-close').onclick = $('#menu-bg').onclick = () => menu(false);
-  $('#mn-profile').onclick = () => { menu(false); S.backTo = 'ride'; go('profile'); };
   $('#mn-settings').onclick = () => { menu(false); S.backTo = 'ride'; go('settings'); };
   $$('[data-back]').forEach((b) => (b.onclick = () => { const t = S.backTo; S.backTo = null; go(t && (S.ride || S.solo) ? t : 'home'); }));
 

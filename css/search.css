@@ -75,7 +75,7 @@ body.ui2 #sr-nav[hidden]{display:none}
 #sr-nav .sr-then .st-k,#sr-nav .sr-then .st-a{flex:none;opacity:.86}
 #sr-nav .sr-then b{flex:1;min-width:0;font:800 17.5px/1.15 'Exo 2',sans-serif;letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis}
 /* the round top buttons step down below the banner while it is up */
-body.ui2.sr-navon #sr-btn,body.ui2.sr-navon .u2-prof{top:calc(var(--safe-t) + var(--nav-h,120px) + 18px)!important}
+body.ui2.sr-navon #sr-btn{top:calc(var(--safe-t) + var(--nav-h,120px) + 18px)!important}
 
 /* trip line above the sheet */
 body.ui2.sr-navon #u2-credit{display:none}

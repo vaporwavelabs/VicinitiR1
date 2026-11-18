@@ -8,7 +8,9 @@
    rider (wet, icy, snow, fog, wind, storm, flood, heat). It is shown
      - on the trip summary before starting (WEATHER ON YOUR ROUTE),
      - as road-sign icons on the map where each stretch begins (js/signs.js),
-     - as a flashing warning badge and a spoken line when navigation starts, and again on nearing each stretch.
+     - as a warning badge and a spoken line when navigation starts, and on nearing each other stretch. Each one names the
+       area ("near Alpine", "between Alpine and Pine Valley", or the alert's own area), is given ONCE (not again after
+       a reroute or the half-hourly re-check, nor after a restart, for 12 hours) and stays on screen until GOT IT.
    Checked again every 30 minutes while riding. Nothing is sent but the route's points. */
 (function () {
   'use strict';
@@ -19,7 +21,7 @@
   const fmt = (m) => (km() ? (m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km') : (m < 320 ? Math.round(m * 3.28084) + ' ft' : (m / MI).toFixed(m < 16000 ? 1 : 0) + ' mi'));
   const say = (t) => { try { V.say(t, { prio: 2 }); } catch (_) {} };
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-  const flash = (k, t, sub, ms) => { try { window.Signs && Signs.flash(k, t, sub, ms); } catch (_) {} };
+  const flash = (k, t, sub, ms, o) => { try { window.Signs && Signs.flash(k, t, sub, ms, o); } catch (_) {} };
   const W = window.Weather = { adv: null, busy: null, warned: new Set() };
 
   // the advice that goes with each road condition (for someone on two wheels)
@@ -86,15 +88,15 @@
     const us = (p) => p.lat > 17 && p.lat < 72 && p.lng < -60 && p.lng > -180; const pick = [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]].filter((p, i, a) => p && us(p) && a.indexOf(p) === i);
     const seen = new Map();
     await Promise.all(pick.map(async (p) => { try { const r = await fetch('https://api.weather.gov/alerts/active?point=' + p.lat + ',' + p.lng, { headers: { Accept: 'application/geo+json' } }); if (!r.ok) return; const j = await r.json();
-      for (const f of (j.features || []).slice(0, 8)) { const a = f.properties || {}; if (!a.event || /test/i.test(a.status || '')) continue; if (!seen.has(a.id || a.event)) seen.set(a.id || a.event, { k: alertKind(a.event), event: a.event, head: a.headline || a.event, sev: a.severity, at: p }); } } catch (_) {} }));
+      for (const f of (j.features || []).slice(0, 8)) { const a = f.properties || {}; if (!a.event || /test/i.test(a.status || '')) continue; if (!seen.has(a.id || a.event)) seen.set(a.id || a.event, { id: a.id || a.event, k: alertKind(a.event), event: a.event, head: a.headline || a.event, sev: a.severity, area: a.areaDesc || '', at: p }); } } catch (_) {} }));
     return [...seen.values()];
   }
   // build the advisory: stretches of the same condition run together; alerts are added where they apply
   function build(pts, wx, al) {
     const segs = [];
     pts.forEach((p, i) => { const h = wx[i], c = h && classify(h); if (!c) return; const last = segs[segs.length - 1];
-      if (last && last.k === c.k && last.to >= (pts[i - 1] ? pts[i - 1].m : 0) - 1) { last.to = p.m; } else segs.push({ k: c.k, d: c.d, from: p.m, to: p.m, lat: p.lat, lng: p.lng, src: 'forecast' }); });
-    for (const a of al) segs.push({ k: a.k, d: a.event, head: a.head, from: a.at.m, to: a.at.m, lat: a.at.lat, lng: a.at.lng, src: 'alert' });
+      if (last && last.k === c.k && last.to >= (pts[i - 1] ? pts[i - 1].m : 0) - 1) { last.to = p.m; last.tlat = p.lat; last.tlng = p.lng; } else segs.push({ k: c.k, d: c.d, from: p.m, to: p.m, lat: p.lat, lng: p.lng, src: 'forecast' }); });
+    for (const a of al) segs.push({ k: a.k, d: a.event, head: a.head, id: a.id, area: a.area, from: a.at.m, to: a.at.m, lat: a.at.lat, lng: a.at.lng, src: 'alert' });
     segs.sort((a, b) => (RULE[b.k].rank - RULE[a.k].rank) || a.from - b.from);
     return segs;
   }
@@ -105,9 +107,31 @@
     const key = keyOf(rt); if (W.adv && W.adv.key === key) return W.adv; if (W.busy && W.busy.key === key) return W.busy.p;
     if (navigator.onLine === false) return null;
     const pts = samples(rt); if (pts.length < 2) return null;
-    const p = (async () => { try { const [wx, al] = await Promise.all([forecast(pts), alerts(pts)]); const adv = { key, at: Date.now(), segs: build(pts, wx, al), total: pts[pts.length - 1].m }; W.adv = adv; W.warned.clear(); draw(); return adv; } catch (e) { console.warn('weather', e); return null; } finally { W.busy = null; } })();
+    const p = (async () => { try { const [wx, al] = await Promise.all([forecast(pts), alerts(pts)]); const adv = { key, at: Date.now(), segs: build(pts, wx, al), total: pts[pts.length - 1].m }; await named(adv.segs); W.adv = adv; draw(); return adv; } catch (e) { console.warn('weather', e); return null; } finally { W.busy = null; } })();
     W.busy = { key, p }; return p;
   };
+  /* ---------- where it is: the town (and road) nearest each stretch, from Photon's reverse lookup; an alert's own area ---------- */
+  const NM = new Map();
+  async function placeAt(lat, lng) {
+    const k = lat.toFixed(2) + ',' + lng.toFixed(2); if (NM.has(k)) return NM.get(k);
+    const p = (async () => { try {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
+      const r = await fetch('https://photon.komoot.io/reverse?lat=' + lat.toFixed(4) + '&lon=' + lng.toFixed(4) + '&limit=1&lang=en', { signal: c.signal }).finally(() => clearTimeout(t));
+      const f = r.ok ? ((await r.json()).features || [])[0] : null, q = (f && f.properties) || {};
+      return { town: q.city || q.town || q.village || q.locality || q.district || q.county || '', road: q.osm_key === 'highway' ? q.name || '' : q.street || '' };
+    } catch (_) { return null; } })();
+    NM.set(k, p); return p;
+  }
+  const short = (a) => String(a || '').split(/;\s*/).filter(Boolean).slice(0, 2).join(', ').slice(0, 80);
+  async function named(segs) {
+    await Promise.all(segs.slice(0, 6).map(async (s) => {
+      if (s.src === 'alert' && s.area) { s.near = short(s.area); s.isArea = true; return; }
+      const [a, b] = await Promise.all([placeAt(s.lat, s.lng), s.tlat != null ? placeAt(s.tlat, s.tlng) : null]);
+      if (a && a.town) s.near = a.town; if (b && b.town && b.town !== s.near) s.nearTo = b.town; if (a && a.road) s.road = a.road;
+    }));
+  }
+  // the vicinity in words: "near Alpine (Interstate 8)", "between Alpine and Pine Valley", or the alert's area
+  W.place = (s) => !s || !s.near ? '' : s.isArea ? 'in ' + s.near : (s.nearTo ? 'between ' + s.near + ' and ' + s.nearTo : 'near ' + s.near) + (s.road && !s.nearTo ? ' (' + s.road + ')' : '');
   // one line for a stretch: "HEAVY RAIN · from 12 mi" (where it starts, from the start of the route)
   W.where = (s) => (s.from < 800 ? 'at the start' : 'from ' + fmt(s.from)) + (s.to > s.from + 800 ? ' for ' + fmt(s.to - s.from) : '');
   // the trip summary's block
@@ -115,7 +139,7 @@
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     if (!adv) return `<div class='wx-h'>WEATHER ON YOUR ROUTE</div><div class='wx-none'>Weather could not be checked.</div>`;
     if (!adv.segs.length) return `<div class='wx-h'>WEATHER ON YOUR ROUTE</div><div class='wx-ok'>✓ No weather warnings for when you ride it.</div>`;
-    return `<div class='wx-h'>WEATHER ADVISORY ON YOUR ROUTE</div>` + adv.segs.slice(0, 3).map((s) => { const R = RULE[s.k]; return `<div class='wx-row'><span class='wx-ic'>${window.Signs ? Signs.svg(R.sign) : ''}</span><span><b>${esc(R.name)}</b><small>${esc((s.src === 'alert' ? s.d : s.d) + ' · ' + W.where(s))}</small><em>${esc(R.caution)}</em></span></div>`; }).join('');
+    return `<div class='wx-h'>WEATHER ADVISORY ON YOUR ROUTE</div>` + adv.segs.slice(0, 3).map((s) => { const R = RULE[s.k]; return `<div class='wx-row'><span class='wx-ic'>${window.Signs ? Signs.svg(R.sign) : ''}</span><span><b>${esc(R.name)}</b><small>${esc([s.d, W.place(s), W.where(s)].filter(Boolean).join(' · '))}</small><em>${esc(R.caution)}</em></span></div>`; }).join('');
   };
 
   /* ---------- on the map: a sign where each stretch begins ---------- */
@@ -127,24 +151,36 @@
         m.addLayer({ id: 'wx-pt', type: 'symbol', source: 'wx', layout: { 'icon-image': ['concat', 'sg-', ['get', 'sign']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 7, 0.7, 13, 1.05], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'bottom' } });
         m.on('click', 'wx-pt', (e) => { const f = e.features && e.features[0]; if (f) flash(f.properties.sign, f.properties.name, f.properties.d + ' · ' + f.properties.caution, 8000); }); }
       const on = !!(W.adv && (S.nav || document.body.classList.contains('sr-sumon')));
-      m.getSource('wx').setData({ type: 'FeatureCollection', features: on ? W.adv.segs.map((s) => ({ type: 'Feature', properties: { sign: RULE[s.k].sign, name: RULE[s.k].name, d: s.d, caution: RULE[s.k].caution }, geometry: { type: 'Point', coordinates: [s.lng, s.lat] } })) : [] });
+      m.getSource('wx').setData({ type: 'FeatureCollection', features: on ? W.adv.segs.map((s) => ({ type: 'Feature', properties: { sign: RULE[s.k].sign, name: RULE[s.k].name, d: [s.d, W.place(s)].filter(Boolean).join(' '), caution: RULE[s.k].caution }, geometry: { type: 'Point', coordinates: [s.lng, s.lat] } })) : [] });
     } catch (_) {}
   }
   W.draw = draw;
 
-  /* ---------- while riding: check the route, warn at the start and on nearing each stretch ---------- */
-  let navKey = '';
+  /* ---------- while riding: warn ONCE about each stretch, at the start and on nearing it; it stays until GOT IT ----------
+     A stretch is known by its kind and where it begins (an alert by its own id), so a reroute or the half-hourly re-check
+     does not warn about it again; remembered on the phone for 12 hours, so a restart does not either. */
+  const SEEN = 'viciniti-wx-seen', DAY = 12 * 3600e3;
+  const seen = () => { try { const o = JSON.parse(localStorage.getItem(SEEN) || '{}'), now = Date.now(); for (const k in o) if (now - o[k] > DAY) delete o[k]; return o; } catch (_) { return {}; } };
+  const idOf = (s) => s.k + ':' + (s.src === 'alert' && s.id ? s.id : s.lat.toFixed(2) + ',' + s.lng.toFixed(2));
+  W.seen = (s) => !!seen()[idOf(s)];
+  function warn(s, title, line, spoken) {
+    const o = seen(); o[idOf(s)] = Date.now(); try { localStorage.setItem(SEEN, JSON.stringify(o)); } catch (_) {}
+    const R = RULE[s.k]; flash(R.sign, title, line + ' ' + R.caution, 0, { stay: true }); say(spoken + ' ' + R.caution);
+  }
+  W.forget = () => { try { localStorage.removeItem(SEEN); } catch (_) {} };
   async function tick() {
     const rt = S.nav && S.nav.rt; draw();
-    if (!rt || rt.direct || !rt.geometry) { navKey = ''; return; }
+    if (!rt || rt.direct || !rt.geometry) return;
     const adv = await W.check(rt); if (!adv || !S.nav || S.nav.rt !== rt) return;
-    const k0 = keyOf(rt).replace(/:\d+$/, '');
-    if (navKey !== k0) { navKey = k0; const s = adv.segs[0];
-      if (s) { const R = RULE[s.k]; W.warned.add(s); W.quiet = Date.now() + 11000; flash(R.sign, 'WEATHER ADVISORY', R.name + ' ' + W.where(s) + '. ' + R.caution, 10000); say('Weather advisory. ' + cap(R.name.toLowerCase()) + ' on your route, ' + W.where(s) + '. ' + R.caution); } }
-    if (Date.now() < (W.quiet || 0)) return;   // the advisory at the start gets its time on screen first
-    const me = S.me; if (!me || me.lat == null) return;
-    for (const s of adv.segs) { if (W.warned.has(s)) continue; const d = dist([me.lng, me.lat], [s.lng, s.lat]);
-      if (d < 3200) { W.warned.add(s); const R = RULE[s.k]; flash(R.sign, R.name + ' AHEAD', s.d + ' in ' + fmt(d) + '. ' + R.caution, 9000); say(cap(R.name.toLowerCase()) + ' ahead in ' + fmt(d).replace(' mi', ' miles').replace(' km', ' kilometres').replace(' ft', ' feet') + '. ' + R.caution); } }
+    const me = S.me, here = me && me.lat != null ? [me.lng, me.lat] : null;
+    // the worst stretch, when navigation starts (or the first time it is known)
+    const top = adv.segs[0];
+    if (top && !W.seen(top)) { const pl = W.place(top), wh = W.where(top);
+      return warn(top, 'WEATHER ADVISORY', RULE[top.k].name + ' ' + [pl, wh].filter(Boolean).join(', ') + '.', 'Weather advisory. ' + cap(RULE[top.k].name.toLowerCase()) + ' on your route' + (pl ? ', ' + pl : '') + ', ' + wh + '.'); }
+    if (!here) return;
+    for (const s of adv.segs) { if (W.seen(s)) continue; const d = dist(here, [s.lng, s.lat]);
+      if (d < 3200) { const pl = W.place(s), R = RULE[s.k], far = fmt(d);
+        return warn(s, R.name + ' AHEAD', s.d + (pl ? ' ' + pl : '') + ' in ' + far + '.', cap(R.name.toLowerCase()) + ' ahead' + (pl ? ', ' + pl : '') + ', in ' + far.replace(' mi', ' miles').replace(' km', ' kilometres').replace(' ft', ' feet') + '.'); } }
   }
   setInterval(() => { tick().catch(() => {}); }, 5000);
 })();

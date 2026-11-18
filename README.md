@@ -126,6 +126,20 @@ decides when to speak.
 - **Place pins**: search results and your Home / Work / saved places are black map pins with a symbol (house,
   briefcase, cafe, gym, hospital, airport…); tapping a saved place gives directions there.
 
+## Weather warnings: where, once, GOT IT
+- Each advisory names the area: the town (and road) nearest the stretch from Photon's reverse lookup ("near Otay Ranch
+  (Olympic Parkway)", "between Alpine and Pine Valley"), or a National Weather Service alert's own area ("in San Diego
+  County Valleys"). Shown on the trip summary, the badge, the map pin and in the spoken line.
+- Each stretch warns ONCE: it is known by its kind and where it begins (an alert by its id), and remembered on the phone
+  for 12 hours (`viciniti-wx-seen`), so a reroute, the half-hourly re-check or a restart does not repeat it.
+- Weather badges stay on screen until **GOT IT** (`Signs.flash(…, { stay: true })`); a second one waits its turn. Road
+  hazard badges also carry GOT IT and still go by themselves.
+
+## Profile picture in the menu
+- The profile picture is in the menu's top right corner and shows only while the menu is pulled up (home and ride
+  menus; sideways too). In a ride the SOS slider keeps the header's right end, so the strip above it grows and the
+  picture sits there. The PROFILE buttons on the home menu and the ride menu are gone.
+
 ## Search: keywords, every kind of place, map view
 - **Typed search** finds a place by any word in its name, not only the first ("elementary" or "school" lists Veterans
   Elementary School), and by part of a word on SEARCH ("elem"). It asks Photon near you (inside a box around you), Photon

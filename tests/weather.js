@@ -5,7 +5,10 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
 (async () => {
   /* ---------- rain on the second half of the way, and a flood warning ---------- */
   // the route the stand-in router gives runs south: rain where the latitude is below 32.63
-  let { b, ctx, pg, errs, db } = await H.open({ h: 844, dpr: 2, weather: { at: (lat) => (lat < 32.63 ? { code: 65, rain: 6 } : {}), alerts: [{ event: 'Flood Warning', headline: 'Flood Warning until 6 PM' }] } });
+  let { b, ctx, pg, errs, db } = await H.open({ h: 844, dpr: 2, weather: { at: (lat) => (lat < 32.63 ? { code: 65, rain: 6 } : {}), alerts: [{ event: 'Flood Warning', headline: 'Flood Warning until 6 PM', areaDesc: 'San Diego County Coastal Areas; San Diego County Valleys; Orange County' }] },
+    // where things are: Otay Ranch on Olympic Parkway south of 32.63, Chula Vista north of it
+    before: (ctx) => ctx.route('https://photon.komoot.io/reverse**', (r) => { const la = +new URL(r.request().url()).searchParams.get('lat');
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: [{ properties: la < 32.63 ? { name: 'Olympic Parkway', osm_key: 'highway', city: 'Otay Ranch', countrycode: 'US' } : { name: 'Birch Road', city: 'Chula Vista', countrycode: 'US' }, geometry: { coordinates: [-116.97, la] } }] }) }); }) });
   let E = (f, a) => pg.evaluate(f, a);
   await pg.waitForTimeout(1500);
   check('the road signs are drawn and put on the map as icons', (await E(() => Signs.kinds.length)) >= 25 && (await E(async () => { await Signs.ready(); await Signs.addTo(__V.S.map.map); return ['slippery', 'ice', 'closed', 'flood', 'fog', 'wind', 'storm'].every((k) => __V.S.map.map.hasImage('sg-' + k)); })));
@@ -13,7 +16,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   await pg.tap('#sr-res [data-go="0"]');
   await pg.waitForFunction(() => /ADVISORY|No weather|could not/.test((document.getElementById('sm-wx') || {}).innerText || ''), null, { timeout: 10000 }).catch(() => {});
   const sum = await E(() => document.getElementById('sm-wx').innerText.replace(/\n+/g, ' | '));
-  check('the trip summary shows a weather advisory for the route: the flood warning, then heavy rain and where it starts, with what to do', /^WEATHER ADVISORY ON YOUR ROUTE \| FLOODING \| Flood Warning · .* \| Never ride through moving water\. Turn around\. \| HEAVY RAIN \| Heavy rain, 6\.0 mm\/h · from [\d.]+ mi.* \| Wet roads: slow down/.test(sum), sum);
+  check('the trip summary shows a weather advisory for the route: the flood warning and its area, then heavy rain, the town and road near it and where it starts, with what to do', /^WEATHER ADVISORY ON YOUR ROUTE \| FLOODING \| Flood Warning · in San Diego County Coastal Areas, San Diego County Valleys · at the start \| Never ride through moving water\. Turn around\. \| HEAVY RAIN \| Heavy rain, 6\.0 mm\/h · near Otay Ranch \(Olympic Parkway\) · from [\d.]+ mi.* \| Wet roads: slow down/.test(sum), sum);
   check('one forecast request covers all the points on the route, at the times they are reached', db.wx.length >= 1 && db.wx[0] >= 2, db.wx);
   const icons = await E(() => { const s = __V.S.map.map.getSource('wx'); return s && s._data ? s._data.features.map((f) => f.properties.sign) : (s ? 'src' : null); });
   check('weather signs are on the map where each stretch begins', Array.isArray(icons) ? icons.includes('flood') && icons.includes('rain') : icons === 'src', icons);
@@ -22,15 +25,33 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   await E(() => { window.__said = []; const o = __V.say; __V.say = (t, x) => { __said.push(t); return o(t, x); }; });
   await pg.tap('#sm-start'); await pg.waitForTimeout(6000);
   const fl = await E(() => ({ shown: !document.getElementById('sg-warn').hidden, kind: document.getElementById('sg-warn').dataset.kind, text: document.getElementById('sg-warn').innerText.replace(/\n+/g, ' | '), flashing: getComputedStyle(document.getElementById('sg-warn')).animationName, said: __said.filter((t) => /Weather advisory/.test(t)) }));
-  check('starting navigation flashes a WEATHER ADVISORY badge with the sign and the caution, and says it', fl.shown && fl.kind === 'flood' && /^WEATHER ADVISORY \| FLOODING at the start/.test(fl.text) && fl.said[0] && /^Weather advisory\. Flooding on your route/.test(fl.said[0]) && fl.said.length === 1, fl);
+  check('starting navigation flashes a WEATHER ADVISORY badge with the sign, the area and the caution, and says it', fl.shown && fl.kind === 'flood' && /^WEATHER ADVISORY \| FLOODING in San Diego County Coastal Areas, San Diego County Valleys, at the start\. Never ride through moving water\. Turn around\. \| GOT IT$/.test(fl.text) && fl.said[0] && /^Weather advisory\. Flooding on your route, in San Diego County Coastal Areas/.test(fl.said[0]) && fl.said.length === 1, fl);
   await pg.screenshot({ path: path.join(SHOTS, 'weather-badge.png') });
+  await pg.waitForTimeout(9000);
+  check('it stays on screen until GOT IT is pressed (15 s on, still there)', await E(() => !document.getElementById('sg-warn').hidden && document.getElementById('sg-warn').dataset.stay === '1'));
+  check('GOT IT is a real button, 40 pt tall or more', (await H.tappable(pg, '#sg-warn .sg-x')).ok && (await E(() => document.querySelector('#sg-warn .sg-x').getBoundingClientRect().height)) >= 40);
   await pg.tap('#sg-warn .sg-x'); await pg.waitForTimeout(300);
-  check('✕ puts the badge away', await E(() => document.getElementById('sg-warn').hidden));
+  check('GOT IT puts the badge away', await E(() => document.getElementById('sg-warn').hidden));
   // nearing the rain: a second badge
   const seg = await E(() => Weather.adv.segs.find((s) => s.k === 'rain'));
   await pg.waitForTimeout(6000); await ctx.setGeolocation({ latitude: seg.lat + 0.01, longitude: seg.lng }); await pg.waitForTimeout(6500);
   const near = await E(() => ({ kind: document.getElementById('sg-warn').dataset.kind, text: document.getElementById('sg-warn').innerText.replace(/\n+/g, ' | '), said: __said.filter((t) => /heavy rain ahead/i.test(t)) }));
-  check('on nearing the rain the badge flashes HEAVY RAIN AHEAD with the distance, and it is said', near.kind === 'rain' && /^HEAVY RAIN AHEAD \| ?Heavy rain, 6\.0 mm\/h in [\d.]+ (mi|ft)/.test(near.text.replace('AHEADHeavy', 'AHEAD | Heavy')) && near.said.length === 1 && /^Heavy rain ahead/.test(near.said[0]), near);
+  check('on nearing the rain the badge flashes HEAVY RAIN AHEAD with where it is and the distance, and it is said', near.kind === 'rain' && /^HEAVY RAIN AHEAD \| ?Heavy rain, 6\.0 mm\/h near Otay Ranch \(Olympic Parkway\) in [\d.]+ (mi|ft)/.test(near.text.replace('AHEADHeavy', 'AHEAD | Heavy')) && near.said.length === 1 && /^Heavy rain ahead, near Otay Ranch \(Olympic Parkway\), in/.test(near.said[0]), near);
+  await pg.waitForTimeout(12000);
+  check('…and it stays until GOT IT too', await E(() => !document.getElementById('sg-warn').hidden && document.getElementById('sg-warn').dataset.kind === 'rain'));
+  await pg.tap('#sg-warn .sg-x'); await pg.waitForTimeout(300);
+  // a reroute (a new route object, new shape) and the half-hourly re-check: no warning comes back
+  const n0 = await E(() => __said.length);
+  await E(() => { const rt = __V.S.nav.rt, c = rt.geometry.coordinates; __V.S.nav.rt = Object.assign({}, rt, { geometry: { type: 'LineString', coordinates: c.slice(1) } }); Weather.adv = null; });
+  await pg.waitForTimeout(12000);
+  check('each warning is given once: after a reroute and a fresh weather check nothing is shown or said again', await E((n0) => document.getElementById('sg-warn').hidden && __said.length === n0, n0), await E(() => __said.slice(-3)));
+  // a restart: still not again
+  await pg.reload(); await pg.waitForFunction(() => window.Search && window.Weather, null, { timeout: 20000 }); await pg.waitForTimeout(4000);
+  await E(() => { window.__said = []; const o = __V.say; __V.say = (t, x) => { __said.push(t); return o(t, x); }; });
+  await pg.tap('#sr-btn'); await pg.waitForTimeout(400); await pg.keyboard.type('otay'); await pg.waitForTimeout(2500); await pg.tap('#sr-res [data-go="0"]');
+  await pg.waitForFunction(() => /ADVISORY/.test((document.getElementById('sm-wx') || {}).innerText || ''), null, { timeout: 10000 }).catch(() => {});
+  await pg.tap('#sm-start'); await pg.waitForTimeout(9000);
+  check('…nor after the app is restarted (the summary still lists them)', await E(() => (!document.getElementById('sg-warn') || document.getElementById('sg-warn').hidden) && !__said.some((t) => /weather advisory|ahead/i.test(t)) && /FLOODING/.test(document.getElementById('sm-wx').innerText)), await E(() => __said));
   check('no page errors', errs.length === 0, errs); await b.close();
 
   /* ---------- a clear day ---------- */
