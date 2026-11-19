@@ -2379,19 +2379,25 @@
     const key = types.join(',') + '|' + OV.radiusMi, R = OV.radiusMi * 1609.344, moved = S.poiAt ? Geo.distanceMeters(S.me.lat, S.me.lng, S.poiAt.lat, S.poiAt.lng) : 1e9;
     if (S.poiBusy || (S.poiKey === key && moved < R / 3) || (!force && Date.now() - (S.poiTime || 0) < 60000)) return;
     S.poiBusy = true; S.poiTime = Date.now();
-    const q = '[out:json][timeout:20];(' + types.map((k) => `${POI_TYPES[k][2]}(around:${Math.round(R)},${S.me.lat.toFixed(5)},${S.me.lng.toFixed(5)});`).join('') + ');out center 80;';
+    // every source at once (js/search.js: Overpass and its mirrors, Nominatim, Photon); before, only the main Overpass
+    // server was asked, and when it was busy (often) riders saw "Could not load nearby places" again and again
+    const was = S.poiKey, at = { lat: S.me.lat, lng: S.me.lng };
     try {
-      const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-      const j = await r.json(); clearPois(); S.poiKey = key; S.poiAt = { lat: S.me.lat, lng: S.me.lng };
-      for (const el of j.elements || []) {
-        const lat = el.lat ?? el.center?.lat, lng = el.lon ?? el.center?.lon; if (lat == null) continue;
-        const tg = el.tags || {}, k = poiKind(tg), nm = tg.name || POI_TYPES[k][1], div = document.createElement('div');
+      if (!window.Search || !Search.near) throw new Error('search not ready');
+      let n = -1;
+      const draw = (items) => { if (items.length === n) return; n = items.length; clearPois(); S.poiKey = key; S.poiAt = at; for (const it of items) {
+        const lat = it.lat, lng = it.lng, k = POI_TYPES[it.cat] ? it.cat : 'market', nm = it.name || POI_TYPES[k][1], div = document.createElement('div');
         div.className = 'poi'; div.textContent = POI_TYPES[k][0]; div.title = nm;
         div.onclick = (ev) => { ev.stopPropagation(); const d = S.me ? Geo.distanceMeters(S.me.lat, S.me.lng, lat, lng) : 0; navTo({ kind: 'poi', lat, lng, label: nm }); };
         poiMarks.push(new maplibregl.Marker({ element: div }).setLngLat([lng, lat]).addTo(m));
-      }
-      if (force) toast((j.elements || []).length + ' places within ' + OV.radiusMi + ' mi');
-    } catch (err) { if (force) toast('Could not load nearby places'); } finally { S.poiBusy = false; }
+      } };
+      const items = await Search.near(types, at, R, draw); draw(items); S.poiFail = 0;
+      if (force && was !== key) toast(items.length + ' places within ' + OV.radiusMi + ' mi');   // once per choice, not on every redraw
+    } catch (err) {
+      // every source failed (no signal, or all busy): keep what is on the map, try again in a minute, and say so once
+      S.poiFail = (S.poiFail || 0) + 1;
+      if (force && Date.now() - (S.poiSaid || 0) > 600000) { S.poiSaid = Date.now(); toast(navigator.onLine === false ? 'Nearby places need a connection. They will show when you have signal.' : 'Nearby places are slow to load. Trying again in a minute.', 3500); }
+    } finally { S.poiBusy = false; }
   }
 
   const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));

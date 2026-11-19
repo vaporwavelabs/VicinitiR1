@@ -176,7 +176,7 @@
     return ((await res.json()).features || []).filter((f) => f.geometry && f.geometry.coordinates).map(phoEl);
   }
   // what each kind of place is called on Nominatim; kinds it does not know are looked up on Photon by common names
-  const NOMK = { food: ['restaurant', 'fast food'], coffee: ['cafe'], market: ['supermarket', 'convenience store'], rest: ['toilets'], lodge: ['hotel', 'motel'], park: ['parking', 'motorcycle parking'], charge: ['charging station'], med: ['hospital', 'clinic'], atm: ['atm', 'bank'] };
+  const NOMK = { fuel: ['fuel'], food: ['restaurant', 'fast food'], coffee: ['cafe'], market: ['supermarket', 'convenience store'], rest: ['toilets'], lodge: ['hotel', 'motel'], park: ['parking', 'motorcycle parking'], charge: ['charging station'], med: ['hospital', 'clinic'], atm: ['atm', 'bank'] };
   const PHOK = { moto: [['motorcycle', 'moto', 'cycle', 'harley', 'honda', 'yamaha', 'kawasaki', 'suzuki', 'ducati', 'triumph', 'ktm', 'bmw', 'powersports'], ['shop:motorcycle', 'shop:motorcycle_repair']],
     view: [['vista', 'viewpoint', 'overlook', 'lookout', 'scenic', 'view', 'point'], ['tourism:viewpoint']] };
   // one job per kind; each hands over what it finds as it comes in (put), three Photon names at a time (it drops bursts)
@@ -184,6 +184,18 @@
   const kindJobs = (kinds) => kinds.map((k) => (NOMK[k] ? async (o, put) => { let n = 0, bad = 0; for (const a of NOMK[k]) { try { const els = only(k, await nomWide({ amenity: a }, o)); n += els.length; put('nominatim', els); } catch (e) { bad++; } } if (bad === NOMK[k].length) throw new Error('nominatim'); return n; }
     : PHOK[k] ? async (o, put) => { const w = PHOK[k][0]; let bad = 0; for (let i = 0; i < w.length; i += 3) await Promise.all(w.slice(i, i + 3).map((x) => phoNear(x, o, PHOK[k][1]).then((els) => put('photon', only(k, els)), () => { bad++; }))); if (bad === w.length) throw new Error('photon'); } : null)).filter(Boolean);
   X.kindJobs = kindJobs;
+  /* the map overlay NEARBY PLACES (js/app.js) asks here too: every source at once, the places within R metres of o,
+     nearest first. It fails only when every source failed (then the overlay keeps what it had and tries again later). */
+  X.near = async (kinds, o, R, part) => {
+    const all = new Map(), body = kinds.filter((k) => KINDS[k]).map((k) => KINDS[k].q);
+    const list = () => toItems([...all.values()], o, '📍').filter((it) => it.d <= R * 1.15);
+    // part(items): what has come in so far, as each source answers (so the first places show in a second or two)
+    const put = (src, els) => { mergeAny(all, els || [], src); if (part && els && els.length) try { part(list()); } catch (_) {} };
+    const jobs = [overpass(body, o, Math.min(R, 40000), 9000).then((els) => put('overpass', els))].concat(kindJobs(kinds).map((f) => f(o, put)));
+    const res = await Promise.allSettled(jobs);
+    if (!all.size && !res.some((r) => r.status === 'fulfilled')) throw new Error('places: no source answered');
+    return list();
+  };
 
   /* ---------- GAS: search by station brand ----------
      The "every fuel station" query to Overpass is often slow or down for minutes at a time, and riders saw no gas at all.
