@@ -4,7 +4,7 @@
 const H = require('./_phone.js');
 const results = []; const check = (name, ok, detail) => { results.push(!!ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  ' + JSON.stringify(detail) : '')); };
 (async () => {
-  let { b, pg, errs } = await H.open({ h: 844 }); let E = (f, a) => pg.evaluate(f, a);
+  let { b, pg, errs } = await H.open({ h: 844, fullscreen: true }); let E = (f, a) => pg.evaluate(f, a);
   const fs = () => E(() => !!document.fullscreenElement && document.body.classList.contains('fs-on'));
   const navTo = async () => { await pg.tap('#sr-btn'); await pg.waitForTimeout(400); await pg.keyboard.type('otay'); await pg.waitForTimeout(2500); await pg.tap('#sr-res [data-go="0"]'); await pg.waitForTimeout(2500); };
   await pg.waitForTimeout(1500);
@@ -45,7 +45,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   check('no page errors', errs.length === 0, errs); await b.close();
 
   // iPhone: no browser there can do it; a tip, once
-  ({ b, pg, errs } = await H.open({ h: 844, before: (c) => c.addInitScript(() => { delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen; Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined, configurable: true }); }) })); E = (f, a) => pg.evaluate(f, a);
+  ({ b, pg, errs } = await H.open({ h: 844, fullscreen: true, before: (c) => c.addInitScript(() => { delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen; Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined, configurable: true }); }) })); E = (f, a) => pg.evaluate(f, a);
   await pg.waitForTimeout(1500); await navTo(); await pg.tap('#sm-start'); await pg.waitForTimeout(1500);
   const tip = await E(() => document.getElementById('toast').textContent);
   check('on iPhone it says once how: Share, Add to Home Screen, open from the home screen', /Full screen on iPhone: tap Share ⬆, then “Add to Home Screen”/.test(tip) && (await E(() => localStorage.getItem('fsTipSeen'))) === '1', tip);

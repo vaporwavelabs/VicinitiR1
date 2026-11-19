@@ -84,6 +84,8 @@ exports.open = async (o = {}) => {
       return { latitude: la[i], longitude: ln[i], hourly }; };
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(la.length === 1 ? one(0) : la.map((_, i) => one(i))) }); });
   await ctx.route('https://api.weather.gov/**', (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify({ features: ((o.weather && o.weather.alerts) || []).map((a, i) => ({ properties: Object.assign({ id: 'a' + i, status: 'Actual', severity: 'Severe' }, a) })) }) }));
+  // auto full screen (js/fullscreen.js) is off unless a test asks for it: the test browser cannot turn (resize) a full-screen window
+  if (!o.fullscreen) await ctx.addInitScript(() => { try { if (localStorage.getItem('st-fullscreen') == null) localStorage.setItem('st-fullscreen', '0'); } catch (_) {} });
   if (o.before) await o.before(ctx);   // extra routes or init scripts for one test, before the page loads
   const pg = await ctx.newPage(); const errs = []; const dlg = { accept: true, seen: [] }; pg.on('dialog', (d) => { dlg.seen.push(d.message()); return dlg.accept ? d.accept() : d.dismiss(); });
   pg.on('pageerror', (e) => errs.push('PE ' + (e.stack || e.message).slice(0, 400)));
