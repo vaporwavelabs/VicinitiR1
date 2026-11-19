@@ -21,6 +21,7 @@
   const SW = { clay: ['#ececec', '#9aa0a8', '#111'], day: ['#ffffff', '#ffb000', '#111'], holo: ['#2a0608', '#ff3b3b', '#fff'], nvg: ['#031a08', '#3bff6a', '#eafff0'],
     infra: ['#1a0600', '#ff7a1a', '#fff'], night: ['#1b120c', '#c98a4a', '#fff'], amber: ['#140c00', '#ffb000', '#ffe2a0'], std: ['#0d1f3d', '#4d8dff', '#fff'], cb: ['#0b1a33', '#ffb23c', '#fff'], mono: ['#d6d6d6', '#ffffff', '#111'] };
   const M = window.MapView = { view: VIEWS.includes(ls.get('mapView', '')) ? ls.get('mapView', '') : '3d' };
+  if (!ls.get('mapView', '') && window.Layers && Layers.on && Layers.on.sat) M.view = 'sat';   // satellite already on from before: start there
   const all = () => (V.HUD_T || []).slice();
   const nm = (t) => (V.HUD_N && V.HUD_N[t]) || String(t).toUpperCase();
 
@@ -42,7 +43,7 @@
   const BLD = ['buildings', 'buildings-edge'];
   function buildings() {
     const m = S.map && S.map.map; if (!m || !m.getLayer) return;
-    if (M.view === 'sat') return;   // js/layers.js hides them under the photo and puts them back after
+    if (M.view === 'sat' || (window.Layers && Layers.on && Layers.on.sat)) return;   // js/layers.js hides them under the photo and puts them back after
     const vis = M.view === 'simple' ? 'none' : 'visible';
     for (const id of BLD) try { if (m.getLayer(id) && m.getLayoutProperty(id, 'visibility') !== vis) m.setLayoutProperty(id, 'visibility', vis); } catch (_) {}
     if (M.view === 'simple') try { if (m.getLayer('buildings-3d')) m.setLayoutProperty('buildings-3d', 'visibility', 'none'); } catch (_) {}
@@ -118,9 +119,16 @@
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#st-themes [data-pick]'); if (!b) return; tap(); M.toggle(b.dataset.pick); });
   M.paintSettings = paintSettings;
 
+  // the photo can also be switched in the overlay options (MORE): the button follows it
+  function follow() {
+    const sat = !!(window.Layers && Layers.on && Layers.on.sat);
+    if (sat && M.view !== 'sat') { M.view = 'sat'; ls.set('mapView', 'sat'); paintBtn(); }
+    else if (!sat && M.view === 'sat') { M.view = '3d'; ls.set('mapView', '3d'); paintBtn(); buildings(); }
+  }
+  M.follow = follow;
   // keep the view through map style changes (a theme change redraws the map)
   let hooked = null;
-  setInterval(() => { const m = S.map && S.map.map; if (m && m !== hooked && m.on) { hooked = m; let t = 0; m.on('styledata', () => { clearTimeout(t); t = setTimeout(buildings, 250); }); M.apply(M.view, false, true); } paintBtn(); if ($('.screen.active[data-screen=settings]')) { const el = $('#st-themes'); if (el && !el.children.length) paintSettings(); } }, 1500);
+  setInterval(() => { const m = S.map && S.map.map; if (m && m !== hooked && m.on) { hooked = m; let t = 0; m.on('styledata', () => { clearTimeout(t); t = setTimeout(buildings, 250); }); M.apply(M.view, false, true); } follow(); paintBtn(); if ($('.screen.active[data-screen=settings]')) { const el = $('#st-themes'); if (el && !el.children.length) paintSettings(); } }, 1500);
   window.addEventListener('resize', () => M.close());
   paintBtn(); paintSettings();
 })();
