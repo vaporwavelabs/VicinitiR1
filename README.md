@@ -126,6 +126,15 @@ decides when to speak.
 - **Place pins**: search results and your Home / Work / saved places are black map pins with a symbol (house,
   briefcase, cafe, gym, hospital, airport…); tapping a saved place gives directions there.
 
+## Auto full screen
+- While navigating, or in a group ride under way, the app takes the whole screen (the browser's address bar is covered),
+  on the tap that starts it (`js/fullscreen.js`, `css/fullscreen.css`). A tap on the map shows **EXIT FULL SCREEN** for a
+  few seconds; it gives the browser its bar back until the next ride or navigation (so does the phone's back gesture).
+  When navigation ends and no group ride is on, the screen is given back by itself. Settings › AUTO FULL SCREEN turns it off.
+- **iPhone**: no browser there lets a page go full screen. Opened from the home screen (Share › Add to Home Screen) the app
+  has no address bar at all (`manifest.webmanifest`: standalone); the app says so once, the first time it would go full screen.
+- Tests: `tests/fullscreen.js`.
+
 ## Map views, your 4 themes, zoom guard
 - **Map button** (top of the round buttons): TAP steps **SATELLITE** (the photo) → **3D** (buildings, tilted follow) →
   **SIMPLE** (flat plain map, no buildings). The button shows SAT / 3D / 2D. PRESS AND HOLD opens a ring around it with

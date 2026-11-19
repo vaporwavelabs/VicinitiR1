@@ -36,6 +36,7 @@
 <link rel="stylesheet" href="css/invites.css">
 <link rel="stylesheet" href="css/zoomguard.css">
 <link rel="stylesheet" href="css/mapview.css">
+<link rel="stylesheet" href="css/fullscreen.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <!-- if the first CDN is unreachable, load the same file (same hash) from a second CDN before the app starts -->
 <script src="js/zoomguard.js"></script>
@@ -628,6 +629,8 @@
       </label>
       <button class="key wide" data-go="maps">OFFLINE MAPS</button>
       <label class="check"><input id="st-wake" type="checkbox" checked> KEEP SCREEN ON DURING RIDE</label>
+      <label class="check"><input id="st-fullscreen" type="checkbox" checked> AUTO FULL SCREEN WHEN NAVIGATING OR IN A GROUP RIDE</label>
+      <p class="dim" id="st-fs-note">Covers the browser’s address bar; tap the map, then EXIT FULL SCREEN, to get it back. On iPhone, open Viciniti from your home screen instead (Share › Add to Home Screen).</p>
       <label class="check"><input id="st-voice" type="checkbox" checked> VOICE ALERTS</label>
       <label class="check"><input id="st-sounds" type="checkbox" checked> SOUND &amp; HAPTIC CUES</label>
       <h3 class="st-h" id="st-voice-h">VOICE</h3>
@@ -685,5 +688,6 @@
 <script src="js/weather.js"></script>
 <script src="js/invites.js"></script>
 <script src="js/mapview.js"></script>
+<script src="js/fullscreen.js"></script>
 </body>
 </html>

@@ -1,0 +1,6 @@
+/* ===== auto full screen (js/fullscreen.js): the pill that gives the browser its bar back ===== */
+#fs-x{position:fixed;z-index:65;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:999px;border:0;
+  background:rgba(12,12,12,.88);color:#fff;font:800 13px/1 'Exo 2',system-ui,sans-serif;letter-spacing:.1em;box-shadow:0 6px 18px rgba(0,0,0,.4);cursor:pointer;animation:fs-in .2s ease-out}
+#fs-x[hidden]{display:none}
+body.sr-navon #fs-x{top:calc(env(safe-area-inset-top,0px) + var(--nav-h,120px) + 16px)}
+@keyframes fs-in{from{opacity:0;transform:translate(-50%,-6px)}}
