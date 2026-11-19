@@ -296,11 +296,12 @@
   function nextLook() { const L = looks(); if (!L.length) return; const t = L[(L.indexOf(S.hudTheme) + 1) % L.length]; V.setHudTheme(t); try { S.map && S.map.setHud(t); } catch (_) {} toast((V.HUD_N[t] || t) + ' · ' + (L.indexOf(t) + 1) + '/' + L.length, 1300); }
   (function () {
     const b = $('#rl-ov'); let hold = null, held = false;
-    const openMenu = () => { held = true; tap(); try { if (V.openOV) V.openOV(); else $('#btn-overlay').click(); } catch (_) {} look(); };
+    // js/mapview.js: hold = the ring of your 4 themes around this button; tap = SATELLITE / 3D / SIMPLE
+    const openMenu = () => { held = true; tap(); if (window.MapView) return MapView.ring(); try { if (V.openOV) V.openOV(); else $('#btn-overlay').click(); } catch (_) {} look(); };
     b.addEventListener('pointerdown', () => { held = false; clearTimeout(hold); hold = setTimeout(openMenu, 650); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((e) => b.addEventListener(e, () => clearTimeout(hold)));
     b.addEventListener('contextmenu', (e) => e.preventDefault());
-    b.onclick = () => { if (held) { held = false; return; } tap(); nextLook(); };
+    b.onclick = () => { if (held) { held = false; return; } tap(); if (window.MapView) MapView.next(); else nextLook(); };
   })();
   /* Orbit view: the camera circles the rider slowly, tilted, one turn in about 80 seconds. It holds the camera through
      S.camFree, so anything that takes the camera back (locate button, compass, a view change, roll call) ends it. */
@@ -325,7 +326,7 @@
     try { if (m && S.me) m.easeTo({ center: [S.me.lng, S.me.lat], pitch: 55, zoom: 16.6, bearing: m.getBearing(), padding: { top: 0, bottom: isSide() ? 0 : Math.round(sh.offsetHeight * 0.9), left: 0, right: 0 }, duration: 700, u2raw: true }); } catch (_) {}
     requestAnimationFrame(orbitLoop);
   }
-  U.setOrbit = setOrbit;
+  U.setOrbit = setOrbit; U.syncRail = () => syncRail(); U.look = look;
   // view button: bird's-eye → 3D follow → orbit. In roll call it steps the roll call views instead.
   $('#rl-pov').onclick = () => {
     tap(); if (window.Radial && document.body.classList.contains('rd-rc')) { window.Radial.toggle(); syncRail(); return; }

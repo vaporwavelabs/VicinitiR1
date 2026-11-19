@@ -55,11 +55,11 @@ const path = require('path');
   check('app starts on the WHITE 3D map look', (await pg.evaluate(() => __V.S.hudTheme)) === 'clay');
   await shot('search-home');
   const seq = [];
-  for (let i = 0; i < 10; i++) { await pg.click('#rl-ov'); await pg.waitForTimeout(350); seq.push(await pg.evaluate(() => __V.S.hudTheme)); }
+  for (let i = 0; i < 3; i++) { await pg.click('#rl-ov'); await pg.waitForTimeout(500); seq.push(await pg.evaluate(() => MapView.view + ':' + __V.S.hudTheme)); }
   const menuOpen = await pg.evaluate(() => { const o = document.getElementById('ovsheet'); return !!o && !o.hidden && o.getBoundingClientRect().height > 0; });
-  check('map colors button steps through every look and comes back round, without opening the menu', new Set(seq).size === 10 && seq[9] === 'clay' && seq[0] === 'cb' && !seq.includes('lemon') && !menuOpen, { seq, menuOpen });
+  check('the map button steps SATELLITE / 3D / SIMPLE and back, keeping the white look, without opening a menu (tests/mapview.js has the rest)', seq.join() === 'simple:clay,sat:clay,3d:clay' && !menuOpen, { seq, menuOpen });
   await pg.waitForTimeout(800);
-  check('the map itself changed back to the white look', (await pg.evaluate(() => __V.S.map.hud())) === 'clay');
+  check('the map itself still has the white look', (await pg.evaluate(() => __V.S.map.hud())) === 'clay');
 
   await pg.click('#sr-btn'); await pg.waitForTimeout(500);
   const pan = { box: await box('#sr-pan'), focus: await pg.evaluate(() => document.activeElement && document.activeElement.id), chips: await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-pan .sr-chips button')).map((b) => b.textContent.trim())) };

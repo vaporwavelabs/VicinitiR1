@@ -30,7 +30,7 @@ const path = require('path');
   await pg.click('#crw-close'); await pg.waitForTimeout(600);
   await pg.click('#rl-pov'); await pg.waitForTimeout(1500); log('POV', await pg.evaluate(() => [__V.S.cam, Math.round(__V.S.map.map.getPitch())]));
   await pg.click('#rl-ori'); await pg.waitForTimeout(900); log('ORI', await pg.evaluate(() => [UI2.headUp]));
-  await pg.click('#rl-ov'); await pg.waitForTimeout(600); log('OV', { card: await box('#ovsheet .ovs-card'), look: await pg.evaluate(() => document.querySelectorAll('#ovsheet [data-look]').length) });
+  await pg.evaluate(() => __V.openOV()); await pg.evaluate(() => UI2.look && UI2.look()); await pg.waitForTimeout(600); log('OV', { card: await box('#ovsheet .ovs-card'), look: await pg.evaluate(() => document.querySelectorAll('#ovsheet [data-look]').length) });
   await pg.screenshot({ path: path.join(__dirname, 'shots') + '/ov.png' });
   await pg.evaluate(() => { const x = document.getElementById('ovs-x'); if (x) x.click(); });
   await pg.click('#rl-rc'); await pg.waitForTimeout(500);

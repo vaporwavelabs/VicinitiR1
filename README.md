@@ -126,6 +126,19 @@ decides when to speak.
 - **Place pins**: search results and your Home / Work / saved places are black map pins with a symbol (house,
   briefcase, cafe, gym, hospital, airport…); tapping a saved place gives directions there.
 
+## Map views, your 4 themes, zoom guard
+- **Map button** (top of the round buttons): TAP steps **SATELLITE** (the photo) → **3D** (buildings, tilted follow) →
+  **SIMPLE** (flat plain map, no buildings). The button shows SAT / 3D / 2D. PRESS AND HOLD opens a ring around it with
+  your **4 map themes** and ⚙ MORE (the full overlay options). Themes colour roads and labels in every view, the photo
+  included (`js/mapview.js`, `css/mapview.css`).
+- **Settings › MAP THEMES · YOUR 4** picks which 4 themes are in the ring (default White 3D, Daylight, Holo, Night vision;
+  also Thermal, Night ops, Amber, Standard, Color-safe, Mono). Kept on the phone (`hudPick`, `mapView`).
+- **Zoom guard** (`js/zoomguard.js`, `css/zoomguard.css`): iPhone ignores "no zoom", so a double tap or a pinch on the
+  buttons zoomed the whole app and the map took the pinch back. Now double-tap zoom is off, a pinch outside the map does
+  not zoom the page, every text box is 16 px or more, and a safety net puts a zoomed page back by itself (or with the
+  RESET VIEW button that shows inside the zoomed view). While zoomed, a pinch is let through so it can be pinched back.
+- Tests: `tests/mapview.js`.
+
 ## Weather warnings: where, once, GOT IT
 - Each advisory names the area: the town (and road) nearest the stretch from Photon's reverse lookup ("near Otay Ranch
   (Olympic Parkway)", "between Alpine and Pine Valley"), or a National Weather Service alert's own area ("in San Diego

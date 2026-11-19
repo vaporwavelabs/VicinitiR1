@@ -1440,7 +1440,7 @@
   document.addEventListener('pointerdown', () => Voice.unlock(), { once: true });
   syncVoiceKeys();
 
-  const HUD_T = ['clay', 'holo', 'infra', 'night', 'std', 'amber', 'nvg', 'day', 'cb'], HUD_N = { clay: 'WHITE 3D', holo: 'HOLO', infra: 'INFRARED', night: 'NIGHT OPS', std: 'STANDARD', amber: 'AMBER NIGHT', nvg: 'NIGHT VISION', day: 'DAYLIGHT HI-VIS', cb: 'COLOR-SAFE' };
+  const HUD_T = ['clay', 'holo', 'infra', 'night', 'std', 'amber', 'nvg', 'day', 'cb'], HUD_N = { clay: 'WHITE 3D', holo: 'HOLO', infra: 'THERMAL', night: 'NIGHT OPS', std: 'STANDARD', amber: 'AMBER NIGHT', nvg: 'NIGHT VISION', day: 'DAYLIGHT HI-VIS', cb: 'COLOR-SAFE' };
   const HUD_HELP = { clay: 'White 3D model city on gray, with a lime route.', holo: 'Red hologram look.', infra: 'Thermal-style reds.', night: 'Warm low-glare night map.', std: 'Balanced blue map for most rides.', amber: 'Amber only: keeps your night vision after dark and on unlit back roads.', nvg: 'Green night-vision look: easy on the eyes in full darkness.', day: 'Light, high-contrast map for bright sun and glare on the screen.', cb: 'Blue/orange/yellow only: readable with red-green colorblindness.' };
   S.hudTheme = localStorage.getItem('hudTheme') || 'holo';
   function setHudTheme(t, announce) {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -34,8 +34,11 @@
 <link rel="stylesheet" href="css/profile.css">
 <link rel="stylesheet" href="css/signs.css">
 <link rel="stylesheet" href="css/invites.css">
+<link rel="stylesheet" href="css/zoomguard.css">
+<link rel="stylesheet" href="css/mapview.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <!-- if the first CDN is unreachable, load the same file (same hash) from a second CDN before the app starts -->
+<script src="js/zoomguard.js"></script>
 <script src="js/sb-fallback.js"></script>
 </head>
 <body>
@@ -492,7 +495,7 @@
       </div>
       <div class="mn-sec">
         <div class="mn-h">Map overlay</div>
-        <div class="seg4" id="hud-themes"><button data-hudt="clay">WHITE 3D</button><button data-hudt="holo">HOLO</button><button data-hudt="infra">INFRARED</button><button data-hudt="night">NIGHT OPS</button><button data-hudt="std">STANDARD</button><button data-hudt="amber">AMBER NIGHT</button><button data-hudt="nvg">NIGHT VISION</button><button data-hudt="day">DAYLIGHT HI-VIS</button><button data-hudt="cb">COLOR-SAFE</button></div><p class="dim hud-help" id="hud-help"></p>
+        <div class="seg4" id="hud-themes"><button data-hudt="clay">WHITE 3D</button><button data-hudt="holo">HOLO</button><button data-hudt="infra">THERMAL</button><button data-hudt="night">NIGHT OPS</button><button data-hudt="std">STANDARD</button><button data-hudt="amber">AMBER NIGHT</button><button data-hudt="nvg">NIGHT VISION</button><button data-hudt="day">DAYLIGHT HI-VIS</button><button data-hudt="cb">COLOR-SAFE</button></div><p class="dim hud-help" id="hud-help"></p>
       </div>
       <div class="mn-sec">
         <div class="mn-h">Voice and sound</div>
@@ -614,6 +617,11 @@
   <div id="ovsheet" class="ovsheet" hidden></div>
   <section data-screen="settings" class="screen">
     <button class="key wide" id="set-ov" type="button">MAP OVERLAYS &amp; NEARBY PLACES</button>
+    <div class="panel form" id="st-themes-wrap">
+      <h3 class="st-h">MAP THEMES · YOUR 4</h3>
+      <p class="dim">Hold the map button (top of the round buttons on the map) and these 4 appear around it. Tap a theme here to add or take it away.</p>
+      <div class="mv-picks" id="st-themes" role="group" aria-label="Map themes in the ring"></div>
+    </div>
     <div class="panel form">
       <label>UNITS
         <div class="seg" id="st-units"><button data-u="mph" class="on">MPH / FT</button><button data-u="kmh">KM/H / M</button></div>
@@ -676,5 +684,6 @@
 <script src="js/orb.js"></script>
 <script src="js/weather.js"></script>
 <script src="js/invites.js"></script>
+<script src="js/mapview.js"></script>
 </body>
 </html>

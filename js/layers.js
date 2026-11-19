@@ -379,5 +379,6 @@
   }
   setInterval(tick, 2000);
   setTimeout(tick, 1500);
+  L.set = (k, v) => { L.on[k] = !!v; saveOn(); try { panelUI(); } catch (_) {} draw(); };   // js/mapview.js: SATELLITE view
   L.draw = draw; L.fetch = () => hazFetch(true); L.fuel = F; L.sig = SIG; L.pins = pins; L.drop = dropPin;
 })();

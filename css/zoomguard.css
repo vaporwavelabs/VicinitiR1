@@ -1,0 +1,8 @@
+/* ===== zoom guard (js/zoomguard.js) ===== */
+/* no double-tap zoom anywhere; taps still count straight away */
+html,body,button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
+/* iPhone zooms in on any text box under 16 px: none are */
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:max(16px,1em)!important}}
+/* the safety net's button: placed inside the zoomed view by the script */
+#zg-reset{position:absolute;left:0;top:0;z-index:2147483647;transform-origin:0 0;min-height:48px;padding:0 20px;border-radius:999px;border:0;background:#e5322d;color:#fff;font:800 15px/1 'Exo 2',system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer}
+#zg-reset[hidden]{display:none}
