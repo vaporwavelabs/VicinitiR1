@@ -90,8 +90,8 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   // ---------- D. right rail ----------
   // view button: bird's-eye → 3D follow → orbit → …
   const views = [];
-  for (let k = 0; k < 3; k++) { await pg.click('#rl-pov'); await pg.waitForTimeout(1900); views.push(await pg.evaluate(() => (UI2.orbit ? 'orbit' : __V.S.cam) + ':' + Math.round(__V.S.map.map.getPitch()))); }
-  check('view button steps bird\'s-eye, 3D follow and orbit', views.slice().sort().join() === 'bird:0,chase:60,orbit:55', views);
+  for (let k = 0; k < 4; k++) { await pg.click('#rl-pov'); await pg.waitForTimeout(1900); views.push(await pg.evaluate(() => (UI2.orbit ? 'orbit' : __V.S.cam) + ':' + Math.round(__V.S.map.map.getPitch()))); }
+  check('view button steps bird\'s-eye, 3D follow, aerial and orbit', views.slice().sort().join() === 'aerial:74,bird:0,chase:60,orbit:55', views);
   await pg.evaluate(() => { while (!UI2.orbit) document.getElementById('rl-pov').click(); }); await pg.waitForTimeout(1500);
   const o1 = await pg.evaluate(() => __V.S.map.map.getBearing()); await pg.waitForTimeout(2000);
   const o2 = await pg.evaluate(() => { const m = __V.S.map.map, p = m.project([__V.S.me.lng, __V.S.me.lat]); return { b: m.getBearing(), x: Math.round(p.x), y: Math.round(p.y) }; });
