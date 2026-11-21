@@ -238,7 +238,7 @@
     if (!line) return false;
     const must = crit || /^(turn|arrive|reroute)$/.test(o.pre || '');
     let src = null; urgent++;
-    try { src = await ttsGet(line, o.wait || (crit ? 1500 : must ? 3500 : 9000)); if (!src && o.alt && alive()) { src = await ttsGet(o.alt, 600); if (src) line = o.alt; } }
+    try { src = await ttsGet(line, o.wait || (crit ? 1500 : must ? 3500 : 9000), o.model); if (!src && o.alt && alive()) { src = await ttsGet(o.alt, 600); if (src) line = o.alt; } }
     finally { urgent--; }
     if (!src) { console.info('[piper] not on this phone and it could not be fetched, so not said: ' + line); return false; }
     if (!alive()) return false;
@@ -270,6 +270,8 @@
     return t;
   }
   P.tac = tac;
+  // keep that voice's server awake while it is the chosen one (a sleeping one takes up to 6 s for its first line)
+  setInterval(() => { try { if (!(PACKS[P.pack] && PACKS[P.pack].plain) || document.visibilityState !== 'visible' || navigator.onLine === false || P.muted) return; fetch(new URL((TTS_AT[P.model()] || 'api/tts') + '?v=' + P.model() + '&t=ok&w=' + Date.now(), location.href).href, { cache: 'no-store' }).then(() => {}, () => {}); } catch (_) {} }, 240000);
   const textFor = (it) => (P.english() ? it.m || keyLine(it.k) : P.tr(it.m));
   async function run(it, g) {
     const crit = it.prio >= EMERGENCY, alive = () => g === gen && (crit || !P.muted);
@@ -299,6 +301,14 @@
     // 3. the line, made in the chosen voice
     if (await speak(line, { pre: o.pre, alt: o.alt }, crit, alive, ring)) return;
     if (!alive()) return;
+    // 3b. a voice with no recordings (Carrie, Luanne, Yelena, Pathfinder) whose line did not come in time (its server was
+    //     asleep, or the signal is weak): the line is still said, by the Standard English voice, rather than not at all
+    if (PACKS[P.pack] && PACKS[P.pack].plain) {
+      if (it.k && await rec(it.k, 'english', 'standard:' + it.k)) return;
+      if (!alive()) return;
+      if (await speak(textFor(it), { pre: o.pre, wait: 2500, model: 'lessac' }, crit, alive, ring)) return;
+      if (!alive()) return;
+    }
     // 4. it could not be made (no signal, and never heard on this phone)
     if (inWords && it.k && await rec(it.k, P.lang, it.k)) return;   // English Standard: the recorded call for this distance
     if (crit && it.k && !std && EMERG[it.k]) {
@@ -377,8 +387,8 @@
     return r;
   }
   // the line as audio in the chosen voice; null when it cannot be had (ms: how long the caller will wait)
-  function ttsGet(text, ms) {
-    const md = P.model(), t = ttsText(text); if (!md || !t) return Promise.resolve(null);
+  function ttsGet(text, ms, model) {
+    const md = model || P.model(), t = ttsText(text); if (!md || !t) return Promise.resolve(null);
     const key = md + '|' + t;
     if (!ttsMem.has(key)) {
       ttsMem.set(key, ttsStore(md, t).then((r) => (r ? r.blob() : null)).then((b) => { if (!b) ttsMem.delete(key); return b ? URL.createObjectURL(b) : null; }, () => { ttsMem.delete(key); return null; }));

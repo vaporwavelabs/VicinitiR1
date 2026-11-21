@@ -1,6 +1,8 @@
 /* ===== zoom guard (js/zoomguard.js) ===== */
 /* no double-tap zoom anywhere; taps still count straight away */
 html,body,button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}
+/* …and on everything else too: iPhone also double-tap zooms on plain rows, cards and text. (The map and the sliders set their own.) */
+*{touch-action:manipulation}
 /* iPhone zooms in on any text box under 16 px: none are */
 @media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:max(16px,1em)!important}}
 /* the safety net's button: placed inside the zoomed view by the script */

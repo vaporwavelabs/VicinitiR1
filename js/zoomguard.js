@@ -38,7 +38,9 @@
   }
   function showBtn() {
     if (!btn) { btn = document.createElement('button'); btn.type = 'button'; btn.id = 'zg-reset'; btn.textContent = '⤢ RESET VIEW'; btn.setAttribute('aria-label', 'Reset the zoom to normal'); btn.hidden = true;
-      btn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); Z.reset(); setTimeout(watch, 500); }; document.body.appendChild(btn); }
+      // first tap: put the zoom back; still zoomed after that: reload the app (a reload always comes back at normal size,
+      // and a ride in progress is picked up again)
+      btn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); Z.reset(); setTimeout(() => { if (isZoomed()) { Z.reloaded = true; try { location.reload(); } catch (_) {} } else watch(); }, 900); }; document.body.appendChild(btn); }
     btn.hidden = false; place();
   }
   const hideBtn = () => { if (btn) btn.hidden = true; };
@@ -48,9 +50,9 @@
     if (!Z.zoomed) { since = 0; tries = 0; hideBtn(); return; }
     if (typing()) { since = 0; return; }                         // zoomed while typing: wait until the keyboard is put away
     const now = Date.now(); if (!since) { since = now; return; }
+    showBtn();                                                  // the way out is on screen at once
     if (now - since < 700) return;
     if (tries < 3) { tries++; Z.reset(); since = now; }
-    if (tries >= 1 && now - since >= 0) showBtn();
     place();
   }
   Z.watch = watch;
