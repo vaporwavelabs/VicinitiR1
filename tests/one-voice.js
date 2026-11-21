@@ -49,7 +49,7 @@ const noPhone = (h) => !h.some((x) => /^phone:/.test(x));
   const drive = (seq, step, next) => E(DRIVE, [seq, step, next]);
   await E(EARS); await E(RIDE); await pg.waitForTimeout(3500);
   const ui = await E(() => ({ packs: Object.keys(Piper.PACKS), btns: [...document.querySelectorAll('#st-vpack button')].map((x) => x.dataset.p), style: !!document.querySelector('#st-vstyle'), wc: !!document.querySelector('#st-wcv'), speakIsPiper: typeof Voice.speak === 'function' && !('style' in Voice) }));
-  check('Settings offers Piper voices only: STANDARD, GEN Z, G-THANG, CARRIE, LUANNE, YELENA. No PHONE VOICE, no voice styles', ui.packs.join() === 'standard,genz,gthang,carrie,luanne,yelena' && ui.btns.join() === 'standard,genz,gthang,carrie,luanne,yelena' && !ui.style && !ui.wc && ui.speakIsPiper, ui);
+  check('Settings offers Piper voices only: STANDARD, GEN Z, G-THANG, CARRIE, LUANNE, PATHFINDER, YELENA. No PHONE VOICE, no voice styles', ui.packs.join() === 'standard,genz,gthang,carrie,luanne,pathfinder,yelena' && ui.btns.join() === 'standard,genz,gthang,carrie,luanne,pathfinder,yelena' && !ui.style && !ui.wc && ui.speakIsPiper, ui);
   const m0 = await E(() => ({ pack: Piper.pack, model: Piper.model() }));
   check('G-Thang is the voice model "norman", so it can say anything', m0.pack === 'gthang' && m0.model === 'norman', m0);
   await pg.waitForFunction(() => true, null, { timeout: 1000 }); for (let i = 0; i < 40 && db.tts.length < 60; i++) await pg.waitForTimeout(300);
@@ -137,9 +137,12 @@ const noPhone = (h) => !h.some((x) => /^phone:/.test(x));
   await clear(); db.tts.length = 0; await E(() => Piper.setLang('spanish')); await pg.waitForTimeout(2000); await clear();
   await E(() => { __V.say('Route recalculated.'); __V.cue('new_rider', 'Kai joined the ride', { then: 'Kai' }); }); h = await until(/made:standard: Kai/, 9000);
   check('Standard Español: its own voice model ("sharvard", the third function), translation and names in the same voice', (await E(() => Piper.model())) === 'sharvard' && db.tts.every((x) => x.v === 'sharvard' && x.at === '/api/tts3') && h.includes('made:standard: Ruta recalculada.') && h.includes('standard:new_rider') && h.includes('made:standard: Kai'), h);
+  // PATHFINDER: the same lines as short tactical calls; an emergency is never reworded
+  { const t = await E(() => ['Roll call', 'In 400 feet, turn right onto Olympic Parkway', 'Kai fell behind', 'Ride started', 'Unlisted line'].map((l) => Piper.tac(l)));
+    check('PATHFINDER rewords lines as tactical radio calls (movement first, rider units kept); unknown lines are said as written', t.join(' | ') === 'Pathfinder to all elements. Roll call. Sound off. | 400 feet. Turn right, Olympic Parkway. | Kai is falling back. Check your six. | All elements, Oscar Mike. | Unlisted line', t); }
   // the menu key steps through every voice
-  const cyc = []; for (let i = 0; i < 8; i++) { await E(() => document.getElementById('mn-vlang').click()); await pg.waitForTimeout(250); cyc.push(await E(() => Piper.voiceName() + '/' + Piper.model() + '/' + document.getElementById('mn-vlang').textContent)); }
-  check('the voice key in the menu steps through all eight voices and shows which one is on', cyc.join() === 'ENGLISH/lessac/ENGLISH,GEN Z/kusal/GEN Z,G-THANG/norman/G-THANG,CARRIE/carrie/CARRIE,LUANNE/luanne/LUANNE,YELENA/yelena/YELENA,FILIPINO/newstts/FILIPINO,ESPAÑOL/sharvard/ESPAÑOL', cyc);
+  const cyc = []; for (let i = 0; i < 9; i++) { await E(() => document.getElementById('mn-vlang').click()); await pg.waitForTimeout(250); cyc.push(await E(() => Piper.voiceName() + '/' + Piper.model() + '/' + document.getElementById('mn-vlang').textContent)); }
+  check('the voice key in the menu steps through all nine voices and shows which one is on', cyc.join() === 'ENGLISH/lessac/ENGLISH,GEN Z/kusal/GEN Z,G-THANG/norman/G-THANG,CARRIE/carrie/CARRIE,LUANNE/luanne/LUANNE,PATHFINDER/ryan/PATHFINDER,YELENA/yelena/YELENA,FILIPINO/newstts/FILIPINO,ESPAÑOL/sharvard/ESPAÑOL', cyc);
   const rows = await E(() => { Piper.setPack('gthang'); const r = (id) => { const e = document.getElementById(id), x = e && (e.closest('label') || e); return !!x && !x.hidden; }; const g = { lang: r('st-vlang'), all: !document.getElementById('st-vsave-all').hidden }; Piper.setPack('standard'); return { g, s: { lang: r('st-vlang'), all: !document.getElementById('st-vsave-all').hidden } }; });
   check('the language picker belongs to Standard: it shows there and not for Gen Z or G-Thang', !rows.g.lang && !rows.g.all && rows.s.lang && rows.s.all, rows);
   check('nothing was said by the phone’s own voice, and no page errors (Standard)', noPhone(await heard()) && errs.length === 0, errs); await b.close();

@@ -281,6 +281,8 @@ the rider's own account (only they see them), and FOLLOW and the counts stay hid
   **Luanne** (Scottish, `en_GB-alba-medium`), **Yelena** (British, `en_GB-southern_english_female-low`).
 - They are "plain" voices (`plain: true` in `PACKS`, `js/piper.js`): no recordings of their own; every line is made in that
   voice by the speech service and kept on the phone. Emergencies fall back to the Standard recordings with no signal.
+- **Pathfinder** (male, `en_US-ryan-medium`, `api/_tts5`, `api/tts5.py`): a plain voice with `style: 'tac'`; `tac()` in
+  `js/piper.js` rewords the app's lines as short tactical radio calls (rider units kept; emergencies never reworded).
 - Models: `api/_tts3/carrie.onnx` (function `api/tts3.py`), `api/_tts4/luanne.onnx` and `yelena.onnx` (new `api/tts4.py`).
 
 ## One voice

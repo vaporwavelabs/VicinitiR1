@@ -42,6 +42,7 @@ VOICES = {
     'carrie': {'dir': '_tts3', 'model': 'carrie.onnx', 'tokens': 'carrie.tokens.txt', 'rms_db': -15.0, 'peak_db': -0.4, 'presence_db': 0.0},
     'luanne': {'dir': '_tts4', 'model': 'luanne.onnx', 'tokens': 'luanne.tokens.txt', 'rms_db': -15.0, 'peak_db': -0.4, 'presence_db': 0.0},
     'yelena': {'dir': '_tts4', 'model': 'yelena.onnx', 'tokens': 'yelena.tokens.txt', 'rms_db': -15.0, 'peak_db': -0.4, 'presence_db': 1.5},
+    'ryan': {'dir': '_tts5', 'model': 'ryan.onnx', 'tokens': 'ryan.tokens.txt', 'rms_db': -15.0, 'peak_db': -0.4, 'presence_db': 1.5},   # Pathfinder
     'sharvard': {'dir': '_tts3', 'model': 'sharvard.onnx', 'tokens': 'sharvard.tokens.txt', 'sid': 0, 'rms_db': -15.2, 'peak_db': -0.4, 'presence_db': 0.0},
 }
 

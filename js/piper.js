@@ -57,7 +57,7 @@
   /* WHO SPEAKS. Each voice is one Piper voice model; the speech service makes any line in it.
      model: the name api/tts.py knows it by. Standard has one per language (the voices its recordings were made with). */
   const STD_MODEL = { filipino: 'newstts', spanish: 'sharvard', english: 'lessac' };
-  const TTS_AT = { norman: 'api/tts', kusal: 'api/tts', lessac: 'api/tts2', newstts: 'api/tts2', sharvard: 'api/tts3', carrie: 'api/tts3', luanne: 'api/tts4', yelena: 'api/tts4' };   // five models do not fit in one function
+  const TTS_AT = { norman: 'api/tts', kusal: 'api/tts', lessac: 'api/tts2', newstts: 'api/tts2', sharvard: 'api/tts3', carrie: 'api/tts3', luanne: 'api/tts4', yelena: 'api/tts4', ryan: 'api/tts5' };   // five models do not fit in one function
   // levels: a pack's intensities, mildest first (one level: no intensity picker). level: the default.
   // explicit: the pack has 18+ lines (intensity 'explicit', from audio/<id>/explicit.json), off until the rider confirms 18+.
   const PACKS = P.PACKS = {
@@ -67,6 +67,8 @@
     // plain: an English voice with no recordings of its own; every line is made in that voice by the speech service
     carrie: { label: 'CARRIE (ENGLISH)', name: 'Carrie', plain: true, model: 'carrie', desc: 'Female, American: bright and crisp. One voice for everything.' },   // en_US-hfc_female-medium
     luanne: { label: 'LUANNE (ENGLISH)', name: 'Luanne', plain: true, model: 'luanne', desc: 'Female, Scottish: light and gentle. One voice for everything.' },   // en_GB-alba-medium
+    // style 'tac': the app's lines are reworded as short tactical radio calls (tac(), below); emergencies stay plain
+    pathfinder: { label: 'PATHFINDER (ENGLISH)', name: 'Pathfinder', plain: true, style: 'tac', model: 'ryan', desc: 'Male, American. Tactical radio brevity: short, direct movement calls.' },   // en_US-ryan-medium
     yelena: { label: 'YELENA (ENGLISH)', name: 'Yelena', plain: true, model: 'yelena', desc: 'Female, British: formal and clear. One voice for everything.' },   // en_GB-southern_english_female-low
   };
   P.pack = PACKS[lsGet('voicePack')] ? lsGet('voicePack') : 'standard';
@@ -245,6 +247,29 @@
     finally { drop(src); }
   }
   // what the chosen voice says for a cue that has no recording in this voice
+  /* PATHFINDER: the same information, said as a clipped tactical radio call. Movement first, then the detail; no filler.
+     Distances stay in the rider's own units (the banner on screen shows the same numbers). SOS, medical and rider down
+     are never reworded. Anything not listed here is said as written. */
+  const TAC = { 'roll call': 'Pathfinder to all elements. Roll call. Sound off.', 'ride started': 'All elements, Oscar Mike.', 'group stop': 'All elements, halt. Hold position.', 'rolling again': 'Halt lifted. Oscar Mike.',
+    'tracking leader': 'Lead element acquired. Tracking.', 'leader is ready': 'Lead is set. Stand by to step off.', 'ready. slide to start the ride': 'All elements set. Slide to step off.', 'systems online': 'Pathfinder online. Comms check good.',
+    'target cleared': 'Objective scrubbed.', 'new target from ride lead': 'New objective from lead. Route updating.', 'route recalculated': 'Rerouting. New azimuth set.', 'you have arrived at your destination': 'Objective reached. Mission complete.',
+    'everyone made it': 'All elements accounted for.', 'ride cancelled': 'Mission scrubbed. Stand down.', 'go': 'Step off.', 'you’re in formation. good pace': 'In formation. Hold your spacing.', 'you’re out of formation. close the gap': 'Out of formation. Close it up.',
+    'weak signal ahead. live tracking may drop': 'Comms dead space ahead. Tracking may drop.', 'wave one is rolling out. wait for your turn': 'First element stepping off. Hold for your turn.', 'target acquired': 'Objective set. Route locked.', 'simulation started. riders are on the way': 'Exercise started. Elements inbound.' };
+  const TACRX = [
+    [/^in ([^,]+), (.+?)(?: onto | on to | on )(.+)$/i, (m) => m[1] + '. ' + cap1(m[2]) + ', ' + m[3]], [/^in ([^,]+), (.+)$/i, (m) => m[1] + '. ' + cap1(m[2])],
+    [/^(.+?) (?:onto|on to) (.+)$/i, (m) => cap1(m[1]) + ', ' + m[2]],
+    [/^(.+) fell behind\.?$/i, (m) => m[1] + ' is falling back. Check your six.'], [/^(.+) is back with the group\.?$/i, (m) => m[1] + ' has rejoined the element.'],
+    [/^(.+) joined the ride.*$/i, (m) => m[1] + ' is on station.'], [/^(.+) is on the way\.?$/i, (m) => m[1] + ' is Oscar Mike.'], [/^(.+) is running late(.*)$/i, (m) => m[1] + ' is delayed' + m[2]],
+    [/^(.+) can(?:'|’)t make it\.?$/i, (m) => m[1] + ' is a no-go.'], [/^(.+) checked in\.?$/i, (m) => m[1] + ' checked in. Good copy.'],
+    [/^reminder\. (.+)$/i, (m) => 'Be advised. ' + m[1]], [/^group is spread out\. ?(.*)$/i, (m) => ('Formation is strung out. ' + m[1]).trim()],
+    [/^weather advisory\. (.+)$/i, (m) => 'Weather advisory. Break. ' + m[1]], [/^(.+) reported ahead\.?$/i, (m) => 'Be advised. ' + m[1] + ' ahead.'], [/^pit stop\. ?(.*)$/i, (m) => ('Halt at the rally point. ' + m[1]).trim()] ];
+  function tac(line) {
+    const t = String(line || '').trim(); if (!t) return t;
+    const k = t.toLowerCase().replace(/[.!]+$/, ''); if (TAC[k]) return TAC[k];
+    for (const [rx, f] of TACRX) { const m = rx.exec(t); if (m) { const r = f(m); return /[.!?]$/.test(r) ? r : r + '.'; } }
+    return t;
+  }
+  P.tac = tac;
   const textFor = (it) => (P.english() ? it.m || keyLine(it.k) : P.tr(it.m));
   async function run(it, g) {
     const crit = it.prio >= EMERGENCY, alive = () => g === gen && (crit || !P.muted);
@@ -263,7 +288,7 @@
       if (!alive()) return;
       Object.assign(it, { k: it.k0, o: it.o0, l: 'english' });   // its clip could not be played: the plain line, in the same voice
     }
-    const o = it.o, line = textFor(it);
+    const o = it.o, line = PACKS[P.pack] && PACKS[P.pack].style === 'tac' && !crit ? tac(textFor(it)) : textFor(it);
     // 2. Standard: its own recording of this line (the same voice as everything else it says), then the name that goes
     //    with it. English says a turn in the banner's words instead, street included, and keeps the recording for step 4.
     const inWords = std && eng && !!o.nav && !!line;
