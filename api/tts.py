@@ -55,6 +55,27 @@ def here(name):
 _lock = threading.Lock()
 _engines = {}
 
+# RATE LIMIT: at most 60 new lines a minute from one address (a ride needs a handful; lines already made come from the
+# CDN and never reach this function). Kept in memory, so it is per running copy of the function: a brake, not a wall.
+_hits = {}
+_hits_lock = threading.Lock()
+RATE_MAX, RATE_WINDOW = 60, 60.0
+
+
+def allow(ip):
+    import time
+    now = time.time()
+    with _hits_lock:
+        if len(_hits) > 5000:
+            _hits.clear()
+        q = [t for t in _hits.get(ip, []) if now - t < RATE_WINDOW]
+        if len(q) >= RATE_MAX:
+            _hits[ip] = q
+            return False
+        q.append(now)
+        _hits[ip] = q
+        return True
+
 
 def engine(name):
     with _lock:
@@ -167,6 +188,13 @@ class handler(BaseHTTPRequestHandler):
         site = self.headers.get('Sec-Fetch-Site')
         if site and site not in ('same-origin', 'none'):
             return self._send(403, b'not from the app')
+        # a page on another site says so in Origin / Referer too; and no one address may ask for more than a rider could use
+        src = self.headers.get('Origin') or self.headers.get('Referer') or ''
+        host = self.headers.get('X-Forwarded-Host') or self.headers.get('Host') or ''
+        if src and host and urlparse(src).netloc and urlparse(src).netloc != host:
+            return self._send(403, b'not from the app')
+        if not allow((self.headers.get('X-Forwarded-For') or '').split(',')[0].strip() or 'unknown'):
+            return self._send(429, b'slow down')
         try:
             body = speak(name, text)
         except Exception as e:  # the app falls back by itself; say why for the function log

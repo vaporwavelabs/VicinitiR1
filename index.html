@@ -38,7 +38,8 @@
 <link rel="stylesheet" href="css/mapview.css">
 <link rel="stylesheet" href="css/fullscreen.css">
 <link rel="stylesheet" href="css/staging.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
+<!-- the libraries the app runs (sign-in, map, QR) are served from this site, not a public CDN: vendor/ -->
+<script src="/vendor/supabase.js"></script>
 <!-- if the first CDN is unreachable, load the same file (same hash) from a second CDN before the app starts -->
 <script src="js/zoomguard.js"></script>
 <script src="js/sb-fallback.js"></script>

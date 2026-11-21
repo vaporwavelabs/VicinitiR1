@@ -1133,7 +1133,7 @@
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ridanza//Ride//EN', 'BEGIN:VEVENT', 'UID:' + r.id + '@viciniti', 'DTSTAMP:' + f(new Date()), 'DTSTART:' + f(s), 'DTEND:' + f(e),
       'SUMMARY:' + esc('Group ride: ' + r.name), 'LOCATION:' + esc(r.meeting_label || (r.meeting_lat ? r.meeting_lat + ',' + r.meeting_lng : '')), 'DESCRIPTION:' + esc(eventText(r)), 'URL:' + joinUrl(r), ...alarm, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   }
-  function loadQR() { return window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  function loadQR() { return window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/vendor/qrcode.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
   async function printFlyer(r) {
     let qr = '';
     try { await loadQR(); const q = qrcode(0, 'M'); q.addData(joinUrl(r)); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (_) {}
