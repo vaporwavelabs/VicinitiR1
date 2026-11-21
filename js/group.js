@@ -1,4 +1,4 @@
-/* ===== VICINITI group: everyone who joined a ride can see, message and alert each other =====
+/* ===== RIDANZA group: everyone who joined a ride can see, message and alert each other =====
    - Chat for every rider (it used to open for the host only), from a button under the profile button.
    - Quick alerts (need gas, pulling over, hazard, slow down, wait up, all good): one tap, and every other rider gets a
      banner with the sender's name and distance, a spoken call-out and a buzz.
@@ -44,7 +44,7 @@
   const loc = document.createElement('button'); loc.type = 'button'; loc.id = 'gc-me'; loc.setAttribute('aria-label', 'Back to my location');
   loc.innerHTML = `<svg ${SV}><circle cx='12' cy='12' r='3.200' fill='currentColor' stroke='none'/><circle cx='12' cy='12' r='7.500'/><path d='M12 2v3M12 19v3M2 12h3M19 12h3'/></svg>`;
   // shown in a group ride while you are outside the radius: one tap routes you to the group
-  const navb = document.createElement('button'); navb.type = 'button'; navb.id = 'gc-nav'; navb.hidden = true; navb.textContent = 'NAVIGATE TO VICINITI';
+  const navb = document.createElement('button'); navb.type = 'button'; navb.id = 'gc-nav'; navb.hidden = true; navb.textContent = 'NAVIGATE TO RIDANZA';
   dev.append(btn, pan, ban, loc, navb);
   const LIST = $('#gc-list'), TXT = $('#gc-text');
 

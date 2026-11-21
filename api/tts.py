@@ -1,4 +1,4 @@
-# Viciniti speech service.
+# Ridanza speech service.
 #
 # GET /api/tts?v=<voice>&t=<text>   ->   audio/wav (22.05 kHz, 16-bit, mono)
 #

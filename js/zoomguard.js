@@ -1,4 +1,4 @@
-/* ===== VICINITI zoom guard: the app never gets stuck zoomed in =====
+/* ===== RIDANZA zoom guard: the app never gets stuck zoomed in =====
    Phone browsers on iPhone ignore "no zoom" in the page settings: a double tap or a pinch on the buttons zoomed the whole
    app in, and pinching back out landed on the map (which zooms itself), so there was no way back. Now:
      1. double-tap zoom is off everywhere (touch-action: manipulation, css/zoomguard.css);

@@ -1,4 +1,4 @@
-/* app.js — Viciniti: group ride app. Supabase backend + Protomaps offline map + cluster skins. */
+/* app.js — Ridanza: group ride app. Supabase backend + Protomaps offline map + cluster skins. */
 (() => {
   'use strict';
   const SUPABASE_URL = 'https://xzehemmclhwfcisvrdkn.supabase.co';
@@ -269,13 +269,13 @@
   async function saveSub(sub) { const j = sub.toJSON(); await sb.from('push_subs').upsert({ user_id: S.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' }); }
   async function enablePush() {
     if (S.demo || !S.user) return toast('Sign in to turn on alerts');
-    if (!pushSupported()) { toast(isIOS && !standalone ? 'On iPhone: Share → Add to Home Screen, open Viciniti from there, then turn on alerts' : 'This browser can\'t show ride alerts', 6000); return false; }
+    if (!pushSupported()) { toast(isIOS && !standalone ? 'On iPhone: Share → Add to Home Screen, open Ridanza from there, then turn on alerts' : 'This browser can\'t show ride alerts', 6000); return false; }
     try {
       const perm = await Notification.requestPermission(); if (perm !== 'granted') { toast('Alerts are blocked — allow notifications for this site in settings', 5000); return false; }
       const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
       await saveSub(sub); updatePushUI(true);
-      reg.showNotification('Viciniti', { body: 'Ride alerts are on ✔', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'vici-on' });
+      reg.showNotification('Ridanza', { body: 'Ride alerts are on ✔', icon: 'icon-192.png', badge: 'badge-96.png', tag: 'vici-on' });
       return true;
     } catch (e) { toast('Could not turn on alerts: ' + e.message, 5000); return false; }
   }
@@ -303,7 +303,7 @@
     // two different limits: one rider asking twice within a minute, and the app's own email limit (shared by everyone,
     // a few emails an hour until the project has its own email sender), which is not the rider's doing
     { const w = /only request this after (\d+) second/i.exec(m); if (w) return 'Please wait ' + w[1] + ' seconds, then try again.'; }
-    if (c === 'over_email_send_rate_limit' || /rate limit/i.test(m)) return 'Viciniti can’t send more sign-up emails right now (it can only send a few each hour). Nothing is wrong with your details: please try again in about an hour.';
+    if (c === 'over_email_send_rate_limit' || /rate limit/i.test(m)) return 'Ridanza can’t send more sign-up emails right now (it can only send a few each hour). Nothing is wrong with your details: please try again in about an hour.';
     if (c === 'weak_password' || /password should/i.test(m)) return 'Pick a longer password (at least 6 characters).';
     if (/failed to fetch|network|load failed/i.test(m)) return 'No connection. Check your signal and try again.';
     return m || 'Something went wrong. Try again.';
@@ -908,7 +908,7 @@
       S.feed.unshift(e); renderFeed();
       // map-layer data (fuel range, no-signal spots) rides along as a message without text: keep it, but say nothing
       if (e.user_id !== S.user?.id && (e.type !== 'message' || e.payload?.text)) {
-        const t = feedText(e); toast(t, 4000); notify(S.ride?.name || 'Viciniti', t);
+        const t = feedText(e); toast(t, 4000); notify(S.ride?.name || 'Ridanza', t);
         if (e.type === 'reminder') say('Reminder. ' + (e.payload?.text || 'Roll out soon'));
         else if (S.ride?.host_id === S.user?.id && e.type !== 'ride_updated') { if (e.payload?.joined) cue('new_rider', t, { then: firstOf(e.user_id) }); else say(t); }
       }
@@ -1083,7 +1083,7 @@
   const mapsUrl = (r) => r.meeting_lat ? `https://maps.google.com/?q=${r.meeting_lat},${r.meeting_lng}` : r.meeting_label ? 'https://maps.google.com/?q=' + encodeURIComponent(r.meeting_label) : '';
   function eventText(r) {
     const day = r.scheduled_at ? new Date(r.scheduled_at).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }) : 'Today — riding now';
-    const L = [`🏍️ You're invited to a Ride Out with the VICINITI app!`, '', `▶ ${r.name.toUpperCase()}`, '', `📅 ${day}`];
+    const L = [`🏍️ You're invited to a Ride Out with the RIDANZA app!`, '', `▶ ${r.name.toUpperCase()}`, '', `📅 ${day}`];
     if (r.checkin_at) L.push(`⏱ Check-in  ${fmtT(r.checkin_at)}`);
     if (r.scheduled_at) L.push(`🏁 Roll out  ${fmtT(r.scheduled_at)}`);
     if (r.meeting_label || r.meeting_lat) { L.push('', `📍 ${r.meeting_label || 'Meeting spot'}`); if (mapsUrl(r)) L.push(mapsUrl(r)); }
@@ -1098,7 +1098,7 @@
     const alarm = r.reminder_min ? ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + ('Roll out at ' + fmtT(ro) + ' - ' + r.name).replace(/[,;]/g, ' '), 'TRIGGER;RELATED=START:-PT' + Math.max(0, r.reminder_min - Math.round((ro - s) / 60000)) + 'M', 'END:VALARM'] : [];
     const f = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const esc = (t) => String(t).replace(/[\\;,]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
-    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Viciniti//Ride//EN', 'BEGIN:VEVENT', 'UID:' + r.id + '@viciniti', 'DTSTAMP:' + f(new Date()), 'DTSTART:' + f(s), 'DTEND:' + f(e),
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ridanza//Ride//EN', 'BEGIN:VEVENT', 'UID:' + r.id + '@viciniti', 'DTSTAMP:' + f(new Date()), 'DTSTART:' + f(s), 'DTEND:' + f(e),
       'SUMMARY:' + esc('Group ride: ' + r.name), 'LOCATION:' + esc(r.meeting_label || (r.meeting_lat ? r.meeting_lat + ',' + r.meeting_lng : '')), 'DESCRIPTION:' + esc(eventText(r)), 'URL:' + joinUrl(r), ...alarm, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   }
   function loadQR() { return window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
@@ -1106,7 +1106,7 @@
     let qr = '';
     try { await loadQR(); const q = qrcode(0, 'M'); q.addData(joinUrl(r)); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (_) {}
     const esc = (t) => String(t ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
-    $('#print-flyer').innerHTML = `<div class="pf"><div class="pf-brand">YOU'RE INVITED · VICINITI RIDE OUT</div><h1>${esc(r.name)}</h1>
+    $('#print-flyer').innerHTML = `<div class="pf"><div class="pf-brand">YOU'RE INVITED · RIDANZA RIDE OUT</div><h1>${esc(r.name)}</h1>
       <div class="pf-row"><b>WHEN</b><span>${esc(whenText(r))}</span></div>${r.checkin_at ? `<div class="pf-row"><b>CHECK-IN</b><span>${esc(fmtT(r.checkin_at))}</span></div>` : ''}${r.scheduled_at ? `<div class="pf-row"><b>ROLL OUT</b><span>${esc(fmtT(r.scheduled_at))}</span></div>` : ''}${r.notes ? `<div class="pf-row"><b>NOTES</b><span>${esc(r.notes)}</span></div>` : ''}
       <div class="pf-row"><b>MEET</b><span>${esc(r.meeting_label || (r.meeting_lat ? r.meeting_lat.toFixed(5) + ', ' + r.meeting_lng.toFixed(5) : 'TBA'))}</span></div>
       ${mapsUrl(r) ? `<div class="pf-row"><b>MAP</b><span>${esc(mapsUrl(r))}</span></div>` : ''}
@@ -1127,7 +1127,7 @@
     const when = r.scheduled_at ? new Date(r.scheduled_at) : null;
     const date = when ? when.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Today';
     const time = when ? (r.checkin_at ? 'Check-in ' + fmtT(r.checkin_at) + '  ·  Roll out ' + fmtT(r.scheduled_at) : 'Roll out ' + fmtT(r.scheduled_at)) : 'Rolling now';
-    const rows = [['RIDE TITLE:', r.name || 'Group Ride', 1270], ['DATE:', date, 1365], ['TIME:', time, 1460], ['LOCATION:', r.meeting_label || 'VICINITI ride app', 1563]];
+    const rows = [['RIDE TITLE:', r.name || 'Group Ride', 1270], ['DATE:', date, 1365], ['TIME:', time, 1460], ['LOCATION:', r.meeting_label || 'RIDANZA ride app', 1563]];
     x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.85)'; x.shadowBlur = 8; x.shadowOffsetY = 2;
     for (const [lab, val, y] of rows) {
       let size = 54, lw = 0, vw = 0; const maxW = 840;
@@ -1156,7 +1156,7 @@
     switch (b.dataset.share) {
       case 'flyer': await shareFlyer(r, true); break;
       case 'text': { const a = document.createElement('a'); a.href = (/iPhone|iPad|iPod|Mac/.test(navigator.userAgent) ? 'sms:&body=' : 'sms:?body=') + enc; document.body.appendChild(a); a.click(); a.remove(); break; }
-      case 'native': if (navigator.share) { if (!(await shareFlyer(r, true))) navigator.share({ title: 'You\'re invited to a Ride Out with VICINITI', text: t }).catch(() => {}); } else { await navigator.clipboard?.writeText(t); toast('Copied — paste into any app'); } break;
+      case 'native': if (navigator.share) { if (!(await shareFlyer(r, true))) navigator.share({ title: 'You\'re invited to a Ride Out with RIDANZA', text: t }).catch(() => {}); } else { await navigator.clipboard?.writeText(t); toast('Copied — paste into any app'); } break;
       case 'print': printFlyer(r); break;
       case 'ics': { const url = URL.createObjectURL(new Blob([icsFile(r)], { type: 'text/calendar' })); const a = document.createElement('a'); a.href = url; a.download = r.name.replace(/[^\w]+/g, '-') + '.ics'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); break; }
       case 'whatsapp': window.open('https://wa.me/?text=' + enc, '_blank'); break;
@@ -2141,7 +2141,7 @@
   function summaryCard(st, aw) {
     const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
     const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0e1118'); bg.addColorStop(1, '#05070b'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#ef6a1c'; g.font = '800 34px "Exo 2",Arial'; g.fillText('VICINITI · ' + (st.sim ? 'SIMULATED RIDE' : 'GROUP RIDE'), 70, 100);
+    g.fillStyle = '#ef6a1c'; g.font = '800 34px "Exo 2",Arial'; g.fillText('RIDANZA · ' + (st.sim ? 'SIMULATED RIDE' : 'GROUP RIDE'), 70, 100);
     g.fillStyle = '#fff'; g.font = '800 72px "Exo 2",Arial'; g.fillText(st.name.slice(0, 22), 70, 185);
     g.fillStyle = '#9aa3b5'; g.font = '600 34px "Exo 2",Arial'; g.fillText(new Date(st.at).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + st.riders + ' riders', 70, 238);
     // route
@@ -2162,7 +2162,7 @@
     g.fillStyle = '#5c6478'; g.font = '600 30px "Exo 2",Arial'; g.fillText('viciniti.vercel.app · meet up, follow the leader, nobody left behind', 70, 1300);
     return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.9));
   }
-  const cardText = (st, aw) => `${st.name}: ${fmtDist(st.meters)} in ${fmtDur(st.secs)}, avg ${fmtSpeed(st.avg)} ${unit()}, ${fmtElev(st.gain)} climbed, formation ${st.score}/100. +${aw.pts} rider points${aw.badges.length ? ' · ' + aw.badges.map((b) => b[1]).join(', ') : ''}. #Viciniti`;
+  const cardText = (st, aw) => `${st.name}: ${fmtDist(st.meters)} in ${fmtDur(st.secs)}, avg ${fmtSpeed(st.avg)} ${unit()}, ${fmtElev(st.gain)} climbed, formation ${st.score}/100. +${aw.pts} rider points${aw.badges.length ? ' · ' + aw.badges.map((b) => b[1]).join(', ') : ''}. #Ridanza`;
   $('#en-save').onclick = async () => {
     const R = S.lastRide; if (!R) return; fx('tap');
     const saved = lsJSON('savedRides', []); saved.unshift({ ...R.st, track: R.st.track.filter((_, i) => i % 3 === 0), pts: R.aw.pts, badges: R.aw.badges.map((b) => b[1]) }); localStorage.setItem('savedRides', JSON.stringify(saved.slice(0, 50)));

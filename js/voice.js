@@ -1,4 +1,4 @@
-/* ===== VICINITI sounds =====
+/* ===== RIDANZA sounds =====
    The app's chimes and alarms (made in the browser, no files), and the two switches in Settings: VOICE and SOUNDS.
 
    There is NO phone voice here any more. Every spoken line is a Piper voice, played by js/piper.js: the voice the rider

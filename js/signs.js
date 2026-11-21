@@ -1,4 +1,4 @@
-/* ===== VICINITI road signs, warning badges and place pins =====
+/* ===== RIDANZA road signs, warning badges and place pins =====
    Drawn here as SVG in the styles the owner supplied (they are not copies of those pictures):
      Signs.svg(kind)        a road sign: yellow warning triangles, red prohibition rings, blue information squares.
                             Used as the map icons for everything about the road (hazard pins, closures, incidents,

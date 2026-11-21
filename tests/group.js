@@ -61,7 +61,7 @@ const path = require('path');
   const far1 = await pg.evaluate(() => ({ rsvp: __V.S.members.get('me').rsvp || null, responded: __V.S.responses.has('me'), toast: document.getElementById('toast').innerText }));
   check('outside the radius a rider cannot check in, and is told how far they are', !far0.ok && far0.far && far0.d > 300 && far0.R === 91 && /TOO FAR TO CHECK IN/.test(far0.here) && far1.rsvp !== 'checked_in' && !far1.responded && /Get within 300 ft to check in/.test(far1.toast) && writes.length === 0, { far0, far1, writes });
   const nb = { nav: await box('#gc-nav'), me: await box('#gc-me'), rail: await box('#rail'), sheet: await box('#sheet') };
-  check('a signature-lime NAVIGATE TO VICINITI button appears while outside the radius', far0.nav && far0.navText === 'NAVIGATE TO VICINITI' && far0.navBg === 'rgb(182, 214, 74)' && nb.nav[0] >= nb.me[0] + nb.me[2] && nb.nav[0] + nb.nav[2] <= nb.rail[0] && nb.nav[1] + nb.nav[3] <= nb.sheet[1], nb);
+  check('a signature-lime NAVIGATE TO RIDANZA button appears while outside the radius', far0.nav && far0.navText === 'NAVIGATE TO RIDANZA' && far0.navBg === 'rgb(182, 214, 74)' && nb.nav[0] >= nb.me[0] + nb.me[2] && nb.nav[0] + nb.nav[2] <= nb.rail[0] && nb.nav[1] + nb.nav[3] <= nb.sheet[1], nb);
   await pg.screenshot({ path: path.join(__dirname, 'shots') + '/group-navigate.png' });
   await ctx.setGeolocation({ latitude: 32.7200, longitude: -117.1601 }); await pg.waitForTimeout(3000);
   const near0 = await pg.evaluate(() => ({ ok: __V.checkInGate().ok, here: document.getElementById('btn-here').textContent, nav: !document.getElementById('gc-nav').hidden }));

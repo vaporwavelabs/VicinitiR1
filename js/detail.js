@@ -1,4 +1,4 @@
-/* ===== VICINITI map detail: land and roads =====
+/* ===== RIDANZA map detail: land and roads =====
    More of what is on the ground, drawn in every theme's own colours (each is a tint of the theme, so nothing clashes):
      LAND    woods, sand, rock, farmland, wetland and ice each get their own tint; so do neighbourhoods, shops and
              industry, schools and hospitals, sports grounds and cemeteries; runways are drawn

@@ -1,4 +1,4 @@
-/* ===== VICINITI ride circle (phone held sideways) =====
+/* ===== RIDANZA ride circle (phone held sideways) =====
    With the phone on its side the black bar is gone and a round dial sits in the bottom right corner instead.
      TAP    the next view: SPEED (with the line you just rode), COMPASS, LEADER (an arrow to the leader and how far),
             RADIUS (the group's radius with the riders in it, the leader in orange). LEADER and RADIUS only in a group ride.

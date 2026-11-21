@@ -13,7 +13,7 @@ async function get(url, kind, ms = 9000) {
   if (hit && Date.now() - hit.t < TTL) return hit.v;
   const ac = new AbortController(), timer = setTimeout(() => ac.abort(), ms);
   try {
-    const r = await fetch(url, { signal: ac.signal, headers: { 'User-Agent': 'Viciniti/1.0 (group ride app)' } });
+    const r = await fetch(url, { signal: ac.signal, headers: { 'User-Agent': 'Ridanza/1.0 (group ride app)' } });
     if (!r.ok) throw new Error(url + ' ' + r.status);
     const v = kind === 'json' ? await r.json() : await r.text();
     cache.set(url, { t: Date.now(), v });

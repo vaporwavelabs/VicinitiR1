@@ -1,4 +1,4 @@
-/* ===== VICINITI — neumorphic, light + dark ===== */
+/* ===== RIDANZA — neumorphic, light + dark ===== */
 :root{
   --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
   --accent:#e5322d;--ok:#b6d64a;--v-green:#b6d64a;--v-green-deep:#8fae2a;--v-green-ink:#0f1a00;--v-green-hi:#dcef8f;--v-green-glow:rgba(182,214,74,.55);--warn:#f2a81d;--bad:#e5322d;--blue:#2f8cff;
@@ -283,7 +283,7 @@ body.riding{overflow:hidden}
 .deck-leds span{display:flex;flex-direction:column;align-items:center;gap:5px;font:700 13.5px "Exo 2";color:var(--dim);letter-spacing:.06em}
 .deck-leds .led{width:16px;height:16px}
 .deck-brand{text-align:center;margin-top:6px;font:900 italic 19px "Exo 2";letter-spacing:.14em;color:var(--dim)}
-.deck-brand::before{content:"VICINITI · "}
+.deck-brand::before{content:"RIDANZA · "}
 .deck-brand span{font-size:13.5px;font-style:normal;letter-spacing:.16em}
 .sos-pop{position:fixed;left:12px;right:12px;bottom:calc(var(--safe-b) + 16px);z-index:70;background:var(--bg);border-radius:20px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60}

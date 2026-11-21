@@ -12,7 +12,7 @@ module.exports = async (req, res) => {
   const day = r && r.scheduled_at ? new Date(r.scheduled_at).toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' }) : 'Riding today';
   const t = (x) => new Date(x).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
   const rows = r ? [['Date', day], r.checkin_at && ['Check-in', t(r.checkin_at)], r.scheduled_at && ['Roll out', t(r.scheduled_at)], r.meeting_label && ['Meet', r.meeting_label], r.host_name && ['Host', r.host_name]].filter(Boolean) : [];
-  const title = r ? `${r.name} — Ride Out on VICINITI` : 'You\'re invited to a Ride Out on VICINITI';
+  const title = r ? `${r.name} — Ride Out on RIDANZA` : 'You\'re invited to a Ride Out on RIDANZA';
   const desc = r ? rows.map(([k, v]) => `${k}: ${v}`).join(' · ') : 'Meet up, follow the leader, nobody left behind.';
   // A host can replace the stock artwork with their own photo; only photos from this app's own storage bucket are accepted.
   const fl = r && r.flyer && typeof r.flyer === 'object' ? r.flyer : null;
@@ -26,7 +26,7 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60');
   res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
-<meta property="og:type" content="website"><meta property="og:site_name" content="VICINITI">
+<meta property="og:type" content="website"><meta property="og:site_name" content="RIDANZA">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(img)}">${photo ? '' : '<meta property="og:image:width" content="720"><meta property="og:image:height" content="720">'}
 <meta property="og:url" content="https://viciniti.vercel.app/i/${code}">
@@ -52,11 +52,11 @@ module.exports = async (req, res) => {
 .cu .bt i{font-style:normal;font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:2.2vw;font-size:2.2cqw;opacity:.82;margin-top:1cqw}
 .go{display:block;margin-top:14px;text-align:center;background:#30d158;color:#04130a;text-decoration:none;font-weight:800;letter-spacing:.12em;padding:17px;border-radius:999px;font-size:16px}
 .s{margin-top:12px;text-align:center;font-size:13px;color:#8e8e93}</style></head>
-<body><div class="c">${custom || `<a class="f" href="${app}" aria-label="Open and join ${esc(r ? r.name : 'this ride')}"><img src="/flyer.jpg" alt="VICINITI ride invite">
-<p style="top:73.5%"><b>RIDE TITLE:</b> ${esc(r ? r.name : 'VICINITI Ride')}</p>
+<body><div class="c">${custom || `<a class="f" href="${app}" aria-label="Open and join ${esc(r ? r.name : 'this ride')}"><img src="/flyer.jpg" alt="RIDANZA ride invite">
+<p style="top:73.5%"><b>RIDE TITLE:</b> ${esc(r ? r.name : 'RIDANZA Ride')}</p>
 <p style="top:79%"><b>DATE:</b> ${esc(r && r.scheduled_at ? day : 'Today')}</p>
 <p style="top:84.5%"><b>TIME:</b> ${esc(r && r.scheduled_at ? (r.checkin_at ? 'Check-in ' + t(r.checkin_at) + ' · ' : '') + 'Roll out ' + t(r.scheduled_at) : 'Rolling now')}</p>
-<p style="top:90.5%"><b>LOCATION:</b> ${esc((r && r.meeting_label) || 'VICINITI ride app')}</p>
+<p style="top:90.5%"><b>LOCATION:</b> ${esc((r && r.meeting_label) || 'RIDANZA ride app')}</p>
 <p class="code" style="top:95.4%">RIDE CODE  ${esc(code)}</p><p class="tap" style="top:97.9%">TAP THE FLYER TO JOIN</p></a>`}
 <a class="go" href="${app}">OPEN &amp; JOIN</a><div class="s">${r && r.host_name ? 'Hosted by ' + esc(r.host_name) + ' · ' : ''}Meet up · Follow the leader · Nobody left behind</div></div></body></html>`);
 };

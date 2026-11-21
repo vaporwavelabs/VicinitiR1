@@ -1,4 +1,4 @@
-/* ===== VICINITI map layers =====
+/* ===== RIDANZA map layers =====
    One LAYERS button on the right rail opens a panel of switches for:
    - RIDER TRAILS: a fading line behind every OTHER rider for the last 15 minutes (leader green, others orange).
      The rider's own position has no line behind it: one GPS jump drew a long straight streak across the map.

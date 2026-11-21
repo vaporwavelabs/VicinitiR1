@@ -1,4 +1,4 @@
-/* ===== VICINITI navigation arrows and instruction wording =====
+/* ===== RIDANZA navigation arrows and instruction wording =====
    One place for how a maneuver LOOKS (a bold block arrow: thick stem, large solid head, drawn as you travel, bottom to top)
    and how it READS on screen: the action in small type, the street name in large type.
 

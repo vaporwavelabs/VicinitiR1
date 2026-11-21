@@ -1,4 +1,4 @@
-/* Viciniti ride invites (db/2026-11-18-ride-invites.sql).
+/* Ridanza ride invites (db/2026-11-18-ride-invites.sql).
    When a rider you follow sets up a new ride, it is announced to you (a push notification, and a note in the app),
    and it waits at the top of MY RIDES until you answer GOING, MAYBE or CAN'T MAKE IT.
    GOING or MAYBE puts you on the ride with that answer; CAN'T MAKE IT takes you off it again. You can change your mind. */

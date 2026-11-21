@@ -46,7 +46,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   check('home: top bar removed, rail shown, profile picture in the menu (not on the map)', (!home.top || !home.top.shown) && home.rail.shown && !home.prof.shown);
   check('home: rail has 4 buttons (layers live under the magnifier)', (await pg.evaluate(() => document.querySelectorAll('#rail button').length)) === 4);
   const headTxt = await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' '));
-  check('home: collapsed sheet shows speed, VICINITI and GPS status (no RIDE button: tapping the bar opens the menu)', /MPH|KM\/H/.test(headTxt) && /VICINITI/.test(headTxt) && /GPS|LOCATING/.test(headTxt) && !/RIDE/.test(headTxt), headTxt);
+  check('home: collapsed sheet shows speed, RIDANZA and GPS status (no RIDE button: tapping the bar opens the menu)', /MPH|KM\/H/.test(headTxt) && /RIDANZA/.test(headTxt) && /GPS|LOCATING/.test(headTxt) && !/RIDE/.test(headTxt), headTxt);
   check('home: speed uses the dot-matrix font', (await pg.evaluate(() => getComputedStyle(document.getElementById('u2-spd')).fontFamily)).includes('Doto') && boot.doto !== undefined);
   check('map look defaults to WHITE 3D', (await pg.evaluate(() => [__V.S.hudTheme, __V.S.map.hud(), __V.S.map.map.getPaintProperty('bg', 'background-color')])).join() === 'clay,clay,#c8c8c6');
 

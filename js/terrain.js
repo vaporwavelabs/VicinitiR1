@@ -1,4 +1,4 @@
-/* ===== VICINITI detailed 3D: terrain, sky and building shading =====
+/* ===== RIDANZA detailed 3D: terrain, sky and building shading =====
    On top of the map (MapLibre), in every theme:
      SHADED RELIEF   hills and canyons are shaded on the ground in all views (not over the satellite photo, which has
                      its own light), in the theme's own colours

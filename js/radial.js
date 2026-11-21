@@ -1,4 +1,4 @@
-/* ===== VICINITI roll call: 3D radial view of riders converging on the meet-up =====
+/* ===== RIDANZA roll call: 3D radial view of riders converging on the meet-up =====
    A tilted compass disc centred on the meet spot (or on the leader once the ride is rolling).
    Each rider sits at their real bearing and distance from the centre; distance uses a
    square-root scale so riders close to the meet spread out instead of piling up. */

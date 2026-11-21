@@ -1,4 +1,4 @@
-/* ===== VICINITI search: magnifying glass (top-left) → address directions, plus Gas / POI / Custom nearby =====
+/* ===== RIDANZA search: magnifying glass (top-left) → address directions, plus Gas / POI / Custom nearby =====
    Addresses come from the app's existing geocoder (Nav.search). Nearby places come from OpenStreetMap (Overpass).
    Picking a result starts directions: inside a ride it sets the ride's target; from the home map it starts Just Ride first,
    because turn-by-turn, voice prompts and rerouting only run during a ride. */

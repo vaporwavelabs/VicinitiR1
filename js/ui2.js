@@ -1,4 +1,4 @@
-/* ===== VICINITI UI2: map-first shell ===== */
+/* ===== RIDANZA UI2: map-first shell ===== */
 (function () {
   'use strict';
   const V = window.__V; if (!V || !V.S || window.UI2) return;
@@ -82,7 +82,7 @@
         const n = S.members ? S.members.size : 0; sub.textContent = (S.solo ? '' : (n + (n === 1 ? ' RIDER · ' : ' RIDERS · '))) + 'TRIP ' + dist(S.trip || 0); }
       t.classList.toggle('eta', !!eta);
     } else {
-      t.textContent = rcMode(U.screen) ? 'ROLL CALL' : 'VICINITI';
+      t.textContent = rcMode(U.screen) ? 'ROLL CALL' : 'RIDANZA';
       sub.textContent = !S.me ? 'LOCATING…' : (S.me.acc ? 'GPS ±' + Math.round(S.units === 'kmh' ? S.me.acc : S.me.acc * 3.281) + (S.units === 'kmh' ? ' M' : ' FT') : 'GPS LOCKED');
     }
   }

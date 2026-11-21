@@ -1,4 +1,4 @@
-/* ===== VICINITI weather on the planned route =====
+/* ===== RIDANZA weather on the planned route =====
    When a route is planned (the trip summary) and while it is being ridden, the weather is checked along it: points
    every few miles, each at the hour the rider will pass it (from the route's own timing).
      forecast   Open-Meteo (free, no key): weather code, rain, temperature, gusts, visibility

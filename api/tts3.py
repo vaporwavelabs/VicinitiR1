@@ -1,4 +1,4 @@
-# Viciniti speech service, part 3: the Standard Español voice (model in api/_tts3/).
+# Ridanza speech service, part 3: the Standard Español voice (model in api/_tts3/).
 # The service itself is api/tts.py; this file only runs it as a second function, because all five voice models do not fit
 # in one (see the note at the top of api/tts.py and "functions" in vercel.json).
 import importlib.util

@@ -1,4 +1,4 @@
-/* ===== VICINITI flyer maker: your own photo with the ride's details laid over it =====
+/* ===== RIDANZA flyer maker: your own photo with the ride's details laid over it =====
    Three layouts, drawn on a 1152x1728 canvas (2:3, the size of a phone poster):
      top    — big title across the top, tagline under it
      steel  — the same, with an italic brushed-metal title

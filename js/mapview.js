@@ -1,4 +1,4 @@
-/* ===== VICINITI map views and themes =====
+/* ===== RIDANZA map views and themes =====
    The map button (the top of the round buttons on the map):
      TAP          steps through the three main views: SATELLITE (the photo) → 3D (buildings, tilted follow) → SIMPLE
                   (a flat, plain map: no photo, no buildings)

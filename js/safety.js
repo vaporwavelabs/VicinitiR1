@@ -36,7 +36,7 @@
   const speedNow = () => { if (typeof X._speed === 'function') return X._speed(); const m = S.me; if (!m) return 0; return Date.now() - (m.t || 0) > 5000 ? 0 : (m.speed || 0); };   // no fresh fix = not moving
   const NOTE = {
     off: 'If your phone senses a crash while you ride, your group gets an SOS with your location unless you cancel within 30 seconds.',
-    on: 'ON. Works while Viciniti is open on screen. Cancel a false alarm with I’M OK.',
+    on: 'ON. Works while Ridanza is open on screen. Cancel a false alarm with I’M OK.',
     denied: 'Motion access was refused. Allow motion sensors (“Motion & Orientation” on iPhone) for this site in your browser settings, then switch this on again.',
     nosensor: 'This phone or browser gives no motion data, so crashes can’t be sensed here.',
     tap: 'Tap the switch once to re-arm (your phone asks again each time the app is opened).'

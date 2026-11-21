@@ -1,4 +1,4 @@
-/* ===== VICINITI UI2: map-first, mono ===== */
+/* ===== RIDANZA UI2: map-first, mono ===== */
 :root{--sh-h:150px}
 body.ui2{--dm:'Doto','Share Tech Mono',ui-monospace,monospace;background:#e4e4e1!important;overscroll-behavior:none}
 body.ui2 #device{max-width:none!important;width:auto!important;margin:0!important;padding:0!important;min-height:100vh;background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important}

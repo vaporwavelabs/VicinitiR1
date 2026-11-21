@@ -1,4 +1,4 @@
-/* ===== VICINITI staging areas =====
+/* ===== RIDANZA staging areas =====
    The host outlines where riders park and gather: one area for everyone, or one per team, shaded in the team's colour
    with its name on it. Riders see the areas on the map and get a line in the lobby: YOUR STAGING AREA, with GO.
      drawing   MARK STAGING AREAS (Create ride, and the lobby for the host) opens the map with a bar on top:

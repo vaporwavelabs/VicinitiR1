@@ -1,4 +1,4 @@
-/* ===== VICINITI auto full screen =====
+/* ===== RIDANZA auto full screen =====
    While navigating or in a group ride that is under way, the app takes the whole screen: the browser's address bar and
    buttons are covered. A tap on the map shows EXIT FULL SCREEN for a few seconds; tapping it gives the browser its bar
    back until the next ride or navigation. When the navigation ends (and no group ride is on) the screen goes back by
@@ -6,7 +6,7 @@
    Browsers only allow this straight after a tap, so it happens on the tap that starts things (START, READY, a ride
    started by the leader takes the rider's next tap).
    iPhone: no browser there lets a page go full screen (Safari and Chrome alike). The address bar goes away only when
-   Viciniti is opened from the home screen (Share › Add to Home Screen); the first time it would have gone full screen,
+   Ridanza is opened from the home screen (Share › Add to Home Screen); the first time it would have gone full screen,
    the app says so, once. */
 (function () {
   'use strict';
@@ -42,7 +42,7 @@
   function iosTip() {
     if (!isIOS || standalone() || can() || !on() || ls.get('fsTipSeen')) return;
     ls.set('fsTipSeen', '1');
-    toast('Full screen on iPhone: tap Share ⬆, then “Add to Home Screen”, and open Viciniti from your home screen. iPhone browsers can’t hide their address bar.', 9000);
+    toast('Full screen on iPhone: tap Share ⬆, then “Add to Home Screen”, and open Ridanza from your home screen. iPhone browsers can’t hide their address bar.', 9000);
   }
 
   /* 10 SECONDS ON SCREEN: once the app has been in view (on the map, signed in) for 10 seconds, it is ready to take the

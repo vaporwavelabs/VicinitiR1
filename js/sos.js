@@ -1,4 +1,4 @@
-/* ===== VICINITI SOS =====
+/* ===== RIDANZA SOS =====
    During a ride the black bar carries an SOS switch (where MENU was; the menu still opens by pulling the bar up or tapping it).
    Switching it on opens the SOS menu:
      - SLIDE TO CALL 911. The riders are alerted with your location, a card shows what to tell the dispatcher (your name,
@@ -122,7 +122,7 @@
     const to = digits(prof().emergency_contact_phone); X.hide();
     if (!to) return toast('Riding solo: add an emergency contact in your profile to send this.', 4500);
     const p = here();
-    leave(sms(to, 'This is ' + myName() + '. ' + a.text + '.' + (p ? ' My location: ' + mapUrl(p) + ' (' + coord(p) + ')' : '') + ' Sent from Viciniti.'));
+    leave(sms(to, 'This is ' + myName() + '. ' + a.text + '.' + (p ? ' My location: ' + mapUrl(p) + ' (' + coord(p) + ')' : '') + ' Sent from Ridanza.'));
   }
   function callContact() {
     tap(); const to = digits(prof().emergency_contact_phone); X.hide();
@@ -152,7 +152,7 @@
   X.card = showCard; X.hideCard = hideCard;
   $('#sc-call').onclick = () => { tap(); leave('tel:911'); };
   $('#sc-text').onclick = () => { tap(); leave(sms('911', X.details())); };
-  $('#sc-ec').onclick = () => { tap(); const p = here(); leave(sms(digits(prof().emergency_contact_phone), 'EMERGENCY. This is ' + myName() + '. I need help and I am calling 911.' + (p ? ' My location: ' + mapUrl(p) + ' (' + coord(p) + ')' : '') + ' Sent from Viciniti.')); };
+  $('#sc-ec').onclick = () => { tap(); const p = here(); leave(sms(digits(prof().emergency_contact_phone), 'EMERGENCY. This is ' + myName() + '. I need help and I am calling 911.' + (p ? ' My location: ' + mapUrl(p) + ' (' + coord(p) + ')' : '') + ' Sent from Ridanza.')); };
   $('#sc-back').onclick = () => { tap(); hideCard(); };
   $('#sc-clear').onclick = () => { tap(); hideCard(); const b = document.getElementById('btn-sos-clear'); if (b) b.click(); setTimeout(X.paint, 300); };
 

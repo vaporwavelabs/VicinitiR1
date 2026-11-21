@@ -1,4 +1,4 @@
-/* ===== VICINITI voice: ONE Piper voice says everything =====
+/* ===== RIDANZA voice: ONE Piper voice says everything =====
    The rider picks a voice in Settings and hears that voice and no other, in every part of the app, until they change it.
    Every voice is a Piper voice. The phone's own text-to-speech is never used (js/voice.js only makes the chimes).
 
