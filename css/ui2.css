@@ -191,7 +191,9 @@ body.ui2.u2-tight #rail,body.ui2[data-scr=create] #rail,body.ui2[data-scr=create
    makes it the parent of every "position:fixed" piece inside it, so the sheet, buttons and panels are placed inside this box
    and not against the browser window. Sign-in screens are ordinary scrolling pages and are left alone. */
 html.u2-fit{height:100%;overflow:hidden;background:#0b0b0b}
-html.u2-fit body.ui2{position:absolute;left:0;top:0;width:100%;height:var(--app-h,100%);min-height:0;margin:0;overflow:hidden;transform:translateZ(0)}
+html.u2-fit body.ui2{position:absolute;left:0;top:0;width:100%;height:var(--app-h,100%);min-height:0;margin:0;overflow:hidden;transform:translateZ(0);background:#0b0b0b!important}
+/* black, not the light page gray: Chrome on iPhone keeps pages out of the strips beside the notch and the home bar when
+   the phone is sideways, and paints them in the page's background, so they now match the app instead of showing as bars */
 html.u2-fit body.ui2 #device{min-height:0!important}
 
 /* ===== menus pop out (js/ui2.js POP): the sheet covers most of the screen, the map above is dimmed ===== */

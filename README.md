@@ -127,10 +127,13 @@ decides when to speak.
   briefcase, cafe, gym, hospital, airport…); tapping a saved place gives directions there.
 
 ## Auto full screen
-- While navigating, or in a group ride under way, the app takes the whole screen (the browser's address bar is covered),
+- After 10 seconds on screen (on the map, signed in, not typing) the app takes the whole screen on the next touch
+  (browsers only allow it straight after a touch). While navigating, or in a group ride under way, it takes it
   on the tap that starts it (`js/fullscreen.js`, `css/fullscreen.css`). A tap on the map shows **EXIT FULL SCREEN** for a
   few seconds; it gives the browser its bar back until the next ride or navigation (so does the phone's back gesture).
   When navigation ends and no group ride is on, the screen is given back by itself. Settings › AUTO FULL SCREEN turns it off.
+- Behind the map the page is black: Chrome on iPhone keeps pages out of the strips beside the notch and home bar when
+  the phone is sideways and paints them in the page background, which was light gray (the bars riders saw).
 - **iPhone**: no browser there lets a page go full screen. Opened from the home screen (Share › Add to Home Screen) the app
   has no address bar at all (`manifest.webmanifest`: standalone); the app says so once, the first time it would go full screen.
 - Tests: `tests/fullscreen.js`.

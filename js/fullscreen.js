@@ -21,8 +21,9 @@
   const F = window.AutoFS = { mine: false, optOut: false, asked: 0 };
 
   const on = () => { const el = d.getElementById('st-fullscreen'); return el ? el.checked : ls.get('st-fullscreen') !== '0'; };
-  // navigating, or a group ride under way
-  const wanted = () => !!(S.nav || d.body.classList.contains('sr-navon') || (S.ride && !S.solo && S.ride.status === 'live' && S.startedAt));
+  // navigating, a group ride under way, or the app has been on screen for 10 seconds (F.armed, below)
+  const busy = () => !!(S.nav || d.body.classList.contains('sr-navon') || (S.ride && !S.solo && S.ride.status === 'live' && S.startedAt));
+  const wanted = () => busy() || F.armed;
   F.wanted = wanted;
 
   function enter() {
@@ -44,6 +45,20 @@
     toast('Full screen on iPhone: tap Share ⬆, then “Add to Home Screen”, and open Viciniti from your home screen. iPhone browsers can’t hide their address bar.', 9000);
   }
 
+  /* 10 SECONDS ON SCREEN: once the app has been in view (on the map, signed in) for 10 seconds, it is ready to take the
+     whole screen, and does on the next touch (browsers only allow it straight after a touch). Not while typing, and
+     not again after the rider gave the screen back (EXIT FULL SCREEN), until the next ride or navigation. */
+  let shown = 0;
+  const onMap = () => !d.body.classList.contains('ui2-auth') && !!(window.UI2 && (UI2.screen === 'home' || UI2.screen === 'ride'));
+  const typingNow = () => { const a = d.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable); };
+  setInterval(() => {
+    if (d.visibilityState !== 'visible' || !onMap() || typingNow()) { shown = 0; return; }
+    shown += 1000;
+    if (shown >= 10000 && !F.armed && on() && !F.optOut) { F.armed = true; if (!can()) iosTip(); }
+  }, 1000);
+  d.addEventListener('pointerdown', (e) => { if (F.armed && !fsEl() && can() && !(e.target && e.target.closest && e.target.closest('input, textarea, #fs-x'))) enter(); }, true);
+  F.arm = () => { F.armed = true; };
+
   // every tap: if it (or what it started) wants the whole screen, take it now while the tap still counts
   const check = () => { if (wanted()) { if (can()) enter(); else iosTip(); } };
   d.addEventListener('click', (e) => {
@@ -53,19 +68,19 @@
 
   // when it is no longer wanted, give the screen back (only if the app took it)
   let was = false;
-  setInterval(() => { const w = wanted(); if (was && !w) { leave(); F.optOut = false; } was = w; }, 1000);
+  setInterval(() => { const w = busy(); if (was && !w) { if (!F.armed) leave(); F.optOut = false; } if (!was && w) F.optOut = false; was = w; }, 1000);
 
   // EXIT FULL SCREEN: shown for a few seconds when the map is tapped in full screen
   let pill = null, hideT = 0;
   function showPill() {
     if (!fsEl()) return;
     if (!pill) { pill = d.createElement('button'); pill.type = 'button'; pill.id = 'fs-x'; pill.textContent = '⤡ EXIT FULL SCREEN'; pill.setAttribute('aria-label', 'Exit full screen and show the browser bar');
-      pill.onclick = (e) => { e.stopPropagation(); F.optOut = true; leave(); pill.hidden = true; toast('Full screen is back next ride. Turn it off in Settings.', 2600); };
+      pill.onclick = (e) => { e.stopPropagation(); F.optOut = true; F.armed = false; shown = -1e9; leave(); pill.hidden = true; toast('Full screen is back next ride. Turn it off in Settings.', 2600); };
       d.body.appendChild(pill); }
     pill.hidden = false; clearTimeout(hideT); hideT = setTimeout(() => { if (pill) pill.hidden = true; }, 4000);
   }
   F.showPill = showPill;
   d.addEventListener('click', (e) => { if (fsEl() && e.target && e.target.closest && e.target.closest('#map, #mapwrap') && !e.target.closest('.maplibregl-marker, button')) showPill(); });
-  const sync = () => { const f = !!fsEl(); d.body.classList.toggle('fs-on', f); if (!f) { if (F.mine && !F.leaving && wanted()) F.optOut = true; F.mine = false; F.leaving = false; if (pill) pill.hidden = true; }   /* left with the phone's back gesture: not again until the next ride */ try { window.UI2 && UI2.fit && UI2.fit(); } catch (_) {} };
+  const sync = () => { const f = !!fsEl(); d.body.classList.toggle('fs-on', f); if (!f) { if (F.mine && !F.leaving && wanted()) { F.optOut = true; F.armed = false; shown = -1e9; } F.mine = false; F.leaving = false; if (pill) pill.hidden = true; }   /* left with the phone's back gesture: not again until the next ride */ try { window.UI2 && UI2.fit && UI2.fit(); } catch (_) {} };
   d.addEventListener('fullscreenchange', sync); d.addEventListener('webkitfullscreenchange', sync);
 })();
