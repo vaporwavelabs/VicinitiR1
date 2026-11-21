@@ -224,8 +224,9 @@
   async function saveObProfile() {
     const row = { id: S.user.id, display_name: $('#ob-name').value.trim() || S.profile?.display_name || 'Rider', avatar: OB.av, vehicle_class: $('#ob-vehicle .on').dataset.v,
       emergency_contact_name: $('#ob-ecn').value.trim() || null, emergency_contact_phone: $('#ob-ecp').value.trim() || null, updated_at: new Date().toISOString() };
+    const priv = await savePrivate(row);
     const { error } = await sb.from('profiles').upsert(row); if (error) { toast(error.message); return false; }
-    S.profile = { ...S.profile, ...row }; setTopAvatar(); return true;
+    S.profile = { ...S.profile, ...row, ...priv }; setTopAvatar(); return true;
   }
   $('#ob-next1').onclick = async () => { if (!$('#ob-name').value.trim()) return toast('Add your rider name'); if (await saveObProfile()) obStep(2); };
   function obEstimate() { if (!OB.center) return; const e = OfflineMap.Areas.estimate(OB.center.lat, OB.center.lng, OB.miles); $('#ob-map-est').textContent = `about ${e.mb} MB · use Wi-Fi`; }
@@ -289,10 +290,20 @@
   }
   $('#lb-push').onclick = () => enablePush(); $('#btn-pf-push').onclick = () => enablePush();
 
+  const PRIV = ['emergency_contact_name', 'emergency_contact_phone', 'medical_notes'];
+  // takes the private fields out of a profile row and saves them in the rider's own private record; returns them
+  async function savePrivate(row) {
+    const p = {}; for (const k of PRIV) if (k in row) { p[k] = row[k]; delete row[k]; }
+    if (!Object.keys(p).length || S.demo) return p;
+    try { await sb.from('profile_private').upsert(Object.assign({ id: S.user.id, updated_at: new Date().toISOString() }, p)); } catch (_) {}
+    return p;
+  }
   async function loadProfile() {
     let data = null;
     try { ({ data } = await sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle()); } catch (err) { console.warn(err); }
     S.profile = data || { id: S.user.id, display_name: 'Rider', vehicle_class: 'motorbike' };
+    // emergency contact and medical notes are kept apart, where only this rider can read them (db/2026-11-21-security-phase1.sql)
+    try { const { data: pv } = await sb.from('profile_private').select('emergency_contact_name,emergency_contact_phone,medical_notes').eq('id', S.user.id).maybeSingle(); if (pv) Object.assign(S.profile, pv); } catch (_) {}
   }
   /* ---------- sign in / sign up: plain-language errors, one request at a time ---------- */
   const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
@@ -584,7 +595,7 @@
       const tl = teamLines(); if (tl) fields.notes = [fields.notes, tl].filter(Boolean).join('\n');
       try { if (window.Staging) Object.assign(fields, Staging.fields()); } catch (_) {}   // staging areas drawn in the wizard (js/staging.js)
       if ($('#cr-tell') && !$('#cr-tell').checked) fields.tell_followers = false;   // on by default (db/2026-11-18-ride-invites.sql)
-      const { data, error } = await sb.from('rides').insert({ ...fields, code: code(4), spectator_code: code(6), host_id: S.user.id, status: 'scheduled', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }).select().single();
+      const { data, error } = await sb.from('rides').insert({ ...fields, code: code(6), spectator_code: code(7), host_id: S.user.id, status: 'scheduled', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }).select().single();
       if (error || !data) { done(); return err(saveMsg(error)); }
       await createTeams(data.id);
       fx('create'); await enterRide(data.id, true);
@@ -725,6 +736,13 @@
   }));
 
   /* ---------- join ---------- */
+  // a public ride is joined by its id (its join code is never sent to people browsing)
+  async function joinPublic(id) {
+    if (!S.user || S.demo) return toast('Sign in to join rides');
+    const { data, error } = await sb.rpc('join_public', { p_ride: id });
+    if (error || !data) return toast((error && error.message) || 'Could not join this ride');
+    fx('done'); await enterRide(id, true);
+  }
   async function joinCode(c) {
     if (!S.user || S.demo) return toast('Sign in to join rides');
     const { data, error } = await sb.rpc('join_ride', { p_code: c });
@@ -789,9 +807,10 @@
       const d = document.createElement('div'); d.className = 'ride-item nr-item';
       const when = r.status === 'live' ? 'LIVE NOW' : r.scheduled_at ? whenText(r) : 'Soon';
       d.innerHTML = `<span><b>${esc(r.name)}</b><br><small class="dim">${esc(when)} · ${esc(r.meeting_label || '')}</small><br><small class="dim">${(r.km / 1.609).toFixed(1)} mi away · ${r.riders} riding</small></span>`;
-      const b = document.createElement('button'); b.className = 'key small primary'; b.textContent = 'JOIN'; b.onclick = () => joinCode(r.code); d.appendChild(b); el.appendChild(d);
+      const b = document.createElement('button'); b.className = 'key small primary'; b.textContent = 'JOIN'; b.onclick = () => joinPublic(r.id); d.appendChild(b); el.appendChild(d);
     });
   }
+  { const fb = $('#st-forget'); if (fb) fb.onclick = async () => { if (!S.user || S.demo || !sb) return toast('Sign in first'); if (!confirm('Delete your saved positions from past rides?')) return; const { data, error } = await sb.rpc('forget_my_locations'); toast(error ? 'Could not delete. Try again.' : 'Deleted ' + (data || 0) + ' saved position' + (data === 1 ? '' : 's'), 3000); }; }
   $('#btn-scan') && ($('#btn-scan').onclick = () => toast('QR scan comes with the native wrap — type the code for now'));
 
   /* ---------- offline maps screen ---------- */
@@ -1769,7 +1788,11 @@
     const ttl = $('[data-screen=emergency] .lcd-title'); if (ttl) ttl.textContent = e.payload?.crash ? 'CRASH ALERT' : e.payload?.call911 ? 'SOS · 911 CALLED' : 'SOS';
     go('emergency'); $('#em-who').textContent = (nameOf(e.user_id) + (e.user_id === S.user?.id ? ' (you)' : '')).toUpperCase();
     $('#em-dist').textContent = S.me && e.lat ? fmtDist(Geo.distanceMeters(S.me.lat, S.me.lng, e.lat, e.lng)) : '—';
-    $('#em-contact').textContent = p?.emergency_contact_name ? p.emergency_contact_name + ' ' + (p.emergency_contact_phone || '') : '—'; $('#em-med').textContent = p?.medical_notes || '—';
+    const em = (q) => { $('#em-contact').textContent = q?.emergency_contact_name ? q.emergency_contact_name + ' ' + (q.emergency_contact_phone || '') : '—'; $('#em-med').textContent = q?.medical_notes || '—'; };
+    em(e.user_id === S.user?.id ? S.profile : null);
+    // another rider's emergency details: given by the database only to the ride's leaders, or to the ride during that rider's SOS
+    if (e.user_id !== S.user?.id && S.ride && !S.demo && sb) { const who = e.user_id; sb.rpc('sos_info', { p_ride: S.ride.id, p_user: who }).then(({ data }) => { if (data && S.sos && S.sos.user_id === who) em(data); }, () => {}); }
+    else if (S.demo) em(p);
     $('#btn-navigate').onclick = () => e.lat && window.open(`https://maps.apple.com/?daddr=${e.lat},${e.lng}`, '_blank'); $('#btn-call911').onclick = () => (location.href = 'tel:911');
     $('#btn-sos-clear').hidden = !(e.user_id === S.user?.id || S.ride?.host_id === S.user?.id);
   }
@@ -1841,12 +1864,13 @@
     // the card's own fields (username, bio, social links, cover: js/profile.js). They are saved with the profile; if the
     // database has no room for them yet (db/2026-11-16-profile-card.sql not run), they are kept with the rider's own account.
     const PC = window.ProfileCard, card = PC ? PC.fields() : null; if (PC && !card) return;
+    const priv = await savePrivate(row);
     let { error } = await sb.from('profiles').upsert(card ? Object.assign({}, row, card) : row), kept = false;
     if (error && card && PC.missing(error)) { ({ error } = await sb.from('profiles').upsert(row)); kept = !error; }
     if (error && /profiles_handle_key|duplicate key/i.test(error.message || '')) error = { message: 'That username is taken. Try another.' };
     else if (error && /profiles_(handle|bio|cover|links)_ok/.test(error.message || '')) error = { message: 'Check your username, bio and social names, then save again.' };
     $('#pf-err').textContent = error ? error.message : '';
-    if (!error) { if (card) PC.keepLocal(card); S.profile = Object.assign({}, S.profile, row, card && !kept ? card : null); setTopAvatar(); fx('done'); toast('Profile saved'); const t = S.backTo; S.backTo = null; if (t && (S.ride || S.solo)) go(t); else if (PC) { PC.fill(); try { $('#sh-body').scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {} } else go('home'); }
+    if (!error) { if (card) PC.keepLocal(card); S.profile = Object.assign({}, S.profile, row, priv, card && !kept ? card : null); setTopAvatar(); fx('done'); toast('Profile saved'); const t = S.backTo; S.backTo = null; if (t && (S.ride || S.solo)) go(t); else if (PC) { PC.fill(); try { $('#sh-body').scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {} } else go('home'); }
   };
 
   /* ---------- settings ---------- */

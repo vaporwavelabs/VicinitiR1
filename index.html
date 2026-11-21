@@ -370,7 +370,7 @@
   <!-- JOIN -->
   <section data-screen="join" class="screen">
     <div class="panel form">
-      <label>RIDE CODE<input id="jn-code" placeholder="7K2Q or spectator code" autocapitalize="characters" maxlength="8"></label>
+      <label>RIDE CODE<input id="jn-code" placeholder="Ride or spectator code" autocapitalize="characters" maxlength="8"></label>
       <div class="err" id="jn-err"></div>
     </div>
     <div class="keys minor">
@@ -633,6 +633,8 @@
       </label>
       <button class="key wide" data-go="maps">OFFLINE MAPS</button>
       <label class="check"><input id="st-wake" type="checkbox" checked> KEEP SCREEN ON DURING RIDE</label>
+      <button class="key wide ghost" id="st-forget" type="button">DELETE MY LOCATION HISTORY</button>
+      <p class="dim">Your positions are shared only with riders on the same ride, while it is on. They are deleted a day after a ride ends; this deletes them now.</p>
       <label class="check"><input id="st-detail" type="checkbox" checked> EXTRA MAP DETAIL</label>
       <p class="dim">Woods, sand, farmland and neighbourhoods tinted; road edges, bridges, tunnels, one-way arrows and railways; lake and park names.</p>
       <label class="check"><input id="st-terrain" type="checkbox" checked> HILL SHADING, SKY AND SUNLIT BUILDINGS</label>
