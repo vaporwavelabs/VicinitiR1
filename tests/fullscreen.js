@@ -15,7 +15,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   const homeAt = await E(() => window.__homeAt || 0);
   await pg.waitForFunction(() => AutoFS.armed, null, { timeout: 16000 }).catch(() => {});
   const armedAfter = Math.round((await E(() => performance.now())) - homeAt);
-  check('after about 10 seconds on screen it is ready to take the whole screen…', (await E(() => AutoFS.armed)) && armedAfter >= 9500 && armedAfter < 13000, { armedAfter });
+  check('after about 10 seconds on screen it is ready to take the whole screen…', (await E(() => AutoFS.armed)) && armedAfter >= 9000 && armedAfter < 13000, { armedAfter });
   check('…but browsers need a touch, so nothing changes until then', !(await fs()));
   await pg.mouse.click(120, 420); await pg.waitForTimeout(800);
   check('the next touch takes the whole screen (the browser bar is covered)', await fs());

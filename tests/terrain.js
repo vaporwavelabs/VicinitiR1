@@ -21,7 +21,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   check('Settings has both switches: shading on, 3D GROUND (BETA) off', await E(() => { const a = document.getElementById('st-terrain'), g = document.getElementById('st-ground'); return a.checked && !g.checked && /HILL SHADING, SKY AND SUNLIT BUILDINGS/.test(a.closest('label').textContent) && /3D GROUND IN THE 3D VIEW \(BETA\)/.test(g.closest('label').textContent); }));
   await E(() => document.getElementById('st-ground').click()); await pg.waitForTimeout(1200);
   check('3D GROUND on: the ground rises in the 3D view', (await st()).terr);
-  await E(() => MapView.apply('simple')); await pg.waitForTimeout(2500);
+  await E(() => MapView.apply('simple')); await pg.waitForFunction(() => !__V.S.map.map.getTerrain(), null, { timeout: 8000 }).catch(() => {});
   check('…and only there: SIMPLE stays flat', !(await st()).terr);
   await E(() => MapView.apply('3d')); await pg.waitForTimeout(2500);
   check('markers never dim behind a hill', await E(() => { const mk = document.querySelector('#map .maplibregl-marker'); if (!mk) return true; mk.style.opacity = '0.2'; return getComputedStyle(mk).opacity === '1'; }));

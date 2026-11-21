@@ -99,9 +99,9 @@ const FAKE_GEO = () => {
   await pg.waitForTimeout(1500); await home(pg);
   const den = { state: await E(pg, () => Overwatch.gps.state), chip: await chip(pg) };
   check('location refused: the app knows, and says LOCATION OFF · TAP TO FIX', den.state === 'denied' && den.chip === 'LOCATION OFF · TAP TO FIX', den);
-  await pg.click('#ow-chip'); await pg.waitForTimeout(1200);
+  await pg.click('#ow-chip'); await pg.waitForFunction(() => { const p = document.getElementById('ow-panel'); return p && /Location Services/.test(p.innerText); }, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(300);
   const pan = await E(pg, () => { const p = document.getElementById('ow-panel'); return { scr: document.querySelector('.screen.active').dataset.screen, txt: p ? p.innerText : '' }; });
-  check('tapping it opens Settings → OVERWATCH, which explains how to turn location back on', pan.scr === 'settings' && /OVERWATCH/.test(pan.txt) && /Location Services/.test(pan.txt) && /Permissions/.test(pan.txt), pan.txt.slice(0, 300));
+  check('tapping it opens Settings → OVERWATCH, which explains how to turn location back on', pan.scr === 'settings' && /OVERWATCH/.test(pan.txt) && /Location Services/.test(pan.txt) && /Permissions/.test(pan.txt), { scr: pan.scr, txt: pan.txt.slice(0, 200) });
   await pg.screenshot({ path: path.join(__dirname, 'shots', 'ow-panel-denied.png') });
   await ctx.close();
 
