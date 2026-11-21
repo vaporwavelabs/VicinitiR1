@@ -291,7 +291,7 @@
   function endRc() { U.rcOn = false; if (U.prevCam) { S.cam = U.prevCam; U.prevCam = null; } free(); }
   function syncRail() { $('#rl-pov').classList.toggle('on', S.cam === 'chase' || U.orbit); $('#rl-ori').classList.toggle('on', U.headUp); $('#rl-rc').classList.toggle('on', U.rcOn); }
   /* map colors button: each tap steps to the next map look, starting from COLOR-SAFE. Press and hold opens the overlay options. */
-  const LOOKS = ['clay', 'cb', 'mono', 'std', 'day', 'night', 'amber', 'nvg', 'holo', 'infra'];
+  const LOOKS = ['clay', 'coast', 'cb', 'mono', 'std', 'day', 'night', 'amber', 'nvg', 'holo', 'infra'];
   const looks = () => { const have = V.HUD_T || []; return LOOKS.filter((t) => have.includes(t)).concat(have.filter((t) => !LOOKS.includes(t))); };
   function nextLook() { const L = looks(); if (!L.length) return; const t = L[(L.indexOf(S.hudTheme) + 1) % L.length]; V.setHudTheme(t); try { S.map && S.map.setHud(t); } catch (_) {} toast((V.HUD_N[t] || t) + ' · ' + (L.indexOf(t) + 1) + '/' + L.length, 1300); }
   (function () {

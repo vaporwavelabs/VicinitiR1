@@ -14,6 +14,8 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   check('3D: no photo, buildings up, tilted follow camera', !by['3d'].sat && !by['3d'].photo && by['3d'].bld === 'visible' && by['3d'].cam === 'chase' && by['3d'].tag === '3D', by['3d']);
   check('SIMPLE: a flat plain map (no photo, no buildings, looking straight down)', !by.simple.sat && by.simple.bld === 'none' && by.simple.cam === 'bird' && by.simple.tag === '2D', by.simple);
   check('the button says which view is on, to a screen reader too', /Map view: 3D\. Tap for the next view; press and hold for your map themes/.test(await E(() => document.getElementById('rl-ov').getAttribute('aria-label'))));
+  check('holding the map button (or the map) cannot select text or open the copy menu; text boxes still can', await E(() => ['#rl-ov', '#map', '#sheet', '#sr-btn'].every((q) => { const c = getComputedStyle(document.querySelector(q)); return c.webkitUserSelect === 'none' || c.userSelect === 'none'; }) && getComputedStyle(document.getElementById('sr-q')).webkitUserSelect !== 'none'));
+  check('PASTEL COAST is one of the themes (cyan water, cream land, pale blue see-through 3D buildings, yellow roads)', await E(() => __V.HUD_T.includes('coast') && __V.HUD_N.coast === 'PASTEL COAST'));
   // press and hold: the ring
   const c = await E(() => { const x = document.getElementById('rl-ov').getBoundingClientRect(); return [x.left + x.width / 2, x.top + x.height / 2]; });
   await pg.mouse.move(c[0], c[1]); await pg.mouse.down(); await pg.waitForTimeout(900); await pg.mouse.up(); await pg.waitForTimeout(600);
@@ -39,7 +41,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   // Settings: choose the 4
   await E(() => __V.go('settings')); await pg.waitForTimeout(900);
   const picks = () => E(() => Array.from(document.querySelectorAll('#st-themes .mv-pick.on')).sort((a, b) => +a.querySelector('em').textContent - +b.querySelector('em').textContent).map((x) => x.querySelector('span').textContent));   // in ring order (the numbers)
-  check('Settings lists every theme with the 4 in the ring marked 1–4', (await picks()).join() === 'WHITE 3D,DAYLIGHT HI-VIS,HOLO,NIGHT VISION' && (await E(() => document.querySelectorAll('#st-themes .mv-pick').length)) === 10 && /THERMAL/.test(await E(() => document.getElementById('st-themes').innerText)));
+  check('Settings lists every theme with the 4 in the ring marked 1–4', (await picks()).join() === 'WHITE 3D,DAYLIGHT HI-VIS,HOLO,NIGHT VISION' && (await E(() => document.querySelectorAll('#st-themes .mv-pick').length)) === 11 && /THERMAL/.test(await E(() => document.getElementById('st-themes').innerText)));
   await pg.tap('#st-themes [data-pick=infra]'); await pg.waitForTimeout(300);
   check('a 5th is not added while 4 are chosen (it says to take one away first)', (await picks()).length === 4 && /Tap one to take it away first/.test(await E(() => document.getElementById('toast').textContent)));
   await pg.tap('#st-themes [data-pick=day]'); await pg.waitForTimeout(200); await pg.tap('#st-themes [data-pick=infra]'); await pg.waitForTimeout(300);
