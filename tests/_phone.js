@@ -4,6 +4,14 @@ const ROOT = path.join(__dirname, '..');
 const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', json: 'application/json', mp3: 'audio/mpeg', webmanifest: 'application/manifest+json', bin: 'application/octet-stream' };
 // the speech service stand-in's answer: a quarter second of quiet tone, as a WAV
 exports.tone = () => { const sr = 22050, n = Math.round(sr * 0.25), b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(600 * Math.sin(i / 8)), 44 + i * 2); return b; };
+// a 256 x 256 Terrarium elevation tile: flat at sea level, or a 300 m cone in the middle
+exports.demTile = (hill) => { const zlib = require('zlib'), N = 256, raw = Buffer.alloc(N * (N * 3 + 1));
+  for (let y = 0; y < N; y++) { raw[y * (N * 3 + 1)] = 0; for (let x = 0; x < N; x++) { const d = Math.hypot(x - 128, y - 128), h = hill ? Math.max(0, 300 * (1 - d / 110)) : 0, v = h + 32768, i = y * (N * 3 + 1) + 1 + x * 3; raw[i] = Math.floor(v / 256); raw[i + 1] = Math.floor(v % 256); raw[i + 2] = Math.floor((v % 1) * 256); } }
+  const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+  const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]), c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(N, 0); ih.writeUInt32BE(N, 4); ih[8] = 8; ih[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]); };
 exports.open = async (o = {}) => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: o.h || 664 }, deviceScaleFactor: o.dpr || 1, hasTouch: true, isMobile: true, geolocation: { latitude: 32.6401, longitude: -116.9716 }, permissions: ['geolocation'], serviceWorkers: 'block',
@@ -86,6 +94,9 @@ exports.open = async (o = {}) => {
   await ctx.route('https://api.weather.gov/**', (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify({ features: ((o.weather && o.weather.alerts) || []).map((a, i) => ({ properties: Object.assign({ id: 'a' + i, status: 'Actual', severity: 'Severe' }, a) })) }) }));
   // auto full screen (js/fullscreen.js) is off unless a test asks for it: the test browser cannot turn (resize) a full-screen window
   if (!o.fullscreen) await ctx.addInitScript(() => { try { if (localStorage.getItem('st-fullscreen') == null) localStorage.setItem('st-fullscreen', '0'); } catch (_) {} });
+  // 3D terrain (js/terrain.js) is off unless a test asks for it; its elevation tiles are a stand-in: a hill (o.terrain = 'hill') or flat ground
+  if (!o.terrain) await ctx.addInitScript(() => { try { if (localStorage.getItem('st-terrain') == null) localStorage.setItem('st-terrain', '0'); } catch (_) {} });
+  db.dem = 0; await ctx.route('https://s3.amazonaws.com/elevation-tiles-prod/**', (r) => { db.dem++; r.fulfill({ status: 200, contentType: 'image/png', body: exports.demTile(o.terrain === 'hill') }); });
   if (o.before) await o.before(ctx);   // extra routes or init scripts for one test, before the page loads
   const pg = await ctx.newPage(); const errs = []; const dlg = { accept: true, seen: [] }; pg.on('dialog', (d) => { dlg.seen.push(d.message()); return dlg.accept ? d.accept() : d.dismiss(); });
   pg.on('pageerror', (e) => errs.push('PE ' + (e.stack || e.message).slice(0, 400)));

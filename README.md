@@ -126,6 +126,15 @@ decides when to speak.
 - **Place pins**: search results and your Home / Work / saved places are black map pins with a symbol (house,
   briefcase, cafe, gym, hospital, airport…); tapping a saved place gives directions there.
 
+## Detailed 3D: hill shading, sky, sunlit buildings, 3D ground
+- `js/terrain.js`, on top of MapLibre in every theme: shaded relief on the ground (hidden over the satellite photo), a
+  sky with horizon haze tinted to the theme, one sun on the 3D buildings. On by default (Settings › HILL SHADING, SKY
+  AND SUNLIT BUILDINGS). Elevation: Mapzen Terrarium tiles on AWS Open Data, credited on the map.
+- **3D GROUND (BETA)**, off by default: in the 3D view the ground itself rises. Safety net: if frames come more than
+  1/6 s apart for several seconds it switches itself off for the session (shading stays). Markers never dim behind hills.
+- PASTEL COAST theme (cyan water, cream land, pale blue see-through buildings, yellow roads) in `js/offline-map.js`.
+- Tests: `tests/terrain.js`.
+
 ## Auto full screen
 - After 10 seconds on screen (on the map, signed in, not typing) the app takes the whole screen on the next touch
   (browsers only allow it straight after a touch). While navigating, or in a group ride under way, it takes it

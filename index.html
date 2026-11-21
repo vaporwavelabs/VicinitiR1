@@ -629,6 +629,10 @@
       </label>
       <button class="key wide" data-go="maps">OFFLINE MAPS</button>
       <label class="check"><input id="st-wake" type="checkbox" checked> KEEP SCREEN ON DURING RIDE</label>
+      <label class="check"><input id="st-terrain" type="checkbox" checked> HILL SHADING, SKY AND SUNLIT BUILDINGS</label>
+      <p class="dim">Hills and canyons shaded on the map, a sky at the horizon in the tilted views, and one sun on the 3D buildings. Uses a little more data.</p>
+      <label class="check"><input id="st-ground" type="checkbox"> 3D GROUND IN THE 3D VIEW (BETA)</label>
+      <p class="dim">The ground itself rises: climbs and ridges ahead stand up. Heavier on the phone; it switches itself off if the map cannot keep up.</p>
       <label class="check"><input id="st-fullscreen" type="checkbox" checked> AUTO FULL SCREEN AFTER 10 SECONDS, AND WHEN NAVIGATING OR IN A GROUP RIDE</label>
       <p class="dim" id="st-fs-note">Covers the browser’s address bar (from your next touch, once the app has been on screen 10 seconds); tap the map, then EXIT FULL SCREEN, to get it back. On iPhone, open Viciniti from your home screen instead (Share › Add to Home Screen).</p>
       <label class="check"><input id="st-voice" type="checkbox" checked> VOICE ALERTS</label>
@@ -689,5 +693,6 @@
 <script src="js/invites.js"></script>
 <script src="js/mapview.js"></script>
 <script src="js/fullscreen.js"></script>
+<script src="js/terrain.js"></script>
 </body>
 </html>

@@ -10,3 +10,5 @@ html,body,button,a,input,select,textarea,label,[role=button]{touch-action:manipu
    selection handles after holding the map button) */
 body.ui2,body.ui2 *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.ui2 input,body.ui2 textarea,body.ui2 [contenteditable],body.ui2 #share-preview,body.ui2 #lb-code,body.ui2 #lb-spec{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+/* with 3D terrain on, the map library dims markers it thinks are behind a hill; the rider, the group and the pins never dim */
+body.tr-on #map .maplibregl-marker{opacity:1!important}
