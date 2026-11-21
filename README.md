@@ -276,6 +276,21 @@ its rules, and the `rider_card` / `rider_follows` functions, which never return 
 notes). **Until that script is run** the card still works: username, bio, affiliation, links and cover are kept with
 the rider's own account (only they see them), and FOLLOW and the counts stay hidden. `tests/profile.js` covers both.
 
+## Security (phase 1, applied 2026-11-21)
+- `db/2026-11-21-security-phase1.sql`. Emergency contact and medical notes live in `profile_private` (own row only);
+  leaders, and the ride during a rider's SOS, read them through `sos_info(ride, user)`. Old apps writing them to
+  `profiles` are diverted by a trigger.
+- Public rides: signed-out visitors get a count and names only (`rides_teaser`, position coarsened to ~11 km);
+  `rides_near` needs sign-in and returns no join code; public rides are joined by id (`join_public`). The rides table
+  is readable only by a ride's host and members.
+- Positions: readable by current members while the ride is on and for 2 hours after; purged hourly a day after a ride
+  ends (`purge_old_positions`, pg_cron); `forget_my_locations()` behind Settings › DELETE MY LOCATION HISTORY.
+- Permissions: no table access for signed-out visitors; secrets and join-attempt log unreachable by app users.
+- Ride codes are 6 characters (spectator codes 7).
+- Still open (phase 2): leaked-password protection, bot check, email confirmation with a proper sender, self-hosted
+  map library, tighter content policy, rate limits on speech/hazards, database-side check-in and SOS validation,
+  account deletion.
+
 ## Female voices: Carrie, Luanne, Yelena
 - Three more English voices in Settings › VOICE and on the menu's voice key: **Carrie** (American, `en_US-hfc_female-medium`),
   **Luanne** (Scottish, `en_GB-alba-medium`), **Yelena** (British, `en_GB-southern_english_female-low`).

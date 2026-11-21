@@ -16,6 +16,7 @@ async function run(label, o) {
     await ctx.route('**/rest/v1/rpc/ride_preview**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ name: 'Kanto Boys Run', status: 'scheduled', scheduled_at: new Date(Date.now() + 86400e3).toISOString(), meeting_label: 'South Bay Expressway', meeting_lat: 32.64, meeting_lng: -116.97, host_name: 'Rico', riders: 6 }]) }));
     await ctx.route('**/rest/v1/rpc/join_ride**', (r) => { st.joined++; r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(RIDE) }); });
     // a new account has no profile yet
+    st.priv = []; await ctx.route('**/rest/v1/profile_private**', (r) => { const q = r.request(); if (q.method() !== 'GET') st.priv.push(JSON.parse(q.postData() || 'null')); r.fulfill({ status: q.method() === 'GET' ? 200 : 201, contentType: 'application/json', body: q.method() === 'GET' ? 'null' : '[]' }); });
     await ctx.route('**/rest/v1/profiles**', (r) => { const q = r.request(); if (q.method() !== 'GET') { st.profiles.push(JSON.parse(q.postData() || 'null')); return r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); }
       const one = /vnd\.pgrst\.object/.test(q.headers()['accept'] || ''); const p = st.profiles.length ? Object.assign({ id: UID }, ...st.profiles.map((x) => (Array.isArray(x) ? x[0] : x))) : null; r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(one ? p : p ? [p] : []) }); });
     await ctx.route('**/rest/v1/rides**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(/vnd\.pgrst\.object/.test(r.request().headers()['accept'] || '') ? { id: RIDE, name: 'Kanto Boys Run', code: 'KNT1', host_id: '33333333-3333-4333-8333-333333333333', status: 'scheduled', radius_ft: 300, meeting_lat: 32.64, meeting_lng: -116.97, meeting_label: 'South Bay Expressway' } : []) }));
@@ -59,7 +60,7 @@ async function run(label, o) {
   await pg.screenshot({ path: path.join(SHOTS, 'invite-' + label + '-3.png') });
   await pg.tap('#ob-next1'); await pg.waitForTimeout(1200);
   const p1 = st.profiles.map((x) => (Array.isArray(x) ? x[0] : x)).find((x) => x && x.display_name);
-  check(label + ': NEXT saves the profile (name, avatar, vehicle, contact) and goes to step 2', !!p1 && p1.display_name === 'Nina' && p1.vehicle_class === 'emoto' && p1.emergency_contact_name === 'Joy' && p1.avatar === 4 && !(await E(() => document.getElementById('ob-2').hidden)), p1);
+  check(label + ': NEXT saves the profile (name, avatar, vehicle; the emergency contact goes to the rider’s private record, not the shared profile) and goes to step 2', !!p1 && p1.display_name === 'Nina' && p1.vehicle_class === 'emoto' && !('emergency_contact_name' in p1) && st.priv.some((x) => (Array.isArray(x) ? x[0] : x).emergency_contact_name === 'Joy') && p1.avatar === 4 && !(await E(() => document.getElementById('ob-2').hidden)), p1);
   bad = await allTap(['#ob-radius button[data-r="10"]', '#ob-dl', '#ob-other', '#ob-next2', '#ob-skip']);
   check(label + ': step 2 (maps): every button can be tapped; the area is the ride’s meet spot', bad.length === 0 && /SOUTH BAY EXPRESSWAY/.test(await E(() => document.getElementById('ob-map-area').textContent)), bad);
   await pg.tap('#ob-next2'); await pg.waitForTimeout(600);
