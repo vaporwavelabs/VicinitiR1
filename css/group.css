@@ -90,3 +90,13 @@ body.ui2 #btn-here.far{opacity:.6}
 /* a light banner colour (the signature lime) gets dark type */
 body.ui2 #gc-ban.lite{color:#0f1a00}
 body.ui2 #gc-ban.lite button{background:rgba(0,0,0,.12);color:#0f1a00}
+/* ===== roll call by team (js/app.js renderRollcall) ===== */
+.rc-teams{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 8px}
+.rc-chip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 12px;border-radius:999px;border:2px solid var(--tc);font:800 12.5px/1 'Exo 2',system-ui,sans-serif;letter-spacing:.05em}
+.rc-chip i,.rc-th i{width:12px;height:12px;border-radius:50%;background:var(--tc);flex:none}
+.rc-chip em,.rc-th em{font-style:normal;opacity:.85}
+.rc-chip.ok{background:color-mix(in srgb,var(--tc) 22%,transparent)}
+.rc-th{display:flex;align-items:center;gap:8px;margin:10px 0 2px;padding:8px 10px;border-left:5px solid var(--tc);border-radius:8px;background:color-mix(in srgb,var(--tc) 14%,transparent);font:800 13.5px/1 'Exo 2',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.rc-th b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-all,.rc-in{min-height:44px;padding:0 14px;border-radius:12px;border:0;background:var(--v-green,#b6d64a);color:#0f1a00;font:800 12.5px/1 'Exo 2',system-ui,sans-serif;letter-spacing:.08em;cursor:pointer;flex:none}
+.rc-in{margin-left:8px}

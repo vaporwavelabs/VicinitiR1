@@ -126,6 +126,17 @@ decides when to speak.
 - **Place pins**: search results and your Home / Work / saved places are black map pins with a symbol (house,
   briefcase, cafe, gym, hospital, airport…); tapping a saved place gives directions there.
 
+## Staging areas and roll call by team
+- **Staging areas** (`js/staging.js`, `css/staging.css`, `db/2026-11-21-staging.sql`: `rides.staging`, applied 2026-11-21):
+  the host taps MARK STAGING AREAS (Create ride, or the lobby), picks who parks there (ALL RIDERS or a team) and draws
+  round the area with a finger or taps its corners. Areas are shaded in the team's colour with its name. Riders see
+  them on the map and get YOUR STAGING AREA · GO in the lobby (their team's, else the one for everyone).
+- **Roll call by team** (`renderRollcall` in `js/app.js`): riders are listed under their team with a count. A team's lead
+  gets CHECK IN on their own riders and ALL HERE; the main leaders see every team's numbers at the top and can check in
+  anyone. A check-in for someone else travels as `roll_call_response` with `payload.for` and is honoured only from that
+  rider's team lead or a main leader.
+- Tests: `tests/staging.js`.
+
 ## Detailed 3D: hill shading, sky, sunlit buildings, 3D ground
 - `js/terrain.js`, on top of MapLibre in every theme: shaded relief on the ground (hidden over the satellite photo), a
   sky with horizon haze tinted to the theme, one sun on the 3D buildings. On by default (Settings › HILL SHADING, SKY

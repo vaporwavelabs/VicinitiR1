@@ -461,7 +461,7 @@
     cwPaint(); pvShow(n);
     const sc = $('#sh-body'); if (sc) sc.scrollTop = 0; window.scrollTo(0, 0);
   }
-  function crwReset() { { const t = $('#cr-tell'); if (t) { t.checked = true; t.closest('label').hidden = false; } } crTeams = []; renderTeams(); $('#crw-more').hidden = true; $('#crw-more-ic').textContent = '+'; crwSaved(false); setStep(1); }
+  function crwReset() { try { window.Staging && Staging.reset(); } catch (_) {} { const b = $('#cr-staging'); if (b) b.hidden = false; } { const t = $('#cr-tell'); if (t) { t.checked = true; t.closest('label').hidden = false; } } crTeams = []; renderTeams(); $('#crw-more').hidden = true; $('#crw-more-ic').textContent = '+'; crwSaved(false); setStep(1); }
   function crwSaved(on) { S.crSaved = on; $('#crw-share').hidden = !on; $('#crw-edit').hidden = on; cwPaint(); }
   function resetCreateForm() {
     S.editing = null; meetCoords = null; endCoords = null; endOpen = false; crStops = [];
@@ -546,7 +546,8 @@
     $('#cr-radius').value = r.radius_ft || 200; $('#cr-radius-v').textContent = $('#cr-radius').value;
     $('#cr-cradius').value = r.checkin_radius_ft || 300; $('#cr-cradius-v').textContent = $('#cr-cradius').value;
     $('#cr-public').checked = !!r.is_public;
-    { const t = $('#cr-tell'); if (t) t.closest('label').hidden = true; }   // followers hear about a ride once, when it is created
+    { const t = $('#cr-tell'); if (t) t.closest('label').hidden = true; }
+    { const b = $('#cr-staging'); if (b) b.hidden = true; }   // an existing ride's staging areas are changed from the lobby   // followers hear about a ride once, when it is created
     setWhen(r.reminder_min != null);
     if (r.scheduled_at) { const d = new Date(r.scheduled_at); $('#cr-date').value = ymd(d); $('#cr-time').value = hm(d); $('#cr-checkin').value = r.checkin_at ? hm(new Date(r.checkin_at)) : ''; } else fillNow();
     crStops = (r.route_stops || []).filter((s) => s.lat != null).map((s) => ({ ...s })); renderStops();
@@ -581,6 +582,7 @@
         S.ride = data; S.editing = null; await event('ride_updated', { text: 'Ride details updated' }); done(); toast('Ride updated'); return renderLobby();
       }
       const tl = teamLines(); if (tl) fields.notes = [fields.notes, tl].filter(Boolean).join('\n');
+      try { if (window.Staging) Object.assign(fields, Staging.fields()); } catch (_) {}   // staging areas drawn in the wizard (js/staging.js)
       if ($('#cr-tell') && !$('#cr-tell').checked) fields.tell_followers = false;   // on by default (db/2026-11-18-ride-invites.sql)
       const { data, error } = await sb.from('rides').insert({ ...fields, code: code(4), spectator_code: code(6), host_id: S.user.id, status: 'scheduled', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }).select().single();
       if (error || !data) { done(); return err(saveMsg(error)); }
@@ -896,7 +898,8 @@
     if (e.type === 'ride_ready') { S.launch.leaderReady = true; if (e.user_id !== S.user?.id) { say('Leader is ready'); toast('Leader is ready. Tap READY', 4000); if ($('.screen.active')?.dataset.screen !== 'ride') startRideUI(); } launchTick(); }
     if (e.type === 'rider_ready') { S.launch.ready.add(e.user_id); launchTick(); }
     if (e.type === 'countdown' && e.payload?.at) rollOut(e.payload.at, e.payload.waves);
-    if (e.type === 'roll_call_response') { S.responses.add(e.user_id); renderRollcall(); }
+    // a rider answers for themself; a team lead may check in a rider of their own team, a main leader anyone (payload.for)
+    if (e.type === 'roll_call_response') { const f = e.payload?.for; S.responses.add(f && canCheckIn(e.user_id, f) ? f : e.user_id); renderRollcall(); }
     if (e.type === 'left_behind' && e.user_id !== S.user?.id) { const mtr = +e.payload?.meters || 0; S.behind.set(e.user_id, { t: Date.now(), m: mtr }); alertUI({ kind: 'behind', icon: '↩', title: firstOf(e.user_id).toUpperCase() + ' FELL BEHIND', sub: mtr ? fmtDist(mtr) + ' BEHIND THE LEADER' : 'OUTSIDE THE GROUP RADIUS', color: '#ffb020', uid: e.user_id, say: firstOf(e.user_id) + ' fell behind' }); renderRiders(); }
     if (e.type === 'rejoined' && e.user_id !== S.user?.id) { S.behind.delete(e.user_id); toast(who + ' is back with the group'); alertUI({ clear: e.user_id }); renderRiders(); }
     if (e.type === 'stop') { cue('ride_paused', 'Group stop'); showAlert('GROUP STOP', 'warn'); }
@@ -1693,20 +1696,52 @@
   }
   $('#btn-here').onclick = async () => { const gate = checkInGate(); if (!gate.ok) { fx('tap'); return toast(gate.msg, 4500); } S.responses.add(S.user.id); if (!S.demo) { await event('roll_call_response'); if (S.ride?.status !== 'live') { await setRsvp('checked_in'); await event('check_in'); } } renderRollcall(); toast('Checked in'); };
   $('#btn-stop').onclick = async () => { if (S.solo) { if (confirm('Stop recording and show stats?')) showEnd(); return; } menu(false); if (S.ride.host_id !== S.user?.id) { if (confirm('Leave this ride?')) { await sb.from('ride_members').update({ status: 'left', left_at: new Date().toISOString() }).eq('ride_id', S.ride.id).eq('user_id', S.user.id); fx('end'); leaveRide(); go('home'); } return; } if (confirm('End the ride for everyone?\n(Cancel = group stop only)')) { await sb.from('rides').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', S.ride.id); showEnd(); } else { await event('stop'); showAlert('GROUP STOP', 'warn'); } };
+  /* ROLL CALL BY TEAM. Riders are listed under their team, each team with its own count. A team's lead (and the main
+     leaders) get a CHECK IN button on that team's riders and ALL HERE for the whole team; the main leaders see every
+     team and its numbers at the top. A lead checks in only their own team; riders still answer for themselves. */
+  const isMainLead = (uid) => !!S.ride && (S.ride.host_id === uid || (S.members.get(uid)?.role === 'subhost' && !leadsTeam(uid)));
+  const leadsTeam = (uid) => { for (const g of S.groups.values()) if (g.leader_id === uid) return g.id; const m = S.members.get(uid); return m && m.role === 'subhost' && m.subgroup_id ? m.subgroup_id : null; };
+  const canCheckIn = (by, who) => { if (!S.members.has(who)) return false; if (by === who || isMainLead(by)) return true; const t = leadsTeam(by); return !!t && S.members.get(who)?.subgroup_id === t; };
+  async function checkInFor(ids) {
+    const me = S.user?.id; ids = ids.filter((u) => canCheckIn(me, u) && !S.responses.has(u)); if (!ids.length) return;
+    ids.forEach((u) => S.responses.add(u)); renderRollcall(); fx('tap');
+    if (!S.demo) for (const u of ids) await event('roll_call_response', u === me ? {} : { for: u });
+  }
   function renderRollcall() {
     const el = $('#rc-list'); if (!el || !S.ride) return; el.innerHTML = ''; let n = 0, t = 0;
-    const live = S.ride.status === 'live', radiusM = (S.ride.checkin_radius_ft || 300) / 3.28084;
+    const live = S.ride.status === 'live', radiusM = (S.ride.checkin_radius_ft || 300) / 3.28084, me = S.user?.id, main = isMainLead(me), myTeam = leadsTeam(me);
     const list = [...S.members.values()].filter((m) => m.status !== 'left' && m.role !== 'spectator' && (m.rsvp || 'going') !== 'cancelled');
-    list.forEach((m) => {
+    const isIn = (m) => { const pos = posOf(m.user_id), dm = pos ? distToMeet(pos.lat, pos.lng) : null; return (m.rsvp === 'checked_in') || (dm != null && dm <= radiusM) || S.responses.has(m.user_id); };
+    // teams in the order they were made (a lead's own team first), then riders in no team
+    const teams = [...S.groups.values()].map((g) => ({ g, rows: list.filter((m) => m.subgroup_id === g.id) })).filter((x) => x.rows.length);
+    if (myTeam) teams.sort((a, b) => (b.g.id === myTeam) - (a.g.id === myTeam));
+    const loose = list.filter((m) => !m.subgroup_id || !S.groups.has(m.subgroup_id));
+    if (teams.length) teams.push({ g: null, rows: loose }); else teams.push({ g: null, rows: list, flat: true });
+    // the main leaders' overview: every team and its numbers
+    if (main && teams.length > 1) {
+      const ov = document.createElement('div'); ov.className = 'rc-teams'; ov.id = 'rc-teams';
+      ov.innerHTML = teams.filter((x) => x.rows.length).map((x) => { const inN = x.rows.filter(isIn).length, all = inN === x.rows.length; return `<span class="rc-chip${all ? ' ok' : ''}" style="--tc:${x.g ? esc(x.g.color) : 'var(--dim)'}"><i></i><b>${esc(x.g ? x.g.name : 'No team')}</b><em>${inN}/${x.rows.length}</em></span>`; }).join('');
+      el.appendChild(ov);
+    }
+    teams.forEach((x) => {
+      if (!x.rows.length) return;
+      const can = main || (x.g && x.g.id === myTeam), inN = x.rows.filter(isIn).length;
+      if (!x.flat) { const h = document.createElement('div'); h.className = 'rc-th'; h.style.setProperty('--tc', x.g ? x.g.color : 'var(--dim)');
+        h.innerHTML = `<i></i><b>${esc(x.g ? x.g.name : 'No team')}</b><em>${inN}/${x.rows.length}</em>${can && inN < x.rows.length ? `<button type="button" class="rc-all" data-rcall="${x.g ? esc(x.g.id) : ''}">ALL HERE</button>` : ''}`; el.appendChild(h); }
+      x.rows.forEach((m) => {
       t++; const pos = posOf(m.user_id), dm = pos ? distToMeet(pos.lat, pos.lng) : null;
-      const inside = (m.rsvp === 'checked_in') || (dm != null && dm <= radiusM) || S.responses.has(m.user_id); if (inside) n++;
+      const inside = isIn(m); if (inside) n++;
       const g = S.groups.get(m.subgroup_id), d = document.createElement('div'); d.className = 'member';
       d.innerHTML = `<span class="av av-sm" data-card="${esc(m.user_id)}" role="button" tabindex="0" aria-label="Open ${esc(m.profile?.display_name || 'Rider')}’s profile" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}<br><small class="dim">${RSVP_TXT[m.rsvp || 'going']}${m.rsvp_note ? ' · ' + esc(m.rsvp_note) : ''}</small></span><span class="st" style="text-align:right"><b class="badge ${inside ? 'in' : 'out'}">${inside ? 'IN' : 'OUT'}</b><br><small class="dim">${dm != null ? fmtDist(dm) : 'no location'}</small>${seenLine(m.user_id)}</span>`;
+      if (can && !inside && m.user_id !== me) { const b = document.createElement('button'); b.type = 'button'; b.className = 'rc-in'; b.dataset.rcin = m.user_id; b.textContent = 'CHECK IN'; b.setAttribute('aria-label', 'Check in ' + (m.profile?.display_name || 'rider')); d.appendChild(b); }
       el.appendChild(d);
+      });
     });
+    el.onclick = (e) => { const b = e.target.closest('[data-rcin]'); if (b) { e.stopPropagation(); return checkInFor([b.dataset.rcin]); } const a = e.target.closest('[data-rcall]'); if (a) { e.stopPropagation(); const gid = a.dataset.rcall; checkInFor(list.filter((m) => (gid ? m.subgroup_id === gid : !m.subgroup_id || !S.groups.has(m.subgroup_id))).map((m) => m.user_id)); } };
     $('#rc-count').textContent = n + '/' + t;
     $('#rc-sub').textContent = n === t && t ? 'Everyone accounted for' : S.rollcall ? 'Called by ' + nameOf(S.rollcall.user_id) : 'Inside check-in radius (' + (S.ride.checkin_radius_ft || 300) + ' ft)';
     $('#btn-rc-call').hidden = !(S.ride.host_id === S.user?.id || S.members.get(S.user?.id)?.role === 'subhost');
+    if (myTeam && !main) { const g = S.groups.get(myTeam), rows = list.filter((m) => m.subgroup_id === myTeam); $('#rc-sub').textContent = (g ? g.name : 'Your team') + ': ' + rows.filter(isIn).length + '/' + rows.length + ' here · you check in your team'; }
   }
   $('#btn-rc-back').onclick = () => { if (S.ride?.status === 'live') go('ride'); else renderLobby(); };
   $('#btn-rc-call').onclick = async () => { if (S.demo) return; await event('roll_call'); S.rollcall = { user_id: S.user.id }; S.responses.clear(); renderRollcall(); toast('Roll call sent'); };
@@ -2409,7 +2444,7 @@
   if (qs.get('join') || qs.get('ride') || qs.get('invites')) history.replaceState(null, '', location.pathname + location.hash);
   try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, snapToRoute: g(() => snapToRoute), voiceSaved: () => (S.user && S.user.user_metadata && S.user.user_metadata.voice) || null,
       // keep the chosen voice with the account (not for a practice run or signed out; never awaited inside an auth callback)
-      saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), enterRide: g(() => enterRide), loadRides: g(() => loadRides), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
+      saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), enterRide: g(() => enterRide), renderRollcall: g(() => renderRollcall), leadsTeam: g(() => leadsTeam), isMainLead: g(() => isMainLead), crTeams: () => crTeams, teamName: g(() => teamName), loadRides: g(() => loadRides), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
   boot();
 })();
 ;

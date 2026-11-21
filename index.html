@@ -37,6 +37,7 @@
 <link rel="stylesheet" href="css/zoomguard.css">
 <link rel="stylesheet" href="css/mapview.css">
 <link rel="stylesheet" href="css/fullscreen.css">
+<link rel="stylesheet" href="css/staging.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <!-- if the first CDN is unreachable, load the same file (same hash) from a second CDN before the app starts -->
 <script src="js/zoomguard.js"></script>
@@ -244,6 +245,7 @@
       <button class="cw-pick" id="crw-team-open" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Create a team</span></button>
       <div id="crw-teams"></div>
       <button class="cw-pick" id="crw-team-add" type="button" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Add another team</span></button>
+      <button class="cw-pick" id="cr-staging" type="button"><svg viewBox="0 0 24 24"><path d="M4 8l5-3 6 3 5-3v11l-5 3-6-3-5 3z"/></svg><span>Mark staging areas (where to park)</span></button>
       <button class="cw-pick" id="crw-more-open" type="button"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Radius, notes, public ride</span><b id="crw-more-ic">+</b></button>
       <div class="cw-block crw-more" id="crw-more" hidden>
         <label><span class="cw-lbl">Left-behind radius (ft)</span>
@@ -327,6 +329,8 @@
       </div>
       <pre class="share-preview" id="share-preview"></pre>
     </div>
+    <button class="key wide" id="lb-mystage" type="button" hidden></button>
+    <button class="key wide ghost" id="lb-staging" type="button" hidden>MARK STAGING AREAS</button>
     <button class="key wide alert-cta" id="lb-push" hidden>🔔 TURN ON RIDE ALERTS</button>
     <div class="panel">
       <div class="share-title">MY STATUS <span id="lb-mystatus" class="pill-st">GOING</span></div>
@@ -694,5 +698,6 @@
 <script src="js/mapview.js"></script>
 <script src="js/fullscreen.js"></script>
 <script src="js/terrain.js"></script>
+<script src="js/staging.js"></script>
 </body>
 </html>

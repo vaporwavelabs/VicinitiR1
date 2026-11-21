@@ -1,0 +1,29 @@
+/* ===== staging areas (js/staging.js) ===== */
+#stg-pad{position:fixed;inset:0;z-index:57;touch-action:none;cursor:crosshair}
+#stg-pad[hidden],#stg-bar[hidden]{display:none}
+#stg-bar{position:fixed;z-index:58;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:20px;background:#0b0b0b;color:#f2f2f2;box-shadow:0 14px 40px rgba(0,0,0,.4);font-family:'Exo 2',system-ui,sans-serif}
+#stg-bar .stg-top{display:flex;align-items:center;justify-content:space-between}
+#stg-bar .stg-top b{font:800 14px/1 'Exo 2',sans-serif;letter-spacing:.14em}
+#stg-bar button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #333;background:#1c1c1e;color:#f2f2f2;font:800 12.5px/1 'Exo 2',sans-serif;letter-spacing:.08em;cursor:pointer}
+#stg-bar #stg-done{background:#b6d64a;color:#0f1a00;border-color:#b6d64a;min-width:84px}
+#stg-bar #stg-close{background:#fff;color:#111;border-color:#fff}
+#stg-bar button[disabled]{opacity:.4}
+#stg-bar .stg-who{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+#stg-bar .stg-who button{flex:none;display:flex;align-items:center;gap:7px;border-radius:999px;border:2px solid transparent}
+#stg-bar .stg-who button.on{border-color:var(--tc);background:color-mix(in srgb,var(--tc) 22%,#1c1c1e)}
+#stg-bar i{width:12px;height:12px;border-radius:50%;background:var(--tc);flex:none;display:inline-block}
+#stg-bar .stg-tools{display:flex;gap:8px;flex-wrap:wrap}
+#stg-bar .stg-hint{font:600 13px/1.3 'Exo 2',sans-serif;color:#b5b5b5}
+#stg-bar .stg-list{display:flex;gap:6px;flex-wrap:wrap}
+#stg-bar .stg-list span{display:inline-flex;align-items:center;gap:6px;padding:2px 2px 2px 10px;border-radius:999px;border:2px solid var(--tc);font:800 12px/1 'Exo 2',sans-serif;letter-spacing:.05em}
+#stg-bar .stg-list button{min-height:36px;min-width:36px;padding:0;border:0;background:none;border-radius:50%}
+/* drawing: the whole map is the page (the menu and map buttons step aside) */
+body.stg-on #sheet,body.stg-on #rail,body.stg-on #sr-btn,body.stg-on #gc-btn,body.stg-on #gc-me,body.stg-on #cw-foot,body.stg-on #inv-pill{display:none!important}
+/* the lobby: YOUR STAGING AREA */
+#lb-mystage{display:flex;align-items:center;gap:12px;text-align:left;border-left:6px solid var(--tc,#b6d64a)}
+#lb-mystage[hidden],#lb-staging[hidden]{display:none}
+#lb-mystage i{width:16px;height:16px;border-radius:50%;background:var(--tc,#b6d64a);flex:none}
+#lb-mystage span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#lb-mystage small{font:700 10.5px/1 'Exo 2',sans-serif;letter-spacing:.14em;opacity:.7}
+#lb-mystage b{font:800 15px/1.2 'Exo 2',sans-serif;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lb-mystage em{font:800 13px/1 'Exo 2',sans-serif;font-style:normal;letter-spacing:.08em}
