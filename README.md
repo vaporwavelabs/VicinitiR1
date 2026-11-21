@@ -126,6 +126,12 @@ decides when to speak.
 - **Place pins**: search results and your Home / Work / saved places are black map pins with a symbol (house,
   briefcase, cafe, gym, hospital, airport…); tapping a saved place gives directions there.
 
+## Map detail: land and roads
+- `js/detail.js` adds 12 layers from the tiles already loaded (no extra data), tinted from each theme's own colours:
+  land (woods, sand, rock, farmland, wetland, ice; residential, retail, industrial, schools, hospitals, pitches,
+  cemeteries; runways), roads (edges on bigger roads, bridge rails, faded dashed tunnels, one-way arrows from zoom 15.5,
+  railways, piers) and names (lakes, rivers, parks). Settings › EXTRA MAP DETAIL turns it off. Tests: `tests/detail.js`.
+
 ## Staging areas and roll call by team
 - **Staging areas** (`js/staging.js`, `css/staging.css`, `db/2026-11-21-staging.sql`: `rides.staging`, applied 2026-11-21):
   the host taps MARK STAGING AREAS (Create ride, or the lobby), picks who parks there (ALL RIDERS or a team) and draws
