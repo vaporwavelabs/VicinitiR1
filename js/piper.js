@@ -57,13 +57,17 @@
   /* WHO SPEAKS. Each voice is one Piper voice model; the speech service makes any line in it.
      model: the name api/tts.py knows it by. Standard has one per language (the voices its recordings were made with). */
   const STD_MODEL = { filipino: 'newstts', spanish: 'sharvard', english: 'lessac' };
-  const TTS_AT = { norman: 'api/tts', kusal: 'api/tts', lessac: 'api/tts2', newstts: 'api/tts2', sharvard: 'api/tts3' };   // five models do not fit in one function
+  const TTS_AT = { norman: 'api/tts', kusal: 'api/tts', lessac: 'api/tts2', newstts: 'api/tts2', sharvard: 'api/tts3', carrie: 'api/tts3', luanne: 'api/tts4', yelena: 'api/tts4' };   // five models do not fit in one function
   // levels: a pack's intensities, mildest first (one level: no intensity picker). level: the default.
   // explicit: the pack has 18+ lines (intensity 'explicit', from audio/<id>/explicit.json), off until the rider confirms 18+.
   const PACKS = P.PACKS = {
     standard: { label: 'STANDARD', name: 'Standard', desc: 'Recorded lines in Filipino, Español or English. The same voice says street and rider names.' },
     genz: { label: 'GEN Z (ENGLISH)', name: 'Gen Z', levels: ['mild', 'medium', 'brainrot'], level: 'medium', model: 'kusal', desc: 'One voice for everything, street names included.' },   // voice en_US-kusal-medium
     gthang: { label: 'G-THANG (ENGLISH)', name: 'G-Thang', levels: ['hard'], explicit: true, model: 'norman', desc: 'One voice for everything, street names included.' },   // voice en_US-norman-medium
+    // plain: an English voice with no recordings of its own; every line is made in that voice by the speech service
+    carrie: { label: 'CARRIE (ENGLISH)', name: 'Carrie', plain: true, model: 'carrie', desc: 'Female, American: bright and crisp. One voice for everything.' },   // en_US-hfc_female-medium
+    luanne: { label: 'LUANNE (ENGLISH)', name: 'Luanne', plain: true, model: 'luanne', desc: 'Female, Scottish: light and gentle. One voice for everything.' },   // en_GB-alba-medium
+    yelena: { label: 'YELENA (ENGLISH)', name: 'Yelena', plain: true, model: 'yelena', desc: 'Female, British: formal and clear. One voice for everything.' },   // en_GB-southern_english_female-low
   };
   P.pack = PACKS[lsGet('voicePack')] ? lsGet('voicePack') : 'standard';
   P.model = () => (PACKS[P.pack] && PACKS[P.pack].model) || STD_MODEL[P.lang] || 'lessac';
@@ -308,7 +312,7 @@
     recent.set(sig, now);
     if (k && /^drifting_/.test(k)) { W.driftFt = parseInt(k.split('_')[1], 10); W.driftT = Date.now(); }
     if (o.preview) { Q = Q.filter((x) => !x.o.preview); if (cur && cur.o.preview) cut(); }   // tapping through voices: only the newest sample plays
-    const extra = prio < EMERGENCY && P.pack !== 'standard';   // Gen Z / G-Thang may have a line of their own (never for an emergency: that is said plainly)
+    const extra = prio < EMERGENCY && P.pack !== 'standard' && !PACKS[P.pack].plain;   // Gen Z / G-Thang may have a line of their own (never for an emergency: that is said plainly)
     const it = { k, m, o, prio, ttl, at: Date.now(), sig, l: extra ? 'english' : null };
     if (extra) packSwap(it);
     if (cur && prio > cur.prio) { const c = cut(); if (c && c.prio >= 2) Q.push(c); }   // a cut-off alert plays again afterwards; a cut-off nav prompt is gone
@@ -487,7 +491,7 @@
   }
   // a pack's clips worth saving: not the ones it never plays (skip), and the 18+ ones only while that switch is on
   const packFiles = (id) => { const m = P.ps(id).man, x = P.explicitOn(id); return m ? [].concat(...Object.values(m.categories).map((rs) => rs.filter((r) => !r.skip && (x || !(r.explicit || r.intensity === 'explicit'))).map((r) => r.file.replace(/\.mp3$/, '')))) : []; };
-  const isPk = (l) => l !== 'standard' && !!PACKS[l];
+  const isPk = (l) => l !== 'standard' && !!PACKS[l] && !PACKS[l].plain;
   P.precache = async (langs, onp) => {
     langs = langs || [P.lang];
     for (const l of langs) if (isPk(l)) await P.packLoad(l);
@@ -513,7 +517,7 @@
   };
   P.saved = async (l) => { if (!window.caches) return 0; const c = await caches.open(CACHE), ks = await c.keys(); const p = '/audio/' + (l || P.lang) + '/'; return ks.filter((r) => new URL(r.url).pathname.includes(p)).length; };
   const note = (t) => { const e = $('#st-vnote'); if (e) e.textContent = t; };
-  async function showSaved() { try { const pk = isPk(P.pack), tot = pk ? packFiles(P.pack).length : KEYS.length, n = Math.min(tot, await P.saved(pk ? P.pack : P.lang));
+  async function showSaved() { try { if (PACKS[P.pack] && PACKS[P.pack].plain) return note(P.voiceName() + ': every line is made in this voice the first time it is needed (that needs a signal) and then kept on this phone. SOS, medical and rider down fall back to the Standard recordings with no signal.'); const pk = isPk(P.pack), tot = pk ? packFiles(P.pack).length : KEYS.length, n = Math.min(tot, await P.saved(pk ? P.pack : P.lang));
     note(P.voiceName() + ': ' + n + ' of ' + tot + ' recordings saved on this phone' + (n < tot ? '. The rest need a signal the first time.' : '.')); } catch (_) {} }
   function saveBtn(id, all) {
     const b = $(id); if (!b) return;
@@ -541,7 +545,7 @@
   /* ---------- Gen Z and G-Thang: recorded lines of their own ---------- */
   // A pack is one line in PACKS (top of this file) plus audio/<id>/manifest.json and its clips (made by
   // viciniti_piper_packs.py --pack-id <id>), and its voice model in the speech service.
-  const isPack = (id) => id !== 'standard' && !!PACKS[id];   // a voice with pack recordings of its own
+  const isPack = (id) => id !== 'standard' && !!PACKS[id] && !PACKS[id].plain;   // a voice with pack recordings of its own
   const PS = {}, ps = P.ps = (id = P.pack) => PS[id] || (PS[id] = { man: null, p: null, hist: {}, used: {} });
   const levels = (id = P.pack) => (PACKS[id] && PACKS[id].levels) || ['normal'];
   P.levelOf = (id = P.pack) => { const v = lsGet('voiceLevel.' + id), L = levels(id); return L.includes(v) ? v : (PACKS[id] && PACKS[id].level) || L[0]; };

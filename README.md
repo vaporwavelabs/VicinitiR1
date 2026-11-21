@@ -276,6 +276,13 @@ its rules, and the `rider_card` / `rider_follows` functions, which never return 
 notes). **Until that script is run** the card still works: username, bio, affiliation, links and cover are kept with
 the rider's own account (only they see them), and FOLLOW and the counts stay hidden. `tests/profile.js` covers both.
 
+## Female voices: Carrie, Luanne, Yelena
+- Three more English voices in Settings › VOICE and on the menu's voice key: **Carrie** (American, `en_US-hfc_female-medium`),
+  **Luanne** (Scottish, `en_GB-alba-medium`), **Yelena** (British, `en_GB-southern_english_female-low`).
+- They are "plain" voices (`plain: true` in `PACKS`, `js/piper.js`): no recordings of their own; every line is made in that
+  voice by the speech service and kept on the phone. Emergencies fall back to the Standard recordings with no signal.
+- Models: `api/_tts3/carrie.onnx` (function `api/tts3.py`), `api/_tts4/luanne.onnx` and `yelena.onnx` (new `api/tts4.py`).
+
 ## One voice
 
 The rider hears the Piper voice they chose and no other, in every part of the app, until they change it

@@ -38,6 +38,10 @@ VOICES = {
     'kusal': {'dir': '_tts', 'model': 'kusal.onnx', 'tokens': 'kusal.tokens.txt', 'rms_db': -17.5, 'peak_db': -0.5, 'presence_db': 0.0},
     'lessac': {'dir': '_tts2', 'model': 'lessac.onnx', 'tokens': 'lessac.tokens.txt', 'rms_db': -14.5, 'peak_db': -0.4, 'presence_db': 0.0},
     'newstts': {'dir': '_tts2', 'model': 'newstts.onnx', 'tokens': 'newstts.tokens.txt', 'rms_db': -14.0, 'peak_db': -0.4, 'presence_db': 0.0},
+    # the three English female voices riders can pick (Settings › VOICE): Carrie (American), Luanne (Scottish), Yelena (British)
+    'carrie': {'dir': '_tts3', 'model': 'carrie.onnx', 'tokens': 'carrie.tokens.txt', 'rms_db': -15.0, 'peak_db': -0.4, 'presence_db': 0.0},
+    'luanne': {'dir': '_tts4', 'model': 'luanne.onnx', 'tokens': 'luanne.tokens.txt', 'rms_db': -15.0, 'peak_db': -0.4, 'presence_db': 0.0},
+    'yelena': {'dir': '_tts4', 'model': 'yelena.onnx', 'tokens': 'yelena.tokens.txt', 'rms_db': -15.0, 'peak_db': -0.4, 'presence_db': 1.5},
     'sharvard': {'dir': '_tts3', 'model': 'sharvard.onnx', 'tokens': 'sharvard.tokens.txt', 'sid': 0, 'rms_db': -15.2, 'peak_db': -0.4, 'presence_db': 0.0},
 }
 
