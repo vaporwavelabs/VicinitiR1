@@ -811,6 +811,19 @@
     });
   }
   { const fb = $('#st-forget'); if (fb) fb.onclick = async () => { if (!S.user || S.demo || !sb) return toast('Sign in first'); if (!confirm('Delete your saved positions from past rides?')) return; const { data, error } = await sb.rpc('forget_my_locations'); toast(error ? 'Could not delete. Try again.' : 'Deleted ' + (data || 0) + ' saved position' + (data === 1 ? '' : 's'), 3000); }; }
+  /* Signed out: how many public rides are around and what they are called. When, where and who are for signed-in riders
+     (the database gives a signed-out visitor nothing more: rides_teaser in db/2026-11-21-security-phase1.sql). */
+  { const wb = $('#w-near'), wl = $('#w-near-list'); if (wb && wl) wb.onclick = () => {
+      const say = (h) => { wl.hidden = false; wl.innerHTML = h; };
+      if (!sb) return say('Offline. Try again with a signal.'); if (!navigator.geolocation) return say('This phone can’t share its location.');
+      say('Looking around you…');
+      navigator.geolocation.getCurrentPosition(async (p) => {
+        const { data, error } = await sb.rpc('rides_teaser', { p_lat: p.coords.latitude, p_lng: p.coords.longitude, p_km: 80 });
+        if (error) return say('Couldn’t check right now. Try again.');
+        const L = Array.isArray(data) ? data : [];
+        say(L.length ? `<b>${L.length} public ride${L.length === 1 ? '' : 's'} within 50 miles</b><ul>${L.map((r) => `<li>${esc(r.name)}${r.status === 'live' ? ' <i>LIVE NOW</i>' : ''}</li>`).join('')}</ul><small>Log in or sign up to see when and where, and to join.</small>` : '<b>No public rides within 50 miles right now.</b><small>Log in or sign up to create one.</small>');
+      }, () => say('Turn on location for this site to see rides near you.'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+    }; }
   $('#btn-scan') && ($('#btn-scan').onclick = () => toast('QR scan comes with the native wrap — type the code for now'));
 
   /* ---------- offline maps screen ---------- */

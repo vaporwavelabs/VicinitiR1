@@ -125,3 +125,16 @@ revoke all on public.app_secrets, public.join_attempts from authenticated;
 revoke execute on function public.is_ride_host(uuid), public.is_ride_member(uuid) from public, anon;
 grant execute on function public.is_ride_host(uuid), public.is_ride_member(uuid) to authenticated;
 alter default privileges in schema public revoke all on tables from anon;
+
+-- 2b. signed-out visitors: how many public rides are around, and what they are called. Nothing else: no place, time,
+--     distance, host, code or id; the search point is coarsened to about 11 km so answers cannot be used to locate a ride
+create or replace function public.rides_teaser(p_lat double precision, p_lng double precision, p_km double precision default 80)
+returns table(name text, status text) language sql stable security definer set search_path = public as $$
+  select r.name, r.status from public.rides r
+  where r.is_public and r.status in ('scheduled','live') and r.meeting_lat is not null
+    and (r.scheduled_at is null or r.scheduled_at > now() - interval '6 hours')
+    and 6371 * 2 * asin(sqrt(power(sin(radians(r.meeting_lat - round(p_lat::numeric, 1)::double precision) / 2), 2) + cos(radians(round(p_lat::numeric, 1)::double precision)) * cos(radians(r.meeting_lat)) * power(sin(radians(r.meeting_lng - round(p_lng::numeric, 1)::double precision) / 2), 2))) <= least(greatest(p_km, 40), 160)
+  order by r.status desc, r.scheduled_at nulls last limit 20;
+$$;
+revoke execute on function public.rides_teaser(double precision, double precision, double precision) from public;
+grant execute on function public.rides_teaser(double precision, double precision, double precision) to anon, authenticated;
