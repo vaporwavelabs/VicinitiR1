@@ -52,6 +52,8 @@ const { chromium } = require('playwright');
   await new Promise((r) => srv.listen(0, '127.0.0.1', r)); const BASE = 'http://127.0.0.1:' + srv.address().port + '/';
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 32.7157, longitude: -117.1611 }, permissions: ['geolocation'] });
+  // as in tests/_phone.js: hill shading and auto full screen are off here (slow, or not possible, in a browser with no graphics chip)
+  await ctx.addInitScript(() => { try { for (const k of ['st-terrain', 'st-fullscreen']) if (localStorage.getItem(k) == null) localStorage.setItem(k, '0'); } catch (_) {} });
   const pg = await ctx.newPage(); const errs = [];
   pg.on('pageerror', (e) => errs.push(e.message.slice(0, 200)));
   await pg.goto(BASE); await pg.waitForFunction(() => window.Piper && window.__V, null, { timeout: 20000 });

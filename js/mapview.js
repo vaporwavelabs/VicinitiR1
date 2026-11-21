@@ -130,5 +130,5 @@
   let hooked = null;
   setInterval(() => { const m = S.map && S.map.map; if (m && m !== hooked && m.on) { hooked = m; let t = 0; m.on('styledata', () => { clearTimeout(t); t = setTimeout(buildings, 250); }); M.apply(M.view, false, true); } follow(); paintBtn(); if ($('.screen.active[data-screen=settings]')) { const el = $('#st-themes'); if (el && !el.children.length) paintSettings(); } }, 1500);
   window.addEventListener('resize', () => M.close());
-  paintBtn(); paintSettings();
+  paintBtn(); paintSettings(); setTimeout(paintSettings, 0);
 })();

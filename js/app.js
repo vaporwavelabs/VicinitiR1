@@ -1944,8 +1944,8 @@
     clearInterval(L.cdTimer); L.cdTimer = setInterval(() => {
       const s = Math.ceil((at - Date.now()) / 1000);
       if (s !== last) { last = s;
-        if (s > 0) { $('#cd-n').textContent = Math.min(10, s); $('#cd-sub').textContent = s > 3 ? 'ROLL OUT IN' : 'GET READY'; cd.classList.remove('tick'); void cd.offsetWidth; cd.classList.add('tick'); if (s <= 5 || s === 10) say(String(s)); fx('tap'); try { navigator.vibrate?.(40); } catch (_) {} }
-        else { $('#cd-n').textContent = 'GO'; $('#cd-sub').textContent = 'STAY IN FORMATION'; cd.classList.add('go'); say('Go'); fx('start'); try { navigator.vibrate?.([120, 60, 120]); } catch (_) {} } }
+        if (s > 0) { $('#cd-n').textContent = Math.min(10, s); $('#cd-sub').textContent = s > 3 ? 'ROLL OUT IN' : 'GET READY'; cd.classList.remove('tick'); void cd.offsetWidth; cd.classList.add('tick'); if (s <= 5 || s === 10) say(String(s), { ttl: 950 });   /* a number said late is wrong: it is dropped instead, so it never holds up RIDE STARTED */ fx('tap'); try { navigator.vibrate?.(40); } catch (_) {} }
+        else { $('#cd-n').textContent = 'GO'; $('#cd-sub').textContent = 'STAY IN FORMATION'; cd.classList.add('go'); say('Go', { ttl: 2500 }); fx('start'); try { navigator.vibrate?.([120, 60, 120]); } catch (_) {} } }
       if (Date.now() > at + 1400) { clearInterval(L.cdTimer); cd.hidden = true; cd.classList.remove('go'); L.cdAt = null; goLive(); }
     }, 100);
   }
