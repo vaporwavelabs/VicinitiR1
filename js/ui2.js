@@ -291,9 +291,9 @@
   if (OVS) new MutationObserver(look).observe(OVS, { childList: true });
   function free() { S.camFree = false; S.camFocus = null; try { V.setFollowUI && V.setFollowUI(true); } catch (_) {} cam(true); }
   function endRc() { U.rcOn = false; if (U.prevCam) { S.cam = U.prevCam; U.prevCam = null; } free(); }
-  function syncRail() { $('#rl-pov').classList.toggle('on', S.cam === 'chase' || U.orbit); $('#rl-ori').classList.toggle('on', U.headUp); $('#rl-rc').classList.toggle('on', U.rcOn); }
+  function syncRail() { $('#rl-pov').classList.toggle('on', S.cam === 'chase' || S.cam === 'aerial' || U.orbit); $('#rl-ori').classList.toggle('on', U.headUp); $('#rl-rc').classList.toggle('on', U.rcOn); }
   /* map colors button: each tap steps to the next map look, starting from COLOR-SAFE. Press and hold opens the overlay options. */
-  const LOOKS = ['clay', 'coast', 'cb', 'mono', 'std', 'day', 'night', 'amber', 'nvg', 'holo', 'infra'];
+  const LOOKS = ['clay', 'coast', 'marina', 'cb', 'mono', 'std', 'day', 'night', 'amber', 'nvg', 'holo', 'infra'];
   const looks = () => { const have = V.HUD_T || []; return LOOKS.filter((t) => have.includes(t)).concat(have.filter((t) => !LOOKS.includes(t))); };
   function nextLook() { const L = looks(); if (!L.length) return; const t = L[(L.indexOf(S.hudTheme) + 1) % L.length]; V.setHudTheme(t); try { S.map && S.map.setHud(t); } catch (_) {} toast((V.HUD_N[t] || t) + ' · ' + (L.indexOf(t) + 1) + '/' + L.length, 1300); }
   (function () {
@@ -333,9 +333,9 @@
   $('#rl-pov').onclick = () => {
     tap(); if (window.Radial && document.body.classList.contains('rd-rc')) { window.Radial.toggle(); syncRail(); return; }
     if (U.rcOn) endRc();
-    const order = REDUCED ? ['bird', 'chase'] : ['bird', 'chase', 'orbit'], next = order[(order.indexOf(U.orbit ? 'orbit' : S.cam) + 1) % order.length];
+    const order = REDUCED ? ['bird', 'chase', 'aerial'] : ['bird', 'chase', 'aerial', 'orbit'], next = order[(order.indexOf(U.orbit ? 'orbit' : S.cam) + 1) % order.length];
     if (next === 'orbit') { setOrbit(true); toast(S.me ? 'ORBIT VIEW' : 'WAITING FOR GPS', 1100); }
-    else { setOrbit(false); S.cam = next; localStorage.setItem('cam', S.cam); free(); toast(S.me ? (S.cam === 'bird' ? 'BIRD’S-EYE VIEW' : 'FOLLOW VIEW') : 'WAITING FOR GPS', 1100); }
+    else { setOrbit(false); S.cam = next; localStorage.setItem('cam', S.cam); free(); toast(S.me ? (S.cam === 'bird' ? 'BIRD’S-EYE VIEW' : S.cam === 'aerial' ? 'AERIAL VIEW' : 'FOLLOW VIEW') : 'WAITING FOR GPS', 1100); }
     syncRail();
   };
   $('#rl-ori').onclick = () => { tap(); U.headUp = !U.headUp; localStorage.setItem('headUp', U.headUp ? '1' : '0'); free(); if (!S.me) { try { S.map.map.easeTo({ bearing: 0, duration: 400 }); } catch (_) {} } toast(U.headUp ? 'HEADING UP' : 'NORTH UP', 1000); syncRail(); if (window.Radial && window.Radial.refresh) window.Radial.refresh(); };

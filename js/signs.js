@@ -73,40 +73,55 @@
   };
   S.ready = () => load();
 
-  /* ---------- the flashing warning badge ----------
-     It flashes three times and then stays. GOT IT puts it away. A plain warning also goes by itself after ms; one given
-     { stay: true } (the weather advisories) stays until GOT IT is pressed. A second one that must stay waits its turn and
-     shows after GOT IT; a passing warning can cut in and the one that must stay comes back after it. */
-  let box = null, hideT = 0, cur = null; const queue = [];
+  /* ---------- the warning badge ----------
+     A passing warning (road hazards) flashes at the top and goes by itself; GOT IT puts it away sooner.
+     One given { stay: true } (the weather advisories) is not missed and does not sit in the way:
+       1. it shows in the MIDDLE of the screen, flashing, for a few seconds;
+       2. then it shrinks to a small sign on the LEFT edge, which pulses until it is dealt with;
+       3. a tap on that sign opens it in the middle again, with GOT IT: that acknowledges it and it is gone.
+     Several can wait on the left at once. The follow-up comes from whoever raised it (the weather warns again, once,
+     on nearing the stretch). */
+  let box = null, dock = null, hideT = 0, dockT = 0, cur = null; const queue = [], docked = [];
+  const CENTRE_MS = 6000, AGAIN_MS = 9000;
   function el() {
     if (box) return box;
+    const host = document.getElementById('device') || document.body;
     box = document.createElement('div'); box.id = 'sg-warn'; box.setAttribute('role', 'alert'); box.hidden = true;
     box.innerHTML = `<i class='sg-stripe l'></i><span class='sg-ic'></span><span class='sg-tx'><b></b><small></small><button type='button' class='sg-x' aria-label='Got it'>GOT IT</button></span><i class='sg-stripe r'></i>`;
-    (document.getElementById('device') || document.body).appendChild(box);
+    dock = document.createElement('div'); dock.id = 'sg-dock'; dock.setAttribute('aria-label', 'Warnings waiting'); dock.hidden = true;
+    host.append(box, dock);
     box.querySelector('.sg-x').onclick = () => S.hide();
+    dock.addEventListener('click', (e) => { const c = e.target.closest('[data-i]'); if (!c) return; const w = docked.splice(+c.dataset.i, 1)[0]; paintDock(); if (!w) return; if (cur) { if (cur.stay) toDock(cur); else S.hide(); } cur = w; show(w, AGAIN_MS); });
     return box;
   }
-  function show(w) {
-    const b = el(); clearTimeout(hideT);
-    b.querySelector('.sg-ic').innerHTML = svg(w.kind); b.querySelector('b').textContent = String(w.title || S.name(w.kind)).toUpperCase(); b.querySelector('small').textContent = w.sub || '';
-    b.dataset.kind = w.kind; b.dataset.stay = w.stay ? '1' : ''; b.hidden = false; b.classList.remove('sg-on'); void b.offsetWidth; b.classList.add('sg-on');
-    S.last = { kind: w.kind, title: b.querySelector('b').textContent, sub: w.sub || '', at: Date.now(), stay: w.stay };
-    if (!w.stay) hideT = setTimeout(S.hide, w.ms);
+  function paintDock() {
+    el(); dock.hidden = !docked.length;
+    dock.innerHTML = docked.map((w, i) => `<button type='button' class='sg-chip' data-i='${i}' aria-label='${String(w.title || S.name(w.kind)).replace(/'/g, '&#39;')}. Open to acknowledge'>${svg(w.kind)}<i>!</i></button>`).join('');
   }
-  // kind: a sign above; title/sub: the words (title defaults to the sign's name); ms: how long it stays (flashes first)
-  // o = { stay: true } stays until GOT IT; o.done() runs when it is put away
+  function toDock(w) { clearTimeout(dockT); if (cur === w) cur = null; if (box) { box.hidden = true; box.classList.remove('sg-on', 'sg-center'); } if (!docked.includes(w)) { docked.push(w); if (docked.length > 4) { const old = docked.shift(); if (old && old.done) try { old.done(); } catch (_) {} } } paintDock(); next(); }
+  function next() { if (queue.length) setTimeout(() => { if (!cur && queue.length) { cur = queue.shift(); show(cur); } }, 450); }
+  function show(w, ms) {
+    const b = el(); clearTimeout(hideT); clearTimeout(dockT);
+    b.querySelector('.sg-ic').innerHTML = svg(w.kind); b.querySelector('b').textContent = String(w.title || S.name(w.kind)).toUpperCase(); b.querySelector('small').textContent = w.sub || '';
+    b.dataset.kind = w.kind; b.dataset.stay = w.stay ? '1' : ''; b.classList.toggle('sg-center', !!w.stay); b.hidden = false; b.classList.remove('sg-on'); void b.offsetWidth; b.classList.add('sg-on');
+    S.last = { kind: w.kind, title: b.querySelector('b').textContent, sub: w.sub || '', at: Date.now(), stay: w.stay };
+    if (w.stay) dockT = setTimeout(() => { if (cur === w) toDock(w); }, ms || CENTRE_MS); else hideT = setTimeout(S.hide, w.ms);
+  }
+  // kind: a sign above; title/sub: the words (title defaults to the sign's name); ms: how long a passing one stays
+  // o = { stay: true }: middle of the screen, then the left edge, until GOT IT; o.done() runs when it is acknowledged
   S.flash = (kind, title, sub, ms = 7000, o) => {
     const w = { kind, title, sub, ms, stay: !!(o && o.stay), done: o && o.done };
-    if (cur && cur.stay) { if (w.stay) { queue.push(w); return; } queue.unshift(cur); }
+    if (cur && cur.stay) { if (w.stay) { queue.push(w); return; } toDock(cur); }   // a passing warning sends the one in the middle to the left edge
     cur = w; show(w);
   };
+  // GOT IT (or a passing warning's time is up)
   S.hide = () => {
-    clearTimeout(hideT); const was = cur; cur = null;
-    if (box) { box.hidden = true; box.classList.remove('sg-on'); }
+    clearTimeout(hideT); clearTimeout(dockT); const was = cur; cur = null;
+    if (box) { box.hidden = true; box.classList.remove('sg-on', 'sg-center'); }
     if (was && was.done) { try { was.done(); } catch (_) {} }
-    if (queue.length) setTimeout(() => { if (!cur && queue.length) { cur = queue.shift(); show(cur); } }, 450);
+    next();
   };
-  S.waiting = () => queue.length;
+  S.waiting = () => queue.length; S.docked = () => docked.length;
 
   /* ---------- place pins (map markers) ---------- */
   const PI = {

@@ -126,6 +126,14 @@ decides when to speak.
 - **Place pins**: search results and your Home / Work / saved places are black map pins with a symbol (house,
   briefcase, cafe, gym, hospital, airport…); tapping a saved place gives directions there.
 
+## Aerial view, PINK ROUTE theme, weather warning in the middle then on the left
+- Camera button: bird's-eye → follow → **AERIAL** (pitch 74°, high and behind, looking far down the road; when slow or
+  stopped with a route it looks along the route ahead) → orbit. `applyCam` / `aheadBearing` in `js/app.js`.
+- **PINK ROUTE** theme (`marina`): sand, deep blue sea, slate 3D buildings, asphalt roads, a wide pink route.
+- Weather warnings (`Signs.flash(…, { stay: true })`): middle of the screen for 6 s, then a pulsing sign on the left
+  edge until it is opened and GOT IT is pressed; several can wait there. The follow-up is the weather's own second
+  warning on nearing the stretch.
+
 ## Map detail: land and roads
 - `js/detail.js` adds 12 layers from the tiles already loaded (no extra data), tinted from each theme's own colours:
   land (woods, sand, rock, farmland, wetland, ice; residential, retail, industrial, schools, hospitals, pitches,

@@ -18,7 +18,7 @@
   const VIEWS = ['sat', '3d', 'simple'], VN = { sat: 'SATELLITE', '3d': '3D', simple: 'SIMPLE' }, VT = { sat: 'SAT', '3d': '3D', simple: '2D' };
   const DEF = ['clay', 'day', 'holo', 'nvg'];
   // a swatch for each theme (the ring and Settings), roughly the colours it paints the map
-  const SW = { coast: ['#5fd4e8', '#f3dc6e', '#123'], clay: ['#ececec', '#9aa0a8', '#111'], day: ['#ffffff', '#ffb000', '#111'], holo: ['#2a0608', '#ff3b3b', '#fff'], nvg: ['#031a08', '#3bff6a', '#eafff0'],
+  const SW = { marina: ['#3f4048', '#ff4fc8', '#fff'], coast: ['#5fd4e8', '#f3dc6e', '#123'], clay: ['#ececec', '#9aa0a8', '#111'], day: ['#ffffff', '#ffb000', '#111'], holo: ['#2a0608', '#ff3b3b', '#fff'], nvg: ['#031a08', '#3bff6a', '#eafff0'],
     infra: ['#1a0600', '#ff7a1a', '#fff'], night: ['#1b120c', '#c98a4a', '#fff'], amber: ['#140c00', '#ffb000', '#ffe2a0'], std: ['#0d1f3d', '#4d8dff', '#fff'], cb: ['#0b1a33', '#ffb23c', '#fff'], mono: ['#d6d6d6', '#ffffff', '#111'] };
   const M = window.MapView = { view: VIEWS.includes(ls.get('mapView', '')) ? ls.get('mapView', '') : '3d' };
   if (!ls.get('mapView', '') && window.Layers && Layers.on && Layers.on.sat) M.view = 'sat';   // satellite already on from before: start there

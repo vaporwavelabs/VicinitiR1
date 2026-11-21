@@ -23,28 +23,35 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   await pg.screenshot({ path: path.join(SHOTS, 'weather-summary.png') });
   // start: the badge flashes and the advisory is said
   await E(() => { window.__said = []; const o = __V.say; __V.say = (t, x) => { __said.push(t); return o(t, x); }; });
-  await pg.tap('#sm-start'); await pg.waitForTimeout(6000);
+  await pg.tap('#sm-start'); await pg.waitForFunction(() => { const e = document.getElementById('sg-warn'); return e && !e.hidden; }, null, { timeout: 12000 }).catch(() => {}); await pg.waitForTimeout(500);
   const fl = await E(() => ({ shown: !document.getElementById('sg-warn').hidden, kind: document.getElementById('sg-warn').dataset.kind, text: document.getElementById('sg-warn').innerText.replace(/\n+/g, ' | '), flashing: getComputedStyle(document.getElementById('sg-warn')).animationName, said: __said.filter((t) => /Weather advisory/.test(t)) }));
   check('starting navigation flashes a WEATHER ADVISORY badge with the sign, the area and the caution, and says it', fl.shown && fl.kind === 'flood' && /^WEATHER ADVISORY \| FLOODING in San Diego County Coastal Areas, San Diego County Valleys, at the start\. Never ride through moving water\. Turn around\. \| GOT IT$/.test(fl.text) && fl.said[0] && /^Weather advisory\. Flooding on your route, in San Diego County Coastal Areas/.test(fl.said[0]) && fl.said.length === 1, fl);
+  const mid = await E(() => { const r = document.getElementById('sg-warn').getBoundingClientRect(); return { cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2), w: innerWidth, h: innerHeight, c: document.getElementById('sg-warn').classList.contains('sg-center') }; });
+  check('the weather warning shows in the middle of the screen', mid.c && Math.abs(mid.cx - mid.w / 2) < 4 && Math.abs(mid.cy - mid.h / 2) < 4, mid);
   await pg.screenshot({ path: path.join(SHOTS, 'weather-badge.png') });
   await pg.waitForTimeout(9000);
-  check('it stays on screen until GOT IT is pressed (15 s on, still there)', await E(() => !document.getElementById('sg-warn').hidden && document.getElementById('sg-warn').dataset.stay === '1'));
+  const dk = await E(() => { const c = document.querySelector('#sg-dock .sg-chip'), r = c && c.getBoundingClientRect(); return { box: document.getElementById('sg-warn').hidden, chips: document.querySelectorAll('#sg-dock .sg-chip').length, left: r ? Math.round(r.left) : null, mid: r ? Math.abs(r.top + r.height / 2 - innerHeight / 2) < 40 : false, size: r ? Math.round(r.width) : 0, label: c && c.getAttribute('aria-label') }; });
+  check('after a few seconds it shrinks to a small sign on the left edge and waits there (not acknowledged yet)', dk.box && dk.chips >= 1 && dk.left <= 12 && dk.mid && dk.size >= 48 && /WEATHER ADVISORY\. Open to acknowledge/.test(dk.label), dk);
+  await E(() => document.querySelector('#sg-dock .sg-chip').click()); await pg.waitForTimeout(400);
+  check('tapping that sign opens it in the middle again', await E(() => !document.getElementById('sg-warn').hidden && document.getElementById('sg-warn').classList.contains('sg-center') && document.getElementById('sg-warn').dataset.kind === 'flood' && document.querySelectorAll('#sg-dock .sg-chip').length === 1));   /* the rain warning still waits there */
   check('GOT IT is a real button, 40 pt tall or more', (await H.tappable(pg, '#sg-warn .sg-x')).ok && (await E(() => document.querySelector('#sg-warn .sg-x').getBoundingClientRect().height)) >= 40);
   await pg.tap('#sg-warn .sg-x'); await pg.waitForTimeout(300);
-  check('GOT IT puts the badge away', await E(() => document.getElementById('sg-warn').hidden));
+  check('GOT IT acknowledges it: gone from the middle and from the left edge', await E(() => document.getElementById('sg-warn').hidden && ![...document.querySelectorAll('#sg-dock .sg-chip')].some((c) => /WEATHER ADVISORY/.test(c.getAttribute('aria-label')))));
   // nearing the rain: a second badge
   const seg = await E(() => Weather.adv.segs.find((s) => s.k === 'rain'));
   await pg.waitForTimeout(6000); await ctx.setGeolocation({ latitude: seg.lat + 0.01, longitude: seg.lng }); await pg.waitForTimeout(6500);
+  await pg.waitForFunction(() => document.querySelector('#sg-dock .sg-chip') || !document.getElementById('sg-warn').hidden, null, { timeout: 10000 }).catch(() => {});
+  if (await E(() => document.getElementById('sg-warn').hidden && !!document.querySelector('#sg-dock .sg-chip'))) { await E(() => document.querySelector('#sg-dock .sg-chip').click()); await pg.waitForTimeout(400); }
   const near = await E(() => ({ kind: document.getElementById('sg-warn').dataset.kind, text: document.getElementById('sg-warn').innerText.replace(/\n+/g, ' | '), said: __said.filter((t) => /heavy rain ahead/i.test(t)) }));
   check('on nearing the rain the badge flashes HEAVY RAIN AHEAD with where it is and the distance, and it is said', near.kind === 'rain' && /^HEAVY RAIN AHEAD \| ?Heavy rain, 6\.0 mm\/h near Otay Ranch \(Olympic Parkway\) in [\d.]+ (mi|ft)/.test(near.text.replace('AHEADHeavy', 'AHEAD | Heavy')) && near.said.length === 1 && /^Heavy rain ahead, near Otay Ranch \(Olympic Parkway\), in/.test(near.said[0]), near);
   await pg.waitForTimeout(12000);
-  check('…and it stays until GOT IT too', await E(() => !document.getElementById('sg-warn').hidden && document.getElementById('sg-warn').dataset.kind === 'rain'));
-  await pg.tap('#sg-warn .sg-x'); await pg.waitForTimeout(300);
+  check('…the follow-up on nearing the stretch waits on the left edge too, until it is opened and GOT IT is pressed', await E(() => document.getElementById('sg-warn').hidden && document.querySelectorAll('#sg-dock .sg-chip').length === 1));
+  await E(() => document.querySelector('#sg-dock .sg-chip').click()); await pg.waitForTimeout(400); await pg.tap('#sg-warn .sg-x'); await pg.waitForTimeout(300);
   // a reroute (a new route object, new shape) and the half-hourly re-check: no warning comes back
   const n0 = await E(() => __said.length);
   await E(() => { const rt = __V.S.nav.rt, c = rt.geometry.coordinates; __V.S.nav.rt = Object.assign({}, rt, { geometry: { type: 'LineString', coordinates: c.slice(1) } }); Weather.adv = null; });
   await pg.waitForTimeout(12000);
-  check('each warning is given once: after a reroute and a fresh weather check nothing is shown or said again', await E((n0) => document.getElementById('sg-warn').hidden && __said.length === n0, n0), await E(() => __said.slice(-3)));
+  check('each warning is given once: after a reroute and a fresh weather check nothing is shown or said again', await E((n0) => document.getElementById('sg-warn').hidden && !document.querySelector('#sg-dock .sg-chip') && __said.length === n0, n0), await E(() => __said.slice(-3)));
   // a restart: still not again
   await pg.reload(); await pg.waitForFunction(() => window.Search && window.Weather, null, { timeout: 20000 }); await pg.waitForTimeout(4000);
   await E(() => { window.__said = []; const o = __V.say; __V.say = (t, x) => { __said.push(t); return o(t, x); }; });

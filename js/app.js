@@ -1443,8 +1443,8 @@
   document.addEventListener('pointerdown', () => Voice.unlock(), { once: true });
   syncVoiceKeys();
 
-  const HUD_T = ['clay', 'coast', 'holo', 'infra', 'night', 'std', 'amber', 'nvg', 'day', 'cb'], HUD_N = { clay: 'WHITE 3D', coast: 'PASTEL COAST', holo: 'HOLO', infra: 'THERMAL', night: 'NIGHT OPS', std: 'STANDARD', amber: 'AMBER NIGHT', nvg: 'NIGHT VISION', day: 'DAYLIGHT HI-VIS', cb: 'COLOR-SAFE' };
-  const HUD_HELP = { clay: 'White 3D model city on gray, with a lime route.', coast: 'Bright cyan water, cream land, see-through pale blue 3D buildings and soft yellow roads, with a pink route.', holo: 'Red hologram look.', infra: 'Thermal-style reds.', night: 'Warm low-glare night map.', std: 'Balanced blue map for most rides.', amber: 'Amber only: keeps your night vision after dark and on unlit back roads.', nvg: 'Green night-vision look: easy on the eyes in full darkness.', day: 'Light, high-contrast map for bright sun and glare on the screen.', cb: 'Blue/orange/yellow only: readable with red-green colorblindness.' };
+  const HUD_T = ['clay', 'coast', 'marina', 'holo', 'infra', 'night', 'std', 'amber', 'nvg', 'day', 'cb'], HUD_N = { clay: 'WHITE 3D', coast: 'PASTEL COAST', marina: 'PINK ROUTE', holo: 'HOLO', infra: 'THERMAL', night: 'NIGHT OPS', std: 'STANDARD', amber: 'AMBER NIGHT', nvg: 'NIGHT VISION', day: 'DAYLIGHT HI-VIS', cb: 'COLOR-SAFE' };
+  const HUD_HELP = { clay: 'White 3D model city on gray, with a lime route.', marina: 'Sand, deep blue sea, slate 3D buildings and asphalt roads, with a wide glowing pink route.', coast: 'Bright cyan water, cream land, see-through pale blue 3D buildings and soft yellow roads, with a pink route.', holo: 'Red hologram look.', infra: 'Thermal-style reds.', night: 'Warm low-glare night map.', std: 'Balanced blue map for most rides.', amber: 'Amber only: keeps your night vision after dark and on unlit back roads.', nvg: 'Green night-vision look: easy on the eyes in full darkness.', day: 'Light, high-contrast map for bright sun and glare on the screen.', cb: 'Blue/orange/yellow only: readable with red-green colorblindness.' };
   S.hudTheme = localStorage.getItem('hudTheme') || 'holo';
   function setHudTheme(t, announce) {
     if (!HUD_N[t]) t = 'holo'; S.hudTheme = t; localStorage.setItem('hudTheme', t);
@@ -2196,14 +2196,28 @@
     try { S.ro?.disconnect(); S.ro = new ResizeObserver(() => { try { S.map && S.map.resize(); } catch (_) {} }); S.ro.observe(m.getContainer()); } catch (_) {}
     applyOV(); setTimeout(() => { try { S.map.resize(); } catch (_) {} applyCam(true); }, 300);
   }
+  // which way the camera looks in the aerial view: along the route ahead (about 350 m on) when there is one and the rider
+  // is slow or stopped; otherwise the way the rider is heading
+  function aheadBearing() {
+    const hd = S.me.heading || 0; try {
+      const c = S.nav && S.nav.rt && S.nav.rt.geometry && S.nav.rt.geometry.coordinates; if (!c || c.length < 2 || (S.me.speed || 0) > 4) return hd;
+      let bi = 0, bd = Infinity; for (let i = 0; i < c.length; i++) { const d = Geo.distanceMeters(S.me.lat, S.me.lng, c[i][1], c[i][0]); if (d < bd) { bd = d; bi = i; } }
+      if (bd > 150) return hd;
+      let j = bi, run = 0; while (j < c.length - 1 && run < 350) { run += Geo.distanceMeters(c[j][1], c[j][0], c[j + 1][1], c[j + 1][0]); j++; }
+      if (j === bi) return hd;
+      const a = c[bi], b = c[j], y = Math.sin((b[0] - a[0]) * Math.PI / 180) * Math.cos(b[1] * Math.PI / 180), x = Math.cos(a[1] * Math.PI / 180) * Math.sin(b[1] * Math.PI / 180) - Math.sin(a[1] * Math.PI / 180) * Math.cos(b[1] * Math.PI / 180) * Math.cos((b[0] - a[0]) * Math.PI / 180);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    } catch (_) { return hd; } }
   function applyCam(force) {
     const m = S.map?.map; if (!m || !S.me || S.camFree) return;
     const h = m.getContainer().clientHeight || 400, d = force ? 600 : 950, lin = (x) => x;
     const foc = S.camFocus || S.ovFocus;
     if (foc) { const p = posOf(foc); if (p) m.easeTo({ center: [p.lng, p.lat], zoom: 17, pitch: 0, bearing: 0, padding: PAD0, duration: d, easing: lin }); return; }
     const mode = S.cam;
-    try { if (m.getLayer('buildings-3d')) m.setLayoutProperty('buildings-3d', 'visibility', mode === 'chase' ? 'visible' : 'none'); } catch (_) {}
+    try { if (m.getLayer('buildings-3d')) m.setLayoutProperty('buildings-3d', 'visibility', mode === 'chase' || mode === 'aerial' ? 'visible' : 'none'); } catch (_) {}
     const me = [S.me.lng, S.me.lat], v = S.me.speed || 0;
+    // AERIAL: high above and behind, looking far down the road ahead (the route runs up the screen into the distance)
+    if (mode === 'aerial') { try { if (m.getMaxPitch() < 78) m.setMaxPitch(78); } catch (_) {} m.easeTo({ center: me, bearing: aheadBearing(), pitch: 74, zoom: v > 25 ? 15.3 : 15.9, padding: { top: Math.round(h * 0.6), bottom: 0, left: 0, right: 0 }, duration: d, easing: lin }); return; }
     if (mode === 'chase') m.easeTo({ center: me, bearing: S.me.heading || 0, pitch: 60, zoom: v > 25 ? 15.6 : v > 12 ? 16.3 : 17, padding: { top: Math.round(h * 0.42), bottom: 0, left: 0, right: 0 }, duration: d, easing: lin });
     else if (mode === 'bird') m.easeTo({ center: me, bearing: 0, pitch: 0, zoom: v > 25 ? 14.5 : 15.6, padding: PAD0, duration: d, easing: lin });
     else {
