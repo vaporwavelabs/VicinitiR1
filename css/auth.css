@@ -64,3 +64,5 @@ body.ui2 #device>section.screen.active.au-art:not([data-screen=login]){backgroun
 /* signed out: public rides around (count and names only) */
 .w-near{margin:10px 22px 0;padding:14px 16px;border-radius:16px;background:rgba(0,0,0,.55);color:#fff;font:600 14.5px/1.4 'Exo 2',system-ui,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .w-near[hidden]{display:none}.w-near b{display:block;font-weight:800;letter-spacing:.04em}.w-near ul{margin:8px 0;padding-left:18px}.w-near li{margin:3px 0}.w-near i{font-style:normal;color:#ff5a4d;font-weight:800;font-size:12px;letter-spacing:.08em}.w-near small{display:block;opacity:.8;font-size:13px}
+/* the bot check (js/captcha.js): takes room only when it has something to show */
+.cap{min-height:0;margin:2px 0 6px}.cap[hidden]{display:none}

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#000000">
+<!-- bot check at sign-in and sign-up (js/captcha.js): the PUBLIC Turnstile site key goes here; empty = off -->
+<meta name="turnstile-key" content="">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>RIDANZA</title>
@@ -40,6 +42,7 @@
 <link rel="stylesheet" href="css/staging.css">
 <!-- the libraries the app runs (sign-in, map, QR) are served from this site, not a public CDN: vendor/ -->
 <script src="/vendor/supabase.js"></script>
+<script src="js/captcha.js"></script>
 <!-- if the first CDN is unreachable, load the same file (same hash) from a second CDN before the app starts -->
 <script src="js/zoomguard.js"></script>
 <script src="js/sb-fallback.js"></script>
@@ -68,6 +71,7 @@
       <label class="au-f"><span class="vh">Email</span><input id="li-email" type="email" placeholder="Email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
       <label class="au-f"><span class="vh">Password</span><input id="li-pass" type="password" placeholder="Password" autocomplete="current-password" enterkeyhint="go"></label>
       <div class="au-row"><label class="au-rem"><input type="checkbox" id="li-rem" checked><span>Remember me</span></label><button class="au-link" id="li-forgot" type="button">Forgot password?</button></div>
+      <div class="cap" id="cap-li" hidden></div>
       <div class="err" id="li-err" role="status" aria-live="polite"></div>
       <button class="au-btn" id="btn-login" type="button">Log In</button>
       <button class="au-link au-big" id="w-signup" data-go="signup" type="button">Sign Up</button>
@@ -154,6 +158,7 @@
       <label class="au-f"><span class="vh">Rider name</span><input id="su-name" placeholder="Rider name" autocomplete="nickname" enterkeyhint="next"></label>
       <label class="au-f"><span class="vh">Email</span><input id="su-email" type="email" placeholder="Email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
       <label class="au-f"><span class="vh">Password, at least 6 characters</span><input id="su-pass" type="password" placeholder="Password (6+ characters)" autocomplete="new-password" enterkeyhint="go"></label>
+      <div class="cap" id="cap-su" hidden></div>
       <div class="err" id="su-err" role="status" aria-live="polite"></div>
       <button class="au-btn" id="btn-signup" type="button">Create Account</button>
       <button class="au-link au-big" data-go="login" type="button">Already have an account? Log In</button>

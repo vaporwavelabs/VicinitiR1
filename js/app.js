@@ -290,6 +290,8 @@
   }
   $('#lb-push').onclick = () => enablePush(); $('#btn-pf-push').onclick = () => enablePush();
 
+  // the bot check's one-time token for this attempt (js/captcha.js); nothing when the check is not set up
+  const capToken = (where) => (window.Captcha && Captcha.on ? Captcha.get(where) : Promise.resolve(undefined));
   const PRIV = ['emergency_contact_name', 'emergency_contact_phone', 'medical_notes'];
   // takes the private fields out of a profile row and saves them in the rider's own private record; returns them
   async function savePrivate(row) {
@@ -308,6 +310,7 @@
   /* ---------- sign in / sign up: plain-language errors, one request at a time ---------- */
   const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
   const authMsg = (error) => {
+    { const cm = window.Captcha && Captcha.msg ? Captcha.msg(error) : null; if (cm) return cm; }
     const m = String(error?.message || error || ''), c = error?.code;
     if (c === 'invalid_credentials' || /invalid login/i.test(m)) return 'Wrong email or password. Tap “Forgot password?” to reset it, or “Email me a sign-in link” to sign in without one.';
     if (c === 'email_not_confirmed' || /not confirmed/i.test(m)) return 'This email isn’t confirmed yet. Tap “Email me a sign-in link” and open the link we send you.';
@@ -336,14 +339,16 @@
     const email = $('#li-email').value.trim(), password = $('#li-pass').value; applyRemember(email);
     if (!isEmail(email)) return setMsg('#li-err', 'Enter the email for your account.');
     if (!password) return setMsg('#li-err', 'Enter your password, or tap “Email me a sign-in link” to sign in without one.');
-    const { error } = await sb.auth.signInWithPassword({ email, password });
+    const cap = await capToken('li');
+    const { error } = await sb.auth.signInWithPassword(cap ? { email, password, options: { captchaToken: cap } } : { email, password });
     // a dropped connection comes back as an error object, not a throw: throw it so the retry above gets its one try
     if (error && /failed to fetch|network|load failed/i.test(String(error.message || ''))) throw error;
     if (error) setMsg('#li-err', authMsg(error));
   });
   authBtn('#btn-magic', '#li-err', async () => {
     const email = $('#li-email').value.trim(); if (!isEmail(email)) return setMsg('#li-err', 'Enter your email first.'); applyRemember(email);
-    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectUrl() } });
+    const cap = await capToken('li');
+    const { error } = await sb.auth.signInWithOtp({ email, options: Object.assign({ emailRedirectTo: redirectUrl() }, cap ? { captchaToken: cap } : null) });
     if (error) return setMsg('#li-err', authMsg(error));
     setMsg('#li-err', 'Sign-in link sent to ' + email + '. Open it on this phone. Check spam if it isn’t there in a minute.', true);
   });
@@ -351,7 +356,8 @@
   $('#li-forgot').onclick = () => { $('#fp-email').value = $('#li-email').value.trim(); setMsg('#fp-err', ''); go('forgot'); if (!$('#fp-email').value) setTimeout(() => $('#fp-email').focus(), 80); };
   authBtn('#btn-forgot', '#fp-err', async () => {
     const email = $('#fp-email').value.trim(); if (!isEmail(email)) return setMsg('#fp-err', 'Enter the email for your account.');
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    const cap = await capToken('li');
+    const { error } = await sb.auth.resetPasswordForEmail(email, Object.assign({ redirectTo: location.origin + location.pathname }, cap ? { captchaToken: cap } : null));
     if (error && /failed to fetch|network|load failed/i.test(String(error.message || ''))) throw error;
     if (error) return setMsg('#fp-err', authMsg(error));
     $('#li-email').value = email;
@@ -371,7 +377,8 @@
     const name = $('#su-name').value.trim() || 'Rider', email = $('#su-email').value.trim(), password = $('#su-pass').value;
     if (!isEmail(email)) return setMsg('#su-err', 'Enter a valid email address.');
     if (password.length < 6) return setMsg('#su-err', 'Pick a password with at least 6 characters.');
-    const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name }, emailRedirectTo: redirectUrl() } });
+    const cap = await capToken('su');
+    const { data, error } = await sb.auth.signUp({ email, password, options: Object.assign({ data: { display_name: name }, emailRedirectTo: redirectUrl() }, cap ? { captchaToken: cap } : null) });
     if (error) return setMsg('#su-err', authMsg(error));
     // For an email that already has an account the server answers "ok" with an empty identity list and sends nothing.
     if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
