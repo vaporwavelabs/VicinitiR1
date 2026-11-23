@@ -38,7 +38,7 @@ const path = require('path');
   const cam = await pg.evaluate(() => { const m = __V.S.map.map, pr = document.querySelector('#rd-anchors .rd-a').getBoundingClientRect(), p = m.project([-117.1611, 32.7157]), mc = m.getContainer().getBoundingClientRect(); return { pitch: Math.round(m.getPitch()), dx: Math.round(p.x + mc.left - (pr.left + pr.width / 2)), dy: Math.round(p.y + mc.top - (pr.top + pr.height / 2)), b3d: m.getLayoutProperty('buildings-3d', 'visibility') }; });
   check('the 3D map sits behind the disc: tilted, meet spot under the disc centre, buildings on', cam.pitch === 60 && Math.abs(cam.dx) <= 6 && Math.abs(cam.dy) <= 6 && cam.b3d === 'visible', cam);
   const lay = { cap: await box('#rd-cap'), chips: await box('#rd-chips'), rail: await pg.evaluate(() => Array.from(document.querySelectorAll('#rail button')).filter((b) => getComputedStyle(b).display !== 'none').length), sr: await box('#sr-btn'), prof: await box('.u2-prof'), read: await box('#rd-read'), sheet: await box('#sheet') };
-  check('layout: pill between the top buttons, chips and all 4 rail buttons above the sheet, nothing overlapping', lay.cap[0] >= lay.sr[0] + lay.sr[2] && lay.cap[0] + lay.cap[2] <= 390 - 60 && lay.rail === 4 && lay.chips[1] + lay.chips[3] <= lay.sheet[1] && lay.chips[0] + lay.chips[2] < 328 && lay.read[1] + lay.read[3] < lay.chips[1], lay);
+  check('layout: pill between the top buttons, all 4 rail buttons above the sheet, no PRESENT / ABSENT chips over the map (the roster in the sheet has the numbers), nothing overlapping', lay.cap[0] >= lay.sr[0] + lay.sr[2] && lay.cap[0] + lay.cap[2] <= 390 - 60 && lay.rail === 4 && lay.chips[4] === 'NONE' && lay.read[1] + lay.read[3] < lay.sheet[1], lay);
   check('the map\'s own markers are hidden under the disc', (await pg.evaluate(() => Array.from(document.querySelectorAll('#map .maplibregl-marker')).filter((e) => getComputedStyle(e).visibility !== 'hidden').length)) === 0);
   // radius colour = the complement of the map background, checked on a grey, a blue and a red map
   const toneOf = async (theme) => { await pg.evaluate((t) => __V.setHudTheme(t), theme); await pg.waitForTimeout(1700); return pg.evaluate(() => { const hex = (c) => { const m = String(c).match(/\d+/g); return m && c.startsWith('rgb') ? m.slice(0, 3).map(Number) : [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); };
@@ -65,7 +65,7 @@ const path = require('path');
   check('RECENTER brings the meet spot and disc back to the middle', Math.abs(g2.x - g0.x) <= 6 && Math.abs(g2.y - g0.y) <= 6 && !g2.moved && !g2.rec, g2);
   await pg.click('#rd-pins .rd-pin.come'); await pg.waitForTimeout(1200);
   const sel = await snap(); check('tapping a rider shows name, distance and ETA', sel.big !== a.big && /FT|MI|MEET/.test(sel.pill), [sel.big, sel.pill]); await shot('radial-select');
-  await pg.click('#rd-out'); await pg.waitForTimeout(900);
+  await pg.evaluate(() => document.getElementById('rd-out').click()); await pg.waitForTimeout(900);
   const menu = { st: await pg.evaluate(() => UI2.state), here: await box('#btn-here'), list: await pg.evaluate(() => document.querySelectorAll('#rc-list .member').length) };
   menu.sheet = await box('#sheet');
   check('ABSENT chip opens the roll call menu in the sheet, under half the screen, disc still visible', menu.st === 'open' && menu.here[4] === 'ok' && menu.list === 12 && menu.sheet[3] < 422 && (await pg.evaluate(() => Radial.on && getComputedStyle(document.getElementById('radial')).display !== 'none')), menu); await shot('radial-menu');

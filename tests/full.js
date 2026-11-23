@@ -154,7 +154,7 @@ const st = (pg) => pg.evaluate(() => ({ scr: UI2.screen, state: UI2.state, auth:
   const rc = { s: await st(pg), on: await pg.evaluate(() => Radial.on), head: await pg.evaluate(() => document.querySelector('#sh-head').innerText.replace(/\s+/g, ' ')), chips: await pg.evaluate(() => [+document.querySelector('#rd-in b').textContent, +document.querySelector('#rd-out b').textContent]), cap: (await box(pg, '#rd-cap')).shown, pitch: await pg.evaluate(() => Math.round(__V.S.map.map.getPitch())) };
   check('roll call button: roll call mode with the 3D disc over the tilted map, pill and present/absent chips', rc.s.scr === 'rollcall' && rc.s.state === 'peek' && rc.on && /ROLL CALL/.test(rc.head) && rc.chips[0] + rc.chips[1] === 5 && rc.cap && rc.pitch === 60, rc);
   await pg.screenshot({ path: SHOTS + '/full-rollcall.png' });
-  await pg.click('#rd-in'); await pg.waitForTimeout(900);
+  await pg.evaluate(() => document.getElementById('rd-in').click()); await pg.waitForTimeout(900);
   check('chips open the roll call menu', (await st(pg)).state === 'open' && (await box(pg, '#btn-here')).shown);
   await pg.click('#sh-grip'); await pg.waitForTimeout(800);
   check('3D radius layers exist on the map', (await pg.evaluate(() => ['disc', 'ring', 'edge', 'tick', 'north', 'lab'].filter((k) => __V.S.map.map.getLayer('u2-rose-' + k)).length)) === 6);

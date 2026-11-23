@@ -9,10 +9,9 @@
 .ro-side{padding:0 6px;min-width:0}
 .ro-side+.ro-side{border-left:1px solid rgba(255,255,255,.14)}
 .ro-side small{display:block;margin-bottom:4px;font:800 12px/1.2 'Exo 2',system-ui,sans-serif;letter-spacing:.08em}
-.ro-row{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;min-height:44px;align-items:center}
-.ro-b{width:44px;height:44px;padding:4px 3px;border:0;background:none;display:grid;place-items:center}
-.ro-h{width:38px;height:35px;display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
-.ro-h.dim{opacity:.8}
+.ro-row{display:flex;flex-wrap:wrap;justify-content:center;gap:1px;min-height:56px;align-items:center}
+.ro-b{width:46px;height:56px;padding:2px 2px;border:0;background:none;display:grid;place-items:center}
+.ro-h{width:41px;height:52px;display:block;object-fit:contain}
 .ro-more,.ro-none{font:800 12px/1 'Exo 2',system-ui,sans-serif;letter-spacing:.06em;opacity:.7;padding:0 6px}
 .ro-teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin-top:12px}
 .ro-team{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:0;border:0;background:none;color:inherit}
@@ -25,3 +24,6 @@
 #rc-roster{padding-top:6px}
 .ro-title{border-top:0;margin-top:4px}
 .ro-sides{margin-top:6px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12)}
+
+/* during roll call the roster carries the numbers and the way there: no PRESENT / ABSENT chips and no NAVIGATE button over the map */
+body.ui2.rd-rc #rd-chips,body.ui2.rd-rc #gc-nav{display:none!important}

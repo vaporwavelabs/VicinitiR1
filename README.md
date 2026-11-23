@@ -371,8 +371,10 @@ the bike's own sensors or a native app. Test: `node tests/locate.js`.
 time since once it is under way), then RIDE ROSTER: a helmet for every rider, in their team's colour under PRESENT
 (checked in, inside the check-in radius, or answered the roll call) and grey under ABSENT, 12 a side then "+N". Under
 that a button per team in its colour with present / total; tapping it jumps to that team in the list. With no teams
-each rider has a colour of their own. The helmets are drawn in code. The old ROLL CALL box is replaced by it; the
-rider list underneath is unchanged. Test: `node tests/roster.js`.
+the six colours are dealt out in turn. The helmets are the owner's artwork (`helmets/*.png`, cut from the roster design
+they supplied): a rider wears the one nearest their team's colour. The old ROLL CALL box is replaced by it; the rider
+list underneath is unchanged. During roll call the PRESENT / ABSENT chips and the NAVIGATE button no longer sit over
+the map (the roster carries the numbers). Test: `node tests/roster.js`.
 
 ## Highways by number, their signs, exit numbers, and the speed limit (2026-11-23)
 
