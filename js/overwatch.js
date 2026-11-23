@@ -562,6 +562,7 @@
   // where to switch location back on, for the browser this is
   function howToAllow() {
     const ua = navigator.userAgent, ios = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), home = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (ios && home) return 'Location is off for this home-screen app. It uses Safari’s website setting: 1) iPhone Settings → Privacy & Security → Location Services (on) → Safari Websites → While Using the App, Precise Location on. 2) iPhone Settings → Apps → Safari → Location → Ask or Allow. 3) Close Ridanza completely (swipe it away), open it again and tap Allow when asked. Or tap TRY AGAIN here.';
     if (ios && /CriOS/.test(ua)) return 'Location is off for Chrome or for this site. 1) iPhone Settings → Apps → Chrome → Location → While Using the App (and Precise Location on). 2) Also check Settings → Privacy & Security → Location Services is on. 3) Come back here and tap TRY AGAIN; if Chrome asks, choose Allow.';
     if (ios && /FxiOS|EdgiOS/.test(ua)) return 'Location is off for this browser. iPhone Settings → Apps → this browser → Location → While Using the App. Then come back and tap TRY AGAIN.';
     if (ios) return 'Location is off for ' + (home ? 'Ridanza' : 'Safari') + '. iPhone Settings → Privacy & Security → Location Services (on) → Safari Websites → While Using the App. In Safari you can also tap the “aA” or page icon by the address → Website Settings → Location → Allow. Then come back and tap TRY AGAIN.';
