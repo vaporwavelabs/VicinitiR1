@@ -325,6 +325,12 @@ to what a web app on a phone can do. `js/locate.js`, with the estimator in `js/o
   (6,000 entries, no name, account or ride); SAVE DIAGNOSTICS FILE shares or downloads it. `node tests/replay.js
   file.json` withholds stretches of its fixes and reports how far the estimate was from them.
 
+- **Diagnostics panel.** Menu › DIAGNOSTICS (the same switch as in Settings) puts a panel on the map comparing GPS
+  (latitude, longitude, accuracy), MAP (where the app draws the rider, and how far from GPS) and DATABASE (the rider's
+  own stored position read back every 10 s in a group ride: metres off and age). CONFIRM marks the moment as checked
+  by the rider; the panel shows CONFIRMED or NOT CONFIRMED (it lapses after 50 m or 60 s). Every 5 s the comparison
+  is added to the diagnostics log (`m`), with database reads (`d`) and confirmations (`k`).
+
 Not built, on purpose: wheel-speed and gyro-bias filters, a routing graph on the phone, particle filters. They need
 the bike's own sensors or a native app. Test: `node tests/locate.js`.
 

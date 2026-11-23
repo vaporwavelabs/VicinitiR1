@@ -183,6 +183,39 @@ const FAKE_GEO = () => {
   check('…and the circle drawn was honest: on the road, the truth was inside it every time', rp.road.inside === rp.road.n, rp.road.inside + '/' + rp.road.n);
   check('no page errors (diagnostics)', errs.length === 0, errs); await ctx.close();
 
+  /* ===== 6. the diagnostics panel: GPS vs map vs database, confirmed or not ===== */
+  ({ ctx, pg, errs, net } = await open());
+  await home(pg); await ride(pg); await pg.waitForTimeout(1500);
+  const mb = await E(pg, () => { const b = document.getElementById('mn-diag'); return { there: !!b, inMenu: !!(b && b.closest('#sheet')), txt: b && b.textContent, pressed: b && b.getAttribute('aria-pressed'), panel: !!document.getElementById('dg-panel') }; });
+  check('the menu has a DIAGNOSTICS switch, off; no panel on the map while it is off', mb.there && mb.inMenu && mb.txt === 'DIAGNOSTICS' && mb.pressed === 'false' && !mb.panel, mb);
+  // the server holds a position for this rider about 20 m west of where the phone now is, 8 s old
+  net.peer = { user_id: 'me', lat: 32.7157, lng: -117.16131, recorded_at: new Date(Date.now() - 8000).toISOString() };
+  await E(pg, () => { __geo.push(32.7157, -117.1611, { speed: 0, heading: 90 }); document.getElementById('mn-diag').click(); });
+  await pg.waitForFunction(() => { const p = document.getElementById('dg-panel'); return p && !p.hidden && /m off/.test(p.innerText); }, null, { timeout: 15000 }).catch(() => {});
+  const p1 = await E(pg, () => { const p = document.getElementById('dg-panel'), q = (i) => p.querySelector(i).textContent, b = document.getElementById('mn-diag'), ok = document.getElementById('dg-ok').getBoundingClientRect(); return { gps: q('#dg-gps'), map: q('#dg-map'), db: q('#dg-db'), st: q('#dg-st'), btn: q('#dg-ok'), n: q('#dg-n'), menu: b.textContent + '/' + b.getAttribute('aria-pressed'), set: document.getElementById('st-diag').checked, h: ok.height, read: Locate.panel.read() }; });
+  check('switched on in the menu (the Settings switch follows): a panel on the map shows the GPS latitude and longitude with its accuracy', p1.menu === 'DIAGNOSTICS ON/true' && p1.set && /^32\.71570, -117\.16110 ±\d+ m$/.test(p1.gps), p1);
+  check('…where the app draws the rider on the map, and how far that is from the GPS position', /^32\.7157\d, -117\.1611\d · (AS GPS|ON [A-Z ]+) · \d+ m from GPS$/.test(p1.map) && p1.read.mapOff <= 30, p1.map);
+  check('…and the position stored in the database for this rider, compared: how many metres off and how old', /^32\.71570, -117\.16131 · (1[89]|2[0-2]) m off · \d+ s old$/.test(p1.db) && p1.read.dbAge >= 8 && p1.read.dbAge < 40, p1.db);
+  check('…NOT CONFIRMED, with a thumb-sized CONFIRM button', p1.st === 'NOT CONFIRMED' && p1.btn === 'CONFIRM' && p1.h >= 44, [p1.st, p1.btn, p1.h]);
+  await pg.screenshot({ path: path.join(__dirname, 'shots', 'diag-panel.png') });
+  await pg.click('#dg-ok'); await pg.waitForTimeout(500);
+  const p2 = await E(pg, () => { const p = document.getElementById('dg-panel'), k = Locate.diag.log.filter((e) => e[0] === 'k'); return { st: p.querySelector('#dg-st').textContent, cls: p.querySelector('#dg-st').className, btn: p.querySelector('#dg-ok').textContent, dis: p.querySelector('#dg-ok').disabled, k: k[k.length - 1], nk: k.length }; });
+  check('CONFIRM: the panel says ✔ CONFIRMED, and the three positions with their differences are written to the log', p2.st === '✔ CONFIRMED' && p2.cls === 'ok' && p2.dis && p2.nk === 1 && p2.k.length === 11 && Math.abs(p2.k[2] - 32.7157) < 1e-5 && Math.abs(p2.k[8] + 117.16131) < 1e-5 && p2.k[9] >= 18 && p2.k[9] <= 22, p2);
+  await pg.waitForTimeout(6000);
+  const lg = await E(pg, () => { const L = Locate.diag.log, m = L.filter((e) => e[0] === 'm'), dd = L.filter((e) => e[0] === 'd'); return { m: m.length, last: m[m.length - 1], d: dd.length, dlast: dd[dd.length - 1], note: Locate.diag.file().note }; });
+  check('as it runs, the comparison is collected: GPS, map, the distance between them, the distance to the database copy, its age, confirmed or not', lg.m >= 1 && lg.last.length === 10 && lg.last[9] === 1 && lg.last[7] >= 18 && lg.d >= 1 && lg.dlast[6] >= 18 && /m = comparison every 5 s/.test(lg.note) && /k = rider pressed CONFIRM/.test(lg.note), lg);
+  // riding on: 60 m further, the confirmation no longer stands
+  await E(pg, () => __geo.push(32.7157, -117.1604, { speed: 10, heading: 90 })); await pg.waitForTimeout(2500);
+  const p3 = await E(pg, () => ({ st: document.querySelector('#dg-st').textContent, btn: document.querySelector('#dg-ok').textContent, m: Locate.diag.log.filter((e) => e[0] === 'm').slice(-1)[0] }));
+  check('after moving on it is NOT CONFIRMED again (a confirmation is for that place), and new lines are marked so', p3.st === 'NOT CONFIRMED' && p3.btn === 'CONFIRM', p3);
+  check('only this rider’s own row is read back from the database, nothing is written by the panel', net.gets.filter((g) => /^positions/.test(g) && /user_id=eq\.me/.test(g)).length >= 1 && !net.posts.some((p) => p.body && (p.body.log || p.body.confirmed)), net.gets.filter((g) => /user_id=eq\.me/.test(g)).length);
+  // not in a group ride: nothing is stored, and the panel says so
+  await E(pg, () => { __V.S.solo = true; Locate.panel.dbAt = 0; }); await pg.waitForTimeout(2500);
+  check('on a solo ride the panel says nothing is stored in the database', (await E(pg, () => document.querySelector('#dg-db').textContent)) === 'NOT IN A GROUP RIDE');
+  await E(pg, () => document.getElementById('mn-diag').click()); await pg.waitForTimeout(1300);
+  check('switched off in the menu: the panel goes, recording stops', await E(pg, () => document.getElementById('dg-panel').hidden && !Locate.diag.on && !document.getElementById('st-diag').checked && document.getElementById('mn-diag').textContent === 'DIAGNOSTICS'));
+  check('no page errors (panel)', errs.length === 0, errs); await ctx.close();
+
   await b.close();
   const ok = results.filter(Boolean).length; console.log(ok + '/' + results.length + ' passed'); process.exit(ok === results.length ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

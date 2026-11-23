@@ -22,3 +22,20 @@
 #lc-bar button{flex:1;min-height:52px;border-radius:12px;border:1px solid #555;background:#1c1c1c;color:#fff;font:700 15px/1 inherit;letter-spacing:.05em}
 #lc-bar #lc-yes{background:#ffb000;color:#111;border-color:#ffb000}
 .lc-note{margin-left:6px;color:#b6d64a;font-size:11px;letter-spacing:.05em}
+
+/* the diagnostics panel on the map (js/locate.js) */
+#dg-panel{position:fixed;left:8px;top:calc(var(--safe-t, env(safe-area-inset-top, 0px)) + 150px);z-index:45;width:min(300px,calc(100vw - 80px));padding:8px 10px;border-radius:12px;background:rgba(11,11,11,.88);border:1px solid #3a3a3a;color:#fff;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace}
+#dg-panel[hidden]{display:none}
+#dg-panel .dg-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+#dg-panel .dg-h b{letter-spacing:.08em;color:#ffb000}
+#dg-panel .dg-h small{color:#aaa}
+#dg-panel dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
+#dg-panel dt{color:#9aa0a8}
+#dg-panel dd{margin:0;word-break:break-word}
+#dg-panel .dg-f{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+#dg-panel #dg-st{font-weight:700;letter-spacing:.05em}
+#dg-panel #dg-st.ok{color:#b6d64a}
+#dg-panel #dg-st.no{color:#ff8a5c}
+#dg-panel #dg-ok{min-height:44px;min-width:120px;border-radius:10px;border:0;background:#ffb000;color:#111;font:700 13px/1 system-ui,sans-serif;letter-spacing:.05em}
+#dg-panel #dg-ok:disabled{background:#2f3a17;color:#b6d64a}
+.mn-diag{margin-top:8px}
