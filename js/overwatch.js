@@ -143,7 +143,7 @@
     setInterval(() => {
       if (!subs.size || G.state === 'denied') return;
       const age = now() - Math.max(G.fixT, G.checkT || 0);
-      if (age > O.tune.probeMs) probe();
+      if (age > (O.zoneWeak ? Math.min(O.tune.probeMs, 6000) : O.tune.probeMs)) probe();   // sooner where riders are known to lose GPS
       if (G.state === 'lost') estimate();
     }, 1000);
     // the phone was asleep or in another app: browsers often stop the GPS stream; start it again and ask for a fix
@@ -224,7 +224,7 @@
     const cs = c.line, at = cs && O.onLine(cs, c.lat, c.lng);
     const off = at ? Math.abs(((hd0 - at.brg + 540) % 360) - 180) : 999, dir = off < 60 ? 1 : off > 120 ? -1 : 0;
     if (at && at.d < 60 && dir) {
-      const kind = c.kind || 'route', max = kind === 'road' ? EST.roadMax : EST.routeMax;
+      const kind = c.kind || 'route', max = (kind === 'road' ? EST.roadMax : EST.routeMax) * (c.zone ? 1.5 : 1);   // where riders are known to lose GPS (js/locate.js), a loss is expected: trusted half as long again
       const p = O.along(cs, at, sp * Math.min(age, max), dir);
       const acc = base + (kind === 'road' ? 0.35 : 0.25) * sp * Math.min(age, max) + (p.end ? 40 : 0);
       const conf = kind === 'road' ? 'med' : age <= 60 ? 'high' : 'med';
@@ -252,7 +252,7 @@
     const L = G.lineFor;
     if (!L.cs) compass(true);
     const dr = G.dr && G.dr.t0 === t0 ? G.dr : null;
-    const r = O.reckon({ lat: lat0, lng: lng0, speed: sp, heading: hd0, acc: an ? 20 : c.accuracy || 10, age, line: L.cs, kind: L.kind, turn: !L.cs && CMP.h != null && CMP.h0 != null ? CMP.h - CMP.h0 : null, dr });
+    const r = O.reckon({ lat: lat0, lng: lng0, speed: sp, heading: hd0, acc: an ? 20 : c.accuracy || 10, age, line: L.cs, kind: L.kind, zone: !!O.zoneWeak, turn: !L.cs && CMP.h != null && CMP.h0 != null ? CMP.h - CMP.h0 : null, dr });
     if (!r) return;
     if (r.dr) G.dr = Object.assign(r.dr, { t0 });
     const was = G.est;

@@ -232,6 +232,62 @@ const FAKE_GEO = () => {
   check('switched off in the menu: the panel goes, recording stops, and the copy saved to the account is deleted', own.dels >= 1 && own.rows.length === 0 && await E(pg, () => document.getElementById('dg-panel').hidden && !Locate.diag.on && !document.getElementById('st-diag').checked && document.getElementById('mn-diag').textContent === 'DIAGNOSTICS'), own.dels);
   check('no page errors (panel)', errs.length === 0, errs); await ctx.close();
 
+  /* ===== 7. the positioning database: reports in, area knowledge out ===== */
+  ({ ctx, pg, errs, net } = await open());
+  const kb = { rows: [], cells: [], rpc: [] };
+  await ctx.route('**/rest/v1/loc_reports**', (r) => { const b = JSON.parse(r.request().postData() || '[]'); kb.rows.push(...(Array.isArray(b) ? b : [b])); r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); });
+  await ctx.route('**/rest/v1/rpc/loc_cells**', (r) => { kb.rpc.push(JSON.parse(r.request().postData() || '{}')); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(kb.cells) }); });
+  await home(pg); await ride(pg); await pg.waitForTimeout(1500);
+  await E(pg, () => { window.__toasts = []; const t = document.getElementById('toast'); new MutationObserver(() => { if (!t.hidden && t.textContent && __toasts[__toasts.length - 1] !== t.textContent) __toasts.push(t.textContent); }).observe(t, { childList: true, attributes: true, subtree: true, characterData: true }); });
+  await E(pg, () => __geo.push(32.71574, -117.16108, { acc: 6, speed: 0, heading: 90 })); await pg.waitForTimeout(4500);
+  check('with DIAGNOSTICS off this phone adds nothing to the database', kb.rows.length === 0, kb.rows.length);
+  check('…but it reads the totals for the area around it (every signed-in rider benefits)', kb.rpc.length >= 1 && Math.abs(kb.rpc[0].p_min_lat - (32.7157 - 0.06)) < 0.01 && kb.rpc[0].p_max_lng > kb.rpc[0].p_min_lng, kb.rpc[0]);
+  await E(pg, () => document.getElementById('mn-diag').click()); await pg.waitForTimeout(600);
+  check('switching it on says what is shared: anonymous notes on GPS quality by area, no name, no exact position', (await E(pg, () => __toasts.join(' | '))).includes('Anonymous notes on GPS quality by area go to the shared positioning database (no name, no exact position)'));
+  await E(pg, () => __geo.push(32.71574, -117.16108, { acc: 6, speed: 0, heading: 90 })); await pg.waitForFunction(() => Locate.kb.sent >= 1, null, { timeout: 9000 }).catch(() => {});
+  const r0 = kb.rows[0] || {};
+  check('a good fix is reported as "ok" for its map square (3 decimals, about 110 m): no rider, no ride, no exact position', kb.rows.length === 1 && r0.kind === 'ok' && r0.cell_lat === 32.716 && r0.cell_lng === -117.161 && Object.keys(r0).sort().join() === 'acc_m,cell_lat,cell_lng,kind,off_m', r0);
+  await E(pg, () => __geo.push(32.71576, -117.16106, { acc: 6, speed: 0, heading: 90 })); await pg.waitForTimeout(4500);
+  check('…once per square: the same square is not reported again for 10 minutes', kb.rows.length === 1, kb.rows.length);
+  await pg.click('#dg-ok'); await pg.waitForFunction(() => Locate.kb.sent >= 2, null, { timeout: 9000 }).catch(() => {});
+  const rc = kb.rows.find((r) => r.kind === 'confirm');
+  check('CONFIRM adds a "confirm" report with how far the map was from GPS', rc && rc.cell_lat === 32.716 && rc.off_m != null && rc.off_m <= 30, rc);
+  // GPS lost while moving
+  await E(pg, () => { Overwatch.tune.probeMs = 6000; }); for (let i = 0; i < 4; i++) { await E(pg, (i) => __geo.push(32.7157, -117.1611 + i * 0.0002, { acc: 6, speed: 20, heading: 90 }), i); await pg.waitForTimeout(1000); }
+  await E(pg, () => { __geo.mode = 'silent'; }); await pg.waitForFunction(() => Overwatch.gps.state === 'lost', null, { timeout: 20000 }).catch(() => {}); await pg.waitForTimeout(4500);
+  const rl2 = kb.rows.filter((r) => r.kind === 'lost');
+  check('losing GPS adds one "lost" report for the square where it went', rl2.length === 1 && Math.abs(rl2[0].cell_lat - 32.716) < 1e-9, rl2);
+  await E(pg, () => { __geo.mode = 'ok'; __geo.push(32.7157, -117.1590, { acc: 6, speed: 0, heading: 90 }); }); await pg.waitForTimeout(900);
+  // no signal: kept on the phone, sent later
+  await ctx.setOffline(true); const n0 = kb.rows.length;
+  await E(pg, () => { __geo.push(32.7300, -117.1500, { acc: 6, speed: 0, heading: 90 }); }); await pg.waitForTimeout(4500);
+  const pend = await E(pg, () => ({ n: Locate.kb.pend.length, ls: JSON.parse(localStorage.getItem('locPend') || '[]').length }));
+  await ctx.setOffline(false); await pg.waitForFunction(() => Locate.kb.pend.length === 0, null, { timeout: 12000 }).catch(() => {});
+  check('with no signal a report waits on the phone and goes when the signal is back', kb.rows.length === n0 + pend.n && pend.n >= 1 && pend.ls >= 1 && (await E(pg, () => Locate.kb.pend.length)) === 0, { pend, sent: kb.rows.length - n0 });
+  check('no page errors (reports)', errs.length === 0, errs); await ctx.close();
+
+  // OUT: an area where riders keep losing GPS
+  ({ ctx, pg, errs, net } = await open());
+  kb.rows = []; kb.rpc = [];
+  kb.cells = [{ lat: 32.716, lng: -117.161, n: 4, ok: 1, weak: 0, lost: 3, confirmed: 0, acc: 9, off_m: null }, { lat: 32.716, lng: -117.160, n: 2, ok: 0, weak: 1, lost: 0, confirmed: 1, acc: 30, off_m: 4 }, { lat: 32.740, lng: -117.150, n: 20, ok: 19, weak: 1, lost: 0, confirmed: 0, acc: 7, off_m: null }];
+  await ctx.route('**/rest/v1/loc_reports**', (r) => { const b = JSON.parse(r.request().postData() || '[]'); kb.rows.push(...(Array.isArray(b) ? b : [b])); r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); });
+  await ctx.route('**/rest/v1/rpc/loc_cells**', (r) => { kb.rpc.push(1); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(kb.cells) }); });
+  await home(pg); await ride(pg); await pg.waitForTimeout(1500);
+  await E(pg, () => { window.__toasts = []; const t = document.getElementById('toast'); new MutationObserver(() => { if (!t.hidden && t.textContent && __toasts[__toasts.length - 1] !== t.textContent) __toasts.push(t.textContent); }).observe(t, { childList: true, attributes: true, subtree: true, characterData: true }); });
+  await E(pg, () => __geo.push(32.7400, -117.1500, { acc: 6, speed: 10, heading: 180 })); await pg.waitForFunction(() => Locate.kb.cells.size === 3, null, { timeout: 9000 }).catch(() => {}); await pg.waitForTimeout(2500);
+  const z0 = await E(pg, () => ({ weak: Locate.kb.weak(32.7400, -117.1500), flag: Overwatch.zoneWeak, toasts: __toasts.filter((t) => /lose GPS/.test(t)).length, cached: !!localStorage.getItem('locCells') }));
+  check('an area with good reports is not a weak-GPS area (and the totals are kept on the phone for use offline)', z0.weak === false && !z0.flag && z0.toasts === 0 && z0.cached, z0);
+  await E(pg, () => __geo.push(32.71574, -117.16108, { acc: 6, speed: 10, heading: 90 })); await pg.waitForFunction(() => Overwatch.zoneWeak === true, null, { timeout: 9000 }).catch(() => {}); await pg.waitForFunction(() => __toasts.some((t) => /Riders often lose GPS/.test(t)), null, { timeout: 9000 }).catch(() => {});
+  const z1 = await E(pg, () => ({ around: Locate.kb.around(32.71574, -117.16108), flag: Overwatch.zoneWeak, toasts: __toasts.filter((t) => /Riders often lose GPS around here/.test(t)) }));
+  check('where riders keep losing GPS (4 poor or lost of 6 reports, neighbouring squares counted) the app knows, with DIAGNOSTICS off too', z1.flag === true && z1.around.n === 6 && z1.around.lost === 3 && z1.around.weak === 1, z1.around);
+  check('…and says so once on the way in', z1.toasts.length === 1, z1.toasts);
+  const rk = await E(pg, () => { const c = { lat: 32.7157, lng: -117.1611, speed: 20, heading: 90, acc: 6, age: 110, line: [[-117.17, 32.7157], [-117.10, 32.7157]], kind: 'road' }; return { plain: Overwatch.reckon(c), zone: Overwatch.reckon(Object.assign({ zone: true }, c)) }; });
+  check('…there an estimate along the road is trusted half as long again before it stops and asks (110 s: stopped elsewhere, still going here)', rk.plain.hold === true && rk.zone.hold === false && rk.zone.lng > rk.plain.lng, { plain: rk.plain.hold, zone: rk.zone.hold });
+  await E(pg, () => document.getElementById('mn-diag').click()); await pg.waitForFunction(() => { const a = document.getElementById('dg-area'); return a && /REPORTS/.test(a.textContent); }, null, { timeout: 8000 }).catch(() => {});
+  check('the diagnostics panel shows the area’s totals', (await E(pg, () => document.getElementById('dg-area').textContent)) === '6 REPORTS · GPS LOST 3 · POOR 1 · CONFIRMED 1 · WEAK GPS AREA', await E(pg, () => document.getElementById('dg-area').textContent));
+  await pg.screenshot({ path: path.join(__dirname, 'shots', 'diag-area.png') });
+  check('no page errors (area)', errs.length === 0, errs); await ctx.close();
+
   await b.close();
   const ok = results.filter(Boolean).length; console.log(ok + '/' + results.length + ' passed'); process.exit(ok === results.length ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

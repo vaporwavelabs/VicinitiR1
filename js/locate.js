@@ -180,7 +180,7 @@
     toast('Saved ' + name, 3000);
   };
   function paintDiag() { const el = d.getElementById('st-diag-n'); if (el) { const t = DG.on || DG.log.length ? DG.log.length + ' ENTRIES' : ''; if (el.textContent !== t) el.textContent = t; } }
-  d.addEventListener('change', (e) => { if (e.target && e.target.id === 'st-diag') { DG.on = diagOn(); if (DG.on) { lastTrace = Date.now(); toast('Recording position diagnostics on this phone. While navigating or riding solo, your latest position is also saved to your account for the comparison, and deleted when you switch this off.', 6500); } else PN.forget(); paintDiag(); } });
+  d.addEventListener('change', (e) => { if (e.target && e.target.id === 'st-diag') { DG.on = diagOn(); if (DG.on) { lastTrace = Date.now(); toast('Diagnostics on. Anonymous notes on GPS quality by area go to the shared positioning database (no name, no exact position). While navigating, your latest position is saved to your account for the comparison and deleted when you switch this off.', 8000); } else PN.forget(); paintDiag(); } });
   d.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#st-forget')) PN.forget(); });
   d.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#st-diag-save, #st-diag-clear'); if (!b) return; if (b.id === 'st-diag-save') DG.save(); else { DG.log.length = 0; paintDiag(); toast('Diagnostics cleared.', 2000); } });
 
@@ -253,7 +253,8 @@
     const x = PN.read(); if (!x.gps && !x.map) return toast('No position yet.', 2000);
     PN.ok = { t: Date.now(), at: x.gps || x.map };
     DG.log.push(['k', Date.now(), r5(x.gps ? x.gps.lat : null), r5(x.gps ? x.gps.lng : null), r5(x.map ? x.map.lat : null), r5(x.map ? x.map.lng : null), x.mapOff, r5(x.db ? x.db.lat : null), r5(x.db ? x.db.lng : null), x.dbOff, x.dbAge]);
-    toast('✔ Confirmed: the map has you in the right place. Saved to diagnostics.', 2600); paintPanel();
+    { const at = x.gps || x.map; KB.report('confirm', at.lat, at.lng, x.gps ? x.gps.acc : null, x.mapOff); }
+    toast('✔ Confirmed: the map has you in the right place. Added to the positioning database.', 2800); paintPanel();
   };
   // confirmed holds until the rider has moved 50 m on, or 60 s
   const confirmed = (x) => { const k = PN.ok; if (!k) return false; const cur = x.gps || x.map; if (Date.now() - k.t > 60000 || (cur && mOf(cur, k.at) > 50)) { PN.ok = null; return false; } return true; };
@@ -262,7 +263,7 @@
     const mb = d.getElementById('mn-diag'); if (mb) { mb.classList.toggle('on', DG.on); mb.setAttribute('aria-pressed', String(DG.on)); mb.textContent = DG.on ? 'DIAGNOSTICS ON' : 'DIAGNOSTICS'; }
     const show = DG.on && !d.body.classList.contains('ui2-auth') && !!(window.UI2 && (UI2.screen === 'home' || UI2.screen === 'ride'));
     if (!pn) { if (!show) return; pn = d.createElement('div'); pn.id = 'dg-panel'; pn.setAttribute('role', 'region'); pn.setAttribute('aria-label', 'Position diagnostics');
-      pn.innerHTML = '<div class="dg-h"><b>DIAGNOSTICS</b><small id="dg-n"></small></div><dl><dt>GPS</dt><dd id="dg-gps"></dd><dt>MAP</dt><dd id="dg-map"></dd><dt>DATABASE</dt><dd id="dg-db"></dd></dl><div class="dg-f"><span id="dg-st"></span><button type="button" id="dg-ok">CONFIRM</button></div>';
+      pn.innerHTML = '<div class="dg-h"><b>DIAGNOSTICS</b><small id="dg-n"></small></div><dl><dt>GPS</dt><dd id="dg-gps"></dd><dt>MAP</dt><dd id="dg-map"></dd><dt>DATABASE</dt><dd id="dg-db"></dd><dt>AREA</dt><dd id="dg-area"></dd></dl><div class="dg-f"><span id="dg-st"></span><button type="button" id="dg-ok">CONFIRM</button></div>';
       (d.getElementById('device') || d.body).appendChild(pn); pn.querySelector('#dg-ok').onclick = PN.confirm; }
     pn.hidden = !show; if (!show) return;
     const x = PN.read(), ok = confirmed(x), set = (id, t) => { const el = pn.querySelector(id); if (el.textContent !== t) el.textContent = t; };
@@ -270,6 +271,7 @@
     set('#dg-gps', x.gps ? fmt(x.gps.lat) + ', ' + fmt(x.gps.lng) + ' ±' + x.gps.acc + ' m' : x.lost ? 'LOST' : 'WAITING');
     set('#dg-map', x.map ? fmt(x.map.lat) + ', ' + fmt(x.map.lng) + ' · ' + x.map.how + (x.mapOff != null ? ' · ' + x.mapOff + ' m from GPS' : '') : '—');
     set('#dg-db', x.db ? fmt(x.db.lat) + ', ' + fmt(x.db.lng) + ' · ' + (x.dbOff != null ? x.dbOff + ' m off · ' : '') + x.dbAge + ' s old' : PN.why || 'READING…');
+    { const at = x.gps || x.map, t = at && KB.cells.size ? KB.around(at.lat, at.lng) : null; set('#dg-area', !at ? '—' : !KB.t ? 'READING…' : !t || !t.n ? 'NO REPORTS HERE YET' : t.n + ' REPORTS · GPS LOST ' + t.lost + ' · POOR ' + t.weak + ' · CONFIRMED ' + t.confirmed + (KB.weak(at.lat, at.lng) ? ' · WEAK GPS AREA' : '')); }
     const st = pn.querySelector('#dg-st'); st.textContent = ok ? '✔ CONFIRMED' : 'NOT CONFIRMED'; st.className = ok ? 'ok' : 'no';
     pn.querySelector('#dg-ok').textContent = x.lost ? 'CONFIRM WHERE' : ok ? 'CONFIRMED' : 'CONFIRM'; pn.querySelector('#dg-ok').disabled = ok && !x.lost;
     // the comparison itself is data: one line every 5 s (GPS, map, database, the differences, confirmed or not)
@@ -281,6 +283,70 @@
   PN.paint = paintPanel;
   d.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#mn-diag'); if (!b) return; const c = d.getElementById('st-diag'); if (c) c.click(); else { try { localStorage.setItem('st-diag', DG.on ? '0' : '1'); } catch (_) {} DG.on = !DG.on; } setTimeout(paintPanel, 80); });
   setInterval(() => { if (d.visibilityState === 'visible') try { paintPanel(); } catch (_) {} }, 1000);
+
+  /* ---------------- the positioning database (Locate.kb) ----------------
+     What phones observe about GPS, by place, pooled on the server for every rider (db/2026-11-23-loc-reports.sql).
+     IN   While DIAGNOSTICS is on, the phone adds short anonymous reports: a map square about 110 m across, and what
+          happened there: a good fix (ok), a poor one (weak, worse than 40 m), GPS lost (lost), or the rider pressed
+          CONFIRM (confirm, with how far the map was from GPS). No rider, no ride, no exact position. At most one of a
+          kind per square every 10 minutes; kept on the phone with no signal and sent later.
+     OUT  Every signed-in rider's phone reads the totals for the squares around it (kept for use offline) and uses
+          them: where riders keep losing GPS (3 or more poor or lost reports, a third or more of all reports there,
+          counting the neighbouring squares), the app
+            - checks for a stalled GPS sooner, so the estimate starts sooner;
+            - trusts an estimate along a road or route half as long again before it stops and asks (a tunnel is
+              expected there);
+            - says so once on the way in.
+          The diagnostics panel shows the square's totals (AREA). */
+  const KB = L.kb = { cells: new Map(), at: null, t: 0, pend: [], last: {}, busy: false };
+  const ck = (lat, lng) => (+lat).toFixed(3) + ',' + (+lng).toFixed(3);
+  try { const c = JSON.parse(ls('locCells') || 'null'); if (c && c.rows) { KB.at = c.at; KB.t = c.t; for (const r of c.rows) KB.cells.set(ck(r.lat, r.lng), r); } KB.pend = JSON.parse(ls('locPend') || '[]') || []; } catch (_) {}
+  const keepPend = () => { try { localStorage.setItem('locPend', JSON.stringify(KB.pend.slice(-200))); } catch (_) {} };
+  KB.report = (kind, lat, lng, acc, off) => {
+    if (!DG.on || !S.user || S.demo || S.sim || lat == null || lng == null) return false;
+    const k = kind + '|' + ck(lat, lng), now = Date.now(); if (now - (KB.last[k] || 0) < (kind === 'confirm' ? 60000 : 600000)) return false;
+    KB.last[k] = now;
+    KB.pend.push({ cell_lat: +(+lat).toFixed(3), cell_lng: +(+lng).toFixed(3), kind, acc_m: acc == null || isNaN(acc) ? null : Math.round(acc), off_m: off == null || isNaN(off) ? null : Math.round(off) });
+    if (KB.pend.length > 200) KB.pend.splice(0, KB.pend.length - 200);
+    keepPend(); KB.flush(); return true;
+  };
+  KB.flush = async () => {
+    const sb = V.sb; if (KB.busy || !KB.pend.length || !sb || !S.user || S.demo || navigator.onLine === false) return;
+    KB.busy = true; const batch = KB.pend.slice(0, 50);
+    try { const { error } = await sb.from('loc_reports').insert(batch); if (!error) { KB.pend.splice(0, batch.length); KB.sent = (KB.sent || 0) + batch.length; keepPend(); } } catch (_) {} finally { KB.busy = false; }
+  };
+  // the totals around a place: fetched again after 3 km or 30 minutes
+  KB.load = async (lat, lng) => {
+    const sb = V.sb; if (KB.loading || !sb || !sb.rpc || !S.user || S.demo || navigator.onLine === false) return;
+    if (KB.at && dist([KB.at[1], KB.at[0]], [lng, lat]) < 3000 && Date.now() - KB.t < 1800000) return;
+    KB.loading = true;
+    try { const { data, error } = await sb.rpc('loc_cells', { p_min_lat: lat - 0.06, p_min_lng: lng - 0.07, p_max_lat: lat + 0.06, p_max_lng: lng + 0.07 });
+      if (!error && Array.isArray(data)) { KB.cells.clear(); for (const r of data) KB.cells.set(ck(r.lat, r.lng), r); KB.at = [lat, lng]; KB.t = Date.now(); try { localStorage.setItem('locCells', JSON.stringify({ at: KB.at, t: KB.t, rows: data.slice(0, 1500) })); } catch (_) {} }
+      else KB.t = Date.now() - 1500000;   // could not read: try again in 5 minutes
+    } catch (_) {} finally { KB.loading = false; }
+  };
+  KB.cell = (lat, lng) => KB.cells.get(ck(lat, lng)) || null;
+  // the square and its 8 neighbours together
+  KB.around = (lat, lng) => { const t = { n: 0, ok: 0, weak: 0, lost: 0, confirmed: 0 }; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = KB.cell(lat + i * 0.001, lng + j * 0.001); if (c) { t.n += c.n; t.ok += c.ok; t.weak += c.weak; t.lost += c.lost; t.confirmed += c.confirmed; } } return t; };
+  KB.weak = (lat, lng) => { if (lat == null || !KB.cells.size) return false; const t = KB.around(lat, lng), bad = t.weak + t.lost; return bad >= 3 && bad / Math.max(1, t.n) >= 1 / 3; };
+  let lostFor = 0, zoneSaid = 0, inZone = false;
+  function kbTick() {
+    const g = O.gps, f = O.lastFix && O.lastFix(); if (!f) return;
+    const lat = f.coords.latitude, lng = f.coords.longitude, lost = g.state === 'lost';
+    KB.load(lat, lng);
+    // what this phone sees here, for the database
+    if (lost) { if (lostFor !== g.fixT) { lostFor = g.fixT; KB.report('lost', lat, lng, f.coords.accuracy); } }
+    else if (Date.now() - g.fixT < 4000 && g.state !== 'denied') { const a = f.coords.accuracy; if (a > 40) KB.report('weak', lat, lng, a); else if (a <= 15) KB.report('ok', lat, lng, a); }
+    if (KB.pend.length) KB.flush();
+    // what the database says about here, for this phone
+    const e = g.est, here = lost && e ? [e.lat, e.lng] : [lat, lng], weak = KB.weak(here[0], here[1]);
+    O.zoneWeak = weak;
+    if (weak && !inZone && !lost && (S.ride || S.solo || S.nav) && !S.demo && !S.sim && Date.now() - zoneSaid > 600000) { zoneSaid = Date.now(); toast('📡 Riders often lose GPS around here. If yours drops, the app keeps you on the road and tells you it is estimating.', 6000); }
+    inZone = weak;
+  }
+  KB.tick = kbTick;
+  addEventListener('online', () => KB.flush());
+  setInterval(() => { if (d.visibilityState === 'visible') try { kbTick(); } catch (_) {} }, 2000);
 
   DG.on = diagOn();
   setInterval(() => { if (d.visibilityState !== 'visible') return; try { C.collect(); } catch (_) {} try { watch(); } catch (_) {} try { pullFixes(); paintDiag(); } catch (_) {} }, 2000);

@@ -333,6 +333,15 @@ to what a web app on a phone can do. `js/locate.js`, with the estimator in `js/o
   by the rider; the panel shows CONFIRMED or NOT CONFIRMED (it lapses after 50 m or 60 s). Every 5 s the comparison
   is added to the diagnostics log (`m`), with database reads (`d`) and confirmations (`k`).
 
+- **The positioning database** (`Locate.kb`, `db/2026-11-23-loc-reports.sql`). While DIAGNOSTICS is on, the phone adds
+  anonymous reports to `loc_reports`: a map square about 110 m across (3 decimals) and what happened there (`ok`, `weak`
+  worse than 40 m, `lost`, `confirm` with the map-to-GPS distance). No rider, no ride, no exact position, the hour
+  only; one of a kind per square per 10 minutes; kept on the phone with no signal and sent later. Every signed-in
+  rider's phone reads the totals around it (`loc_cells`, cached for offline). Where 3 or more reports are poor or lost
+  and they are a third or more of the reports (neighbouring squares counted), the app checks for a stalled GPS sooner,
+  trusts an estimate along a road or route half as long again, and says so once on the way in. The panel's AREA line
+  shows the totals. The rows cannot be read by anyone; only the totals, and only when signed in.
+
 Not built, on purpose: wheel-speed and gyro-bias filters, a routing graph on the phone, particle filters. They need
 the bike's own sensors or a native app. Test: `node tests/locate.js`.
 
