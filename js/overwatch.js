@@ -155,6 +155,17 @@
     }, 1000);
     // the phone was asleep or in another app: browsers often stop the GPS stream; start it again and ask for a fix
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') G.resumeAt = now(); if (document.visibilityState === 'visible' && subs.size) { stopReal(); startReal(); setTimeout(probe, 400); } });
+    /* LOCATION WAS REFUSED. The phone says no once, and nothing changes until it is asked again, so the app asks again:
+       when it comes back to the screen (the rider has usually just been to Settings), every 20 s while it is in view,
+       and when the rider taps TRY AGAIN. The moment the phone answers, everything carries on by itself. */
+    O.retryGps = (byRider) => new Promise((done) => {
+      if (G.retrying) return done(false); G.retrying = true; G.retries = (G.retries || 0) + 1;
+      real.get((p) => { G.retrying = false; G.lastAction = 'location allowed again'; if (G.state === 'denied') G.state = 'idle'; deliver(p, 'gps'); stopReal(); startReal(); paint(); done(true); },
+        (e) => { G.retrying = false; if (e && e.code !== 1 && G.state === 'denied') { G.state = 'idle'; if (openInc.gps) resolve('gps', 'location allowed again'); stopReal(); startReal(); setTimeout(probe, 300); } paint(); done(false); },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: byRider ? 12000 : 8000 });
+    });
+    setInterval(() => { if (G.state === 'denied' && document.visibilityState === 'visible') O.retryGps(); }, 20000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && G.state === 'denied') setTimeout(() => O.retryGps(), 500); });
     O.subs = () => subs.size;
     O.lastFix = () => last;
 
@@ -542,24 +553,36 @@
   function paint() {
     ui(); if (!chip) return;
     const st = O.status(), auth = document.body.classList.contains('ui2-auth');
-    chip.hidden = !st || auth; if (st) { chip.textContent = st.t; chip.className = 'ow-' + st.lvl; }
+    const onSettings = !!document.querySelector('.screen.active[data-screen=settings]');   // the panel says it there; the chip would sit on the title
+    chip.hidden = !st || auth || onSettings; if (st) { chip.textContent = st.t; chip.className = 'ow-' + st.lvl; }
     if (panel && panel.offsetParent !== null) renderPanel();
   }
   O.paint = paint;
   function row(name, ok, val, sub) { return `<div class='ow-row'><i class='${ok}'></i><b>${esc(name)}</b><span>${esc(val)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`; }
+  // where to switch location back on, for the browser this is
+  function howToAllow() {
+    const ua = navigator.userAgent, ios = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), home = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (ios && /CriOS/.test(ua)) return 'Location is off for Chrome or for this site. 1) iPhone Settings → Apps → Chrome → Location → While Using the App (and Precise Location on). 2) Also check Settings → Privacy & Security → Location Services is on. 3) Come back here and tap TRY AGAIN; if Chrome asks, choose Allow.';
+    if (ios && /FxiOS|EdgiOS/.test(ua)) return 'Location is off for this browser. iPhone Settings → Apps → this browser → Location → While Using the App. Then come back and tap TRY AGAIN.';
+    if (ios) return 'Location is off for ' + (home ? 'Ridanza' : 'Safari') + '. iPhone Settings → Privacy & Security → Location Services (on) → Safari Websites → While Using the App. In Safari you can also tap the “aA” or page icon by the address → Website Settings → Location → Allow. Then come back and tap TRY AGAIN.';
+    return 'Location is off for this site. Tap the lock or tune icon by the address → Permissions → Location → Allow. Also check that the phone’s Location is on. Then tap TRY AGAIN.';
+  }
   function renderPanel() {
     const s = S(), inRide = !!(s && s.ride && !s.demo && !s.solo), lv = (b, w) => (b ? 'bad' : w ? 'warn' : 'ok');
     const gpsTxt = { ok: 'OK', coarse: 'ROUGH', lost: 'LOST', denied: 'OFF', idle: 'WAITING', unsupported: 'NONE' }[G.state] || G.state;
     const conn = navigator.connection ? (navigator.connection.effectiveType || '').toUpperCase() : '';
     const inc = LOG.slice(-6).reverse().map((it) => `<li><b>${esc(it.sys.toUpperCase())}</b> ${esc(it.what)} · ${new Date(it.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${it.end ? ' · fixed in ' + Math.max(1, Math.round((it.end - it.start) / 1000)) + ' s' + (it.fix ? ' (' + esc(it.fix) + ')' : '') : ' · <u>ongoing</u>'}</li>`).join('');
     panel.innerHTML = `<div class='ow-h'><b>OVERWATCH · SYSTEM HEALTH</b><small>Checks GPS, position sharing, the live link and the map every second, and switches to a backup when one fails.</small></div>`
-      + row('GPS', lv(G.state === 'denied' || G.state === 'lost', G.state === 'coarse' || G.state === 'idle'), gpsTxt + (G.acc ? ' · ±' + G.acc + ' m' : ''), (G.state === 'denied' ? 'Location is off for this site. iPhone: Settings → Privacy & Security → Location Services → Safari Websites → While Using. Android: tap the lock icon by the address → Permissions → Location.' : 'Last fix ' + ago(G.fixT) + (G.quiet ? ' · standing still' : '') + (G.est ? ' · estimating' : '') + ' · checks after ' + Math.round(O.tune.probeMs / 1000) + ' s quiet · ' + G.restarts + ' restarts'))
+      + row('GPS', lv(G.state === 'denied' || G.state === 'lost', G.state === 'coarse' || G.state === 'idle'), gpsTxt + (G.acc ? ' · ±' + G.acc + ' m' : ''), (G.state === 'denied' ? howToAllow() : 'Last fix ' + ago(G.fixT) + (G.quiet ? ' · standing still' : '') + (G.est ? ' · estimating' : '') + ' · checks after ' + Math.round(O.tune.probeMs / 1000) + ' s quiet · ' + G.restarts + ' restarts'))
+      + (G.state === 'denied' ? `<button type='button' class='key wide' id='ow-gps-retry'>${G.retrying ? 'ASKING THE PHONE…' : 'TRY AGAIN'}</button>` : '')
       + row('SIGNAL', lv(navigator.onLine === false, false), navigator.onLine === false ? 'OFFLINE' : 'ONLINE' + (conn ? ' · ' + conn : ''), '')
       + row('SHARING', lv(!!openInc.sync, !!Q.gap || !!Q.pending), inRide ? (Q.lastOk ? 'SENT ' + ago(Q.lastOk).toUpperCase() : 'WAITING') : 'NOT IN A RIDE', inRide ? 'Round trip ' + (Q.rtt != null ? Q.rtt + ' ms' : '—') + ' · ' + (Q.pending ? '1 waiting' : 'nothing waiting') + (Q.fails ? ' · ' + Q.fails + ' failed' : '') + (T.pts.length ? ' · ' + T.pts.length + ' points of your path kept to send' : '') : '')
       + row('LIVE LINK', lv(false, inRide && L.poll), inRide ? (L.poll ? 'DOWN · FETCHING EVERY ' + Math.round(O.tune.pollMs / 1000) + ' S' : String(L.st || 'idle').toUpperCase()) : 'NOT IN A RIDE', inRide && L.lastFetch ? 'Last catch-up ' + ago(L.lastFetch.at) + ' (' + L.lastFetch.why + ')' : '')
       + row('MAP', lv(false, M.backup), M.backup ? 'BACKUP MAP' : 'OPENFREEMAP', M.tiles + ' tiles kept on this phone · ' + M.hits + ' served from it')
       + (inc ? `<div class='ow-inc'><b>RECENT INCIDENTS</b><ul>${inc}</ul></div>` : `<div class='ow-inc'><small>No incidents recorded on this phone.</small></div>`);
   }
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#ow-gps-retry'); if (!b || !O.retryGps) return; b.textContent = 'ASKING THE PHONE…';
+    O.retryGps(true).then((ok) => { try { V() && V().toast(ok ? '📍 Location is back on.' : G.state === 'denied' ? 'Still off. Follow the steps above, then tap TRY AGAIN.' : 'Location is allowed. Waiting for the first position…', 4000); } catch (_) {} paint(); }); });
   setInterval(paint, 2000);
   document.addEventListener('DOMContentLoaded', paint);
 })();

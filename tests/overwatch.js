@@ -99,9 +99,19 @@ const FAKE_GEO = () => {
   await pg.waitForTimeout(1500); await home(pg);
   const den = { state: await E(pg, () => Overwatch.gps.state), chip: await chip(pg) };
   check('location refused: the app knows, and says LOCATION OFF · TAP TO FIX', den.state === 'denied' && den.chip === 'LOCATION OFF · TAP TO FIX', den);
-  await pg.click('#ow-chip'); await pg.waitForFunction(() => { const p = document.getElementById('ow-panel'); return p && /Location Services/.test(p.innerText); }, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(300);
+  await pg.click('#ow-chip'); await pg.waitForFunction(() => { const p = document.getElementById('ow-panel'); return p && /Location is off/.test(p.innerText); }, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(300);
   const pan = await E(pg, () => { const p = document.getElementById('ow-panel'); return { scr: document.querySelector('.screen.active').dataset.screen, txt: p ? p.innerText : '' }; });
-  check('tapping it opens Settings → OVERWATCH, which explains how to turn location back on', pan.scr === 'settings' && /OVERWATCH/.test(pan.txt) && /Location Services/.test(pan.txt) && /Permissions/.test(pan.txt), { scr: pan.scr, txt: pan.txt.slice(0, 200) });
+  check('tapping it opens Settings → OVERWATCH, which explains how to turn location back on', pan.scr === 'settings' && /OVERWATCH/.test(pan.txt) && /Location is off for this site/.test(pan.txt) && /Permissions → Location → Allow/.test(pan.txt) && /TRY AGAIN/.test(pan.txt), { scr: pan.scr, txt: pan.txt.slice(0, 200) });
+  check('…with a TRY AGAIN button, and no chip sitting on the SETTINGS title', await E(pg, () => { const b = document.getElementById('ow-gps-retry'), c = document.getElementById('ow-chip'); return !!b && b.textContent === 'TRY AGAIN' && b.getBoundingClientRect().height >= 44 && c.hidden; }));
+  await pg.click('#ow-gps-retry'); await pg.waitForTimeout(900);
+  check('still refused: it stays OFF and says so', (await E(pg, () => Overwatch.gps.state)) === 'denied');
+  // the rider allows location in the phone's settings and comes back: no reload needed
+  await E(pg, () => { __geo.mode = 'ok'; }); await pg.click('#ow-gps-retry'); await pg.waitForFunction(() => Overwatch.gps.state === 'ok', null, { timeout: 8000 }).catch(() => {});
+  const fixd = await E(pg, () => ({ state: Overwatch.gps.state, open: !!Overwatch.open.gps, fix: !!Overwatch.lastFix(), btn: !!document.getElementById('ow-gps-retry'), last: Overwatch.log.filter((x) => x.sys === 'gps').slice(-1)[0] }));
+  check('once location is allowed, TRY AGAIN brings it straight back (no reload): GPS OK, the incident closed', fixd.state === 'ok' && !fixd.open && fixd.fix && fixd.last && fixd.last.end, fixd);
+  await E(pg, () => { __geo.mode = 'denied'; Overwatch.restartGps(); }); await pg.waitForFunction(() => Overwatch.gps.state === 'denied', null, { timeout: 8000 }).catch(() => {});
+  await E(pg, () => { __geo.mode = 'ok'; document.dispatchEvent(new Event('visibilitychange')); }); await pg.waitForFunction(() => Overwatch.gps.state === 'ok', null, { timeout: 8000 }).catch(() => {});
+  check('…and by itself when the app comes back to the screen (the rider has just been to the phone’s Settings)', (await E(pg, () => Overwatch.gps.state)) === 'ok');
   await pg.screenshot({ path: path.join(__dirname, 'shots', 'ow-panel-denied.png') });
   await ctx.close();
 
