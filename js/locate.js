@@ -12,7 +12,7 @@
        asks. One tap opens the map with a crosshair: move the map under it, I'M HERE. The spot is pulled onto the
        nearest road or the group's path (within 80 m), and the estimate starts again from there.
    DIAGNOSTICS                     Settings › RECORD POSITION DIAGNOSTICS keeps the raw GPS fixes, estimates and
-       confirmations of this phone (the last 6,000 entries) so they can be saved as a file and replayed to tune the
+       confirmations of this phone (the last 20,000 entries, kept through a reload) so they can be saved as a file and replayed to tune the
        estimate (tests/replay.js). The log is never sent; the rider saves and shares the file. (The panel's DATABASE
        line does save the rider's own latest position to their account while navigating: see PN.push.) */
 (function () {
@@ -154,7 +154,12 @@
   }
 
   /* ---------------- diagnostics ---------------- */
-  const DG = L.diag = { on: false, log: [], MAX: 6000 };
+  const DG = L.diag = { on: false, log: [], MAX: 20000 };
+  // kept through a reload or the app being closed (about 1 MB at most), so a recording runs on across the whole day
+  try { const k = JSON.parse(ls('dgLog') || 'null'); if (Array.isArray(k)) DG.log = k; } catch (_) {}
+  let savedN = -1;
+  DG.keep = () => { if (DG.log.length === savedN) return; try { localStorage.setItem('dgLog', JSON.stringify(DG.log)); savedN = DG.log.length; } catch (_) { DG.log.splice(0, Math.ceil(DG.log.length / 2)); try { localStorage.setItem('dgLog', JSON.stringify(DG.log)); } catch (__) {} } };
+  addEventListener('pagehide', () => { if (DG.on || savedN !== DG.log.length) DG.keep(); });
   const diagOn = () => { const el = d.getElementById('st-diag'); return el ? el.checked : ls('st-diag') === '1'; };
   const r5 = (x) => (x == null || isNaN(x) ? null : +(+x).toFixed(5)), r1 = (x) => (x == null || isNaN(x) ? null : +(+x).toFixed(1));
   function note(kind, o) {
@@ -172,7 +177,7 @@
     for (const x of tr) if (x.t > lastTrace) { lastTrace = x.t; const cur = f && Math.abs(f.coords.latitude - x.lat) < 1e-4 ? f.coords : null; DG.log.push(['f', x.t, x.lat, x.lng, x.acc, x.speed !== undefined ? x.speed : cur ? r1(cur.speed) : null, x.heading !== undefined ? x.heading : cur ? r1(cur.heading) : null, x.src + (x.used ? '' : ':dropped')]); }
     if (DG.log.length > DG.MAX) DG.log.splice(0, DG.log.length - DG.MAX);
   }
-  DG.file = () => ({ app: 'ridanza', kind: 'position-diagnostics', v: 1, made: new Date().toISOString(), ua: navigator.userAgent, note: 'f = GPS fix [t, lat, lng, accuracy m, speed m/s, heading, source]; e = estimate [t, lat, lng, accuracy, mode, confidence, held]; c = position given by the rider while GPS was lost; a = asked; m = comparison every 5 s [t, gps lat, gps lng, map lat, map lng, map-gps m, database-gps m, database age s, confirmed 0/1]; d = database read [t, gps lat, gps lng, db lat, db lng, m apart, age s, ride|nav]; k = rider pressed CONFIRM [t, gps lat, gps lng, map lat, map lng, map-gps m, db lat, db lng, db-gps m, db age s]', log: DG.log.slice() });
+  DG.file = () => ({ app: 'ridanza', kind: 'position-diagnostics', v: 1, made: new Date().toISOString(), ua: navigator.userAgent, note: 'f = GPS fix [t, lat, lng, accuracy m, speed m/s, heading, source]; e = estimate [t, lat, lng, accuracy, mode, confidence, held]; c = position given by the rider while GPS was lost; a = asked; m = comparison every 5 s [t, gps lat, gps lng, map lat, map lng, map-gps m, database-gps m, database age s, confirmed 0/1]; d = database read [t, gps lat, gps lng, db lat, db lng, m apart, age s, ride|nav]; k = rider pressed CONFIRM [t, gps lat, gps lng, map lat, map lng, map-gps m, db lat, db lng, db-gps m, db age s]; s = self-test of the estimate [t, mode, speed changing 0/1, seconds pretended lost, metres out, circle m, speed m/s]', log: DG.log.slice() });
   DG.save = async () => {
     if (!DG.log.length) return toast('Nothing recorded yet. Turn it on, then ride.', 3000);
     const name = 'ridanza-position-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json', blob = new Blob([JSON.stringify(DG.file())], { type: 'application/json' });
@@ -183,7 +188,7 @@
   function paintDiag() { const el = d.getElementById('st-diag-n'); if (el) { const t = DG.on || DG.log.length ? DG.log.length + ' ENTRIES' : ''; if (el.textContent !== t) el.textContent = t; } }
   d.addEventListener('change', (e) => { if (e.target && e.target.id === 'st-diag') { DG.on = diagOn(); if (DG.on) { lastTrace = Date.now(); toast('Diagnostics on. Anonymous notes on GPS quality by area go to the shared positioning database (no name, no exact position). While navigating, your latest position is saved to your account for the comparison and deleted when you switch this off.', 8000); } else PN.forget(); paintDiag(); } });
   d.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#st-forget')) PN.forget(); });
-  d.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#st-diag-save, #st-diag-clear'); if (!b) return; if (b.id === 'st-diag-save') DG.save(); else { DG.log.length = 0; paintDiag(); toast('Diagnostics cleared.', 2000); } });
+  d.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#st-diag-save, #st-diag-clear'); if (!b) return; if (b.id === 'st-diag-save') DG.save(); else { DG.log.length = 0; DG.keep(); paintDiag(); toast('Diagnostics cleared.', 2000); } });
 
   /* Replay (tests/replay.js, or the console): run the estimator over a recorded file with a stretch of its GPS fixes
      withheld, and say how far the estimate was from the fixes it did not see. */
@@ -265,7 +270,7 @@
     const mb = d.getElementById('mn-diag'); if (mb) { mb.classList.toggle('on', DG.on); mb.setAttribute('aria-pressed', String(DG.on)); mb.textContent = DG.on ? 'DIAGNOSTICS ON' : 'DIAGNOSTICS'; }
     const show = DG.on && !d.body.classList.contains('ui2-auth') && !!(window.UI2 && (UI2.screen === 'home' || UI2.screen === 'ride'));
     if (!pn) { if (!show) return; pn = d.createElement('div'); pn.id = 'dg-panel'; pn.setAttribute('role', 'region'); pn.setAttribute('aria-label', 'Position diagnostics');
-      pn.innerHTML = '<div class="dg-h"><b>DIAGNOSTICS</b><small id="dg-n"></small></div><dl><dt>GPS</dt><dd id="dg-gps"></dd><dt>MAP</dt><dd id="dg-map"></dd><dt>DATABASE</dt><dd id="dg-db"></dd><dt>AREA</dt><dd id="dg-area"></dd></dl><div class="dg-f"><span id="dg-st"></span><button type="button" id="dg-ok">CONFIRM</button></div>';
+      pn.innerHTML = '<div class="dg-h"><b>DIAGNOSTICS</b><small id="dg-n"></small></div><dl><dt>GPS</dt><dd id="dg-gps"></dd><dt>MAP</dt><dd id="dg-map"></dd><dt>DATABASE</dt><dd id="dg-db"></dd><dt>AREA</dt><dd id="dg-area"></dd><dt>CALIBRATION</dt><dd id="dg-cal"></dd></dl><div class="dg-f"><span id="dg-st"></span><button type="button" id="dg-ok">CONFIRM</button></div>';
       (d.getElementById('device') || d.body).appendChild(pn); pn.querySelector('#dg-ok').onclick = PN.confirm; }
     pn.hidden = !show; if (!show) return;
     const x = PN.read(), ok = confirmed(x), set = (id, t) => { const el = pn.querySelector(id); if (el.textContent !== t) el.textContent = t; };
@@ -274,6 +279,8 @@
     set('#dg-map', x.map ? fmt(x.map.lat) + ', ' + fmt(x.map.lng) + ' · ' + x.map.how + (x.mapOff != null ? ' · ' + x.mapOff + ' m from GPS' : '') : '—');
     set('#dg-db', x.db ? fmt(x.db.lat) + ', ' + fmt(x.db.lng) + ' · ' + (x.dbOff != null ? x.dbOff + ' m off · ' : '') + x.dbAge + ' s old' : PN.why || 'READING…');
     { const at = x.gps || x.map, t = at && KB.cells.size ? KB.around(at.lat, at.lng) : null; set('#dg-area', !at ? '—' : !KB.t ? 'READING…' : !t || !t.n ? 'NO REPORTS HERE YET' : t.n + ' REPORTS · GPS LOST ' + t.lost + ' · POOR ' + t.weak + ' · CONFIRMED ' + t.confirmed + (KB.weak(at.lat, at.lng) ? ' · WEAK GPS AREA' : '')); }
+    { const C2 = L.cal, bits = []; for (const m of ['route', 'group', 'road', 'line']) for (const u of [false, true]) { const o = C2.own[m + (u ? ':u' : ':s')]; if (o && o.length) bits.push(m.toUpperCase() + (u ? ' (SPEED CHANGING)' : '') + ' ×' + C2.k(m, u).toFixed(1) + ' · ' + o.length + (o.length < 20 ? '/20' : '')); }
+      set('#dg-cal', bits.length ? bits.join(' | ') : C2.hist.length ? 'TESTING… (NEEDS 15 S OF GOOD GPS WHILE MOVING)' : 'WAITING FOR GOOD GPS'); }
     const st = pn.querySelector('#dg-st'); st.textContent = ok ? '✔ CONFIRMED' : 'NOT CONFIRMED'; st.className = ok ? 'ok' : 'no';
     pn.querySelector('#dg-ok').textContent = x.lost ? 'CONFIRM WHERE' : ok ? 'CONFIRMED' : 'CONFIRM'; pn.querySelector('#dg-ok').disabled = ok && !x.lost;
     // the comparison itself is data: one line every 5 s (GPS, map, database, the differences, confirmed or not)
@@ -285,7 +292,7 @@
   /* DATA COLLECTED: a small note at the bottom right of the map while diagnostics is on. It says how much has been
      collected (entries on this phone, reports sent to the positioning database, any still waiting for a signal) and
      what the latest item was, and it updates by itself: a brief glow each time something is added. */
-  const KIND = { f: 'GPS FIX', e: 'ESTIMATE', c: 'POSITION GIVEN', a: 'ASKED TO CONFIRM', m: 'GPS · MAP · DATABASE COMPARED', d: 'DATABASE READ', k: 'CONFIRMED BY YOU', x: 'NOTE' };
+  const KIND = { s: 'SELF-TEST OF THE ESTIMATE', f: 'GPS FIX', e: 'ESTIMATE', c: 'POSITION GIVEN', a: 'ASKED TO CONFIRM', m: 'GPS · MAP · DATABASE COMPARED', d: 'DATABASE READ', k: 'CONFIRMED BY YOU', x: 'NOTE' };
   let nt = null, ntSig = '', glowT = 0;
   function paintNote() {
     const show = DG.on && !d.body.classList.contains('ui2-auth') && !!(window.UI2 && (UI2.screen === 'home' || UI2.screen === 'ride'));
@@ -293,9 +300,10 @@
       nt.innerHTML = '<b><i aria-hidden="true"></i>DATA COLLECTED</b><span id="dg-note-n"></span><small id="dg-note-l"></small>'; (d.getElementById('device') || d.body).appendChild(nt); }
     nt.hidden = !show; if (!show) return;
     const kb = L.kb || {}, n = DG.log.length, sent = kb.sent || 0, wait = (kb.pend || []).length, last = DG.log[n - 1];
-    const line = n + (n === 1 ? ' ENTRY' : ' ENTRIES') + ' · ' + sent + ' SENT TO DATABASE' + (wait ? ' · ' + wait + ' WAITING' : '');
+    const cal = L.cal || {}, sentAll = sent + (cal.sent || 0), waitAll = wait + ((cal.pend || []).length > 100 ? cal.pend.length : 0);
+    const line = n + (n === 1 ? ' ENTRY' : ' ENTRIES') + ' · ' + sentAll + ' SENT TO DATABASE' + (waitAll ? ' · ' + waitAll + ' WAITING' : '') + (cal.n ? ' · ' + cal.n + ' SELF-TESTS' : '');
     const what = last ? 'LATEST: ' + (KIND[last[0]] || 'NOTE') : 'NOTHING YET';
-    const sig = n + '|' + sent + '|' + wait;
+    const sig = n + '|' + sentAll + '|' + waitAll + '|' + (cal.n || 0);
     const a = nt.querySelector('#dg-note-n'), b = nt.querySelector('#dg-note-l'); if (a.textContent !== line) a.textContent = line; if (b.textContent !== what) b.textContent = what;
     if (sig !== ntSig) { const first = !ntSig; ntSig = sig; PN.noteAt = Date.now(); if (!first) { nt.classList.add('new'); clearTimeout(glowT); glowT = setTimeout(() => nt && nt.classList.remove('new'), 900); } }
     nt.setAttribute('aria-label', 'Diagnostics: ' + line.toLowerCase() + '. ' + what.toLowerCase());
@@ -357,7 +365,8 @@
     KB.load(lat, lng);
     // what this phone sees here, for the database
     if (lost) { if (lostFor !== g.fixT) { lostFor = g.fixT; KB.report('lost', lat, lng, f.coords.accuracy); } }
-    else if (Date.now() - g.fixT < 4000 && g.state !== 'denied') { const a = f.coords.accuracy; if (a > 40) KB.report('weak', lat, lng, a); else if (a <= 15) KB.report('ok', lat, lng, a); }
+    else if (Date.now() - g.fixT < 4000 && g.state !== 'denied') { const a = f.coords.accuracy, k = a > 40 ? 'weak' : a <= 15 ? 'ok' : null;
+      if (k && DG.on && Date.now() - (KB.last[k + '|' + ck(lat, lng)] || 0) >= 600000) { let off = null; try { const sn = (f.coords.speed || 0) >= 3 ? L.snap(lat, lng) : null; off = sn ? sn.d : null; } catch (_) {} KB.report(k, lat, lng, a, off); } }   // with how far the GPS was from the nearest road (while riding)
     if (KB.pend.length) KB.flush();
     // what the database says about here, for this phone
     const e = g.est, here = lost && e ? [e.lat, e.lng] : [lat, lng], weak = KB.weak(here[0], here[1]);
@@ -368,6 +377,59 @@
   KB.tick = kbTick;
   addEventListener('online', () => KB.flush());
   setInterval(() => { if (d.visibilityState === 'visible') try { kbTick(); } catch (_) {} }, 2000);
+
+  /* ---------------- continuous calibration (Locate.cal) ----------------
+     A real loss of GPS is rare, so waiting for one teaches the app little. Instead, while DIAGNOSTICS is on and the GPS
+     is good, the app keeps testing itself: every 10 seconds it takes where the rider was 15, 30 and 60 seconds ago,
+     works out where it WOULD have put them by now had the GPS gone at that moment (the same estimator, the same road
+     or route), and measures how far that is from where the GPS says they really are. Each test is a sample: how the
+     estimate was made (route, group path, road, straight on), steady or changing speed, how old, how many metres
+     out, and how big the circle would have been.
+     ON THIS PHONE  the samples set how fast the uncertainty circle grows: for each way of estimating, the circle is
+                    scaled so that the truth would have been inside it 9 times in 10 (never less than half or more
+                    than 3 times the built-in size). 20 samples of a kind are needed before it changes anything.
+     FOR EVERYONE   the samples (no place, no rider, no ride) go to the positioning database; every phone reads the
+                    pooled result and uses it until it has enough samples of its own. */
+  const CAL = L.cal = { hist: [], own: {}, all: {}, pend: [], n: 0, sent: 0, HZ: [15, 30, 60] };
+  try { CAL.own = JSON.parse(ls('locCal') || '{}') || {}; CAL.all = JSON.parse(ls('locCalAll') || '{}') || {}; CAL.pend = JSON.parse(ls('locCalPend') || '[]') || []; } catch (_) {}
+  const ckey = (mode, uns) => mode + (uns ? ':u' : ':s');
+  const p90 = (a) => { const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(b.length * 0.9))]; };
+  // how much to scale the circle for this way of estimating (1 = as built)
+  CAL.k = (mode, uns) => { const o = CAL.own[ckey(mode, uns)], g = CAL.all[ckey(mode, uns)]; const v = o && o.length >= 20 ? p90(o) : g && g.n >= 200 ? g.p90 : 1; return Math.max(0.5, Math.min(3, v || 1)); };
+  CAL.sample = (x) => {
+    CAL.n++; const k = ckey(x.mode, x.unsteady), a = CAL.own[k] || (CAL.own[k] = []); a.push(+(x.err / Math.max(1, x.acc)).toFixed(2)); if (a.length > 200) a.shift();
+    DG.log.push(['s', Date.now(), x.mode, x.unsteady ? 1 : 0, x.age, Math.round(x.err), Math.round(x.acc), r1(x.speed)]);
+    CAL.pend.push({ mode: x.mode, unsteady: !!x.unsteady, age_s: x.age, err_m: Math.round(x.err), acc_m: Math.max(1, Math.round(x.acc)), speed: r1(x.speed) }); if (CAL.pend.length > 300) CAL.pend.splice(0, CAL.pend.length - 300);
+  };
+  let calAt = 0, calSave = 0, calSend = 0;
+  CAL.tick = () => {
+    const g = O.gps, f = O.lastFix && O.lastFix(), now = Date.now(); if (!f) return;
+    const good = g.state === 'ok' && now - g.fixT < 3000 && (f.coords.accuracy || 99) <= 20;
+    if (!good) { CAL.hist.length = 0; return; }   // only an unbroken run of good fixes is a fair test
+    const c = f.coords, sp = c.speed != null && !isNaN(c.speed) ? c.speed : S.me && S.me.speed, hd = c.heading != null && !isNaN(c.heading) ? c.heading : S.me && S.me.heading;
+    CAL.hist.push({ t: now, lat: c.latitude, lng: c.longitude, acc: c.accuracy || 10, speed: sp || 0, heading: hd, accel: O.accelOf(g.vh) }); while (CAL.hist.length && now - CAL.hist[0].t > 70000) CAL.hist.shift();
+    if (!DG.on || S.demo || S.sim || now - calAt < 10000) return; calAt = now;
+    for (const h of CAL.HZ) {
+      const past = CAL.hist.find((q) => Math.abs(now - q.t - h * 1000) <= 1500); if (!past || past.speed < 2 || past.heading == null) continue;
+      let line = null; try { const rt = O.routeLine && O.routeLine(); const at = rt && O.onLine(rt, past.lat, past.lng); line = at && at.d < 60 ? { cs: rt, kind: 'route' } : L.lineFor(past.lat, past.lng, past.heading); } catch (_) {}
+      const r = O.reckon({ lat: past.lat, lng: past.lng, speed: past.speed, heading: past.heading, acc: past.acc, age: h, line: line && line.cs, kind: line && line.kind, accel: past.accel });
+      if (!r || r.hold) continue;
+      CAL.sample({ mode: r.mode, unsteady: !!r.unsteady, age: h, err: dist([r.lng, r.lat], [c.longitude, c.latitude]), acc: r.acc, speed: past.speed });
+    }
+    if (now - calSave > 30000) { calSave = now; try { localStorage.setItem('locCal', JSON.stringify(CAL.own)); localStorage.setItem('locCalPend', JSON.stringify(CAL.pend)); } catch (_) {} DG.keep(); }
+  };
+  CAL.flush = async () => {
+    const sb = V.sb; if (CAL.busy || !CAL.pend.length || !DG.on || !sb || !S.user || S.demo || navigator.onLine === false) return;
+    CAL.busy = true; const batch = CAL.pend.slice(0, 100);
+    try { const { error } = await sb.from('loc_calib').insert(batch); if (!error) { CAL.pend.splice(0, batch.length); CAL.sent += batch.length; try { localStorage.setItem('locCalPend', JSON.stringify(CAL.pend)); } catch (_) {} } } catch (_) {} finally { CAL.busy = false; }
+  };
+  CAL.load = async () => {
+    const sb = V.sb; if (CAL.loading || !sb || !sb.rpc || !S.user || S.demo || navigator.onLine === false || Date.now() - (CAL.allAt || 0) < 3600000) return;
+    CAL.loading = true; CAL.allAt = Date.now();
+    try { const { data, error } = await sb.rpc('loc_calib_stats'); if (!error && Array.isArray(data)) { CAL.all = {}; for (const r of data) CAL.all[ckey(r.mode, r.unsteady)] = { n: r.n, p90: r.p90, median: r.median_err }; try { localStorage.setItem('locCalAll', JSON.stringify(CAL.all)); } catch (_) {} } } catch (_) {} finally { CAL.loading = false; }
+  };
+  setInterval(() => { if (d.visibilityState !== 'visible') return; try { CAL.tick(); } catch (_) {} if (Date.now() - calSend > 60000) { calSend = Date.now(); CAL.flush(); CAL.load(); } }, 2000);
+  addEventListener('online', () => CAL.flush());
 
   DG.on = diagOn();
   setInterval(() => { if (d.visibilityState !== 'visible') return; try { C.collect(); } catch (_) {} try { watch(); } catch (_) {} try { pullFixes(); paintDiag(); } catch (_) {} }, 2000);

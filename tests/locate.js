@@ -294,6 +294,49 @@ const FAKE_GEO = () => {
   await pg.screenshot({ path: path.join(__dirname, 'shots', 'diag-area.png') });
   check('no page errors (area)', errs.length === 0, errs); await ctx.close();
 
+  /* ===== 8. continuous calibration: the estimate tests itself against good GPS ===== */
+  {
+  ({ ctx, pg, errs, net } = await open());
+  const cal = { rows: [] };
+  await ctx.route('**/rest/v1/loc_calib**', (r) => { const b = JSON.parse(r.request().postData() || '[]'); cal.rows.push(...(Array.isArray(b) ? b : [b])); r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); });
+  await ctx.route('**/rest/v1/rpc/loc_calib_stats**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ mode: 'line', unsteady: false, n: 500, p90: 1.5, median_err: 40 }, { mode: 'route', unsteady: false, n: 50, p90: 2.5, median_err: 30 }]) }));
+  await home(pg); await ride(pg); await pg.waitForTimeout(1500);
+  // a straight road east; the rider goes along it at a steady 20 m/s with good GPS
+  await E(pg, () => { Locate.roads = () => [[[-117.20, 32.7157], [-117.10, 32.7157]]]; Locate.cal.HZ = [6, 12]; localStorage.removeItem('locCal'); Locate.cal.own = {}; });
+  const drive = async (n, from) => { for (let i = 0; i < n; i++) { await E(pg, (x) => __geo.push(32.7157, x, { acc: 5, speed: 20, heading: 90 }), -117.1700 + (from + i) * 0.000214); await pg.waitForTimeout(1000); } };
+  await drive(16, 0);
+  check('with DIAGNOSTICS off the app does not test itself or collect anything', (await E(pg, () => Locate.cal.n)) === 0 && cal.rows.length === 0);
+  await E(pg, () => document.getElementById('mn-diag').click());
+  await drive(26, 16);
+  const c1 = await E(pg, () => { const L = Locate.diag.log.filter((e) => e[0] === 's'); return { n: Locate.cal.n, own: Locate.cal.own, s: L[L.length - 1], ages: [...new Set(L.map((e) => e[4]))].sort((a, b) => a - b), worst: Math.max(...L.map((e) => e[5])), modes: [...new Set(L.map((e) => e[2]))], cal: document.getElementById('dg-cal').textContent, note: document.getElementById('dg-note-n').textContent }; });
+  check('switched on, with good GPS it tests itself continuously: "had the GPS gone 6 or 12 s ago, where would I have put the rider?" against where they really are', c1.n >= 3 && c1.ages.join() === '6,12' && c1.modes.join() === 'road' && c1.s.length === 8, { n: c1.n, s: c1.s });
+  check('…riding steadily along a road the estimate is within a few metres of the truth', c1.worst <= 25, c1.worst);
+  check('the panel shows the calibration it is building, and the DATA COLLECTED note counts the self-tests', /^ROAD ×\d\.\d · \d+\/20$/.test(c1.cal) && /· \d+ SELF-TESTS$/.test(c1.note), [c1.cal, c1.note]);
+  await E(pg, () => Locate.cal.flush()); await pg.waitForFunction(() => Locate.cal.sent >= 1, null, { timeout: 8000 }).catch(() => {});
+  const cr0 = cal.rows[0] || {};
+  check('the samples go to the positioning database as figures only: how it estimated, how old, how far out, how big the circle. No place, no rider, no ride', cal.rows.length >= 3 && Object.keys(cr0).sort().join() === 'acc_m,age_s,err_m,mode,speed,unsteady' && cr0.mode === 'road' && cr0.unsteady === false && [6, 12].includes(cr0.age_s), cr0);
+  // what the samples do
+  const k = await E(pg, async () => { const C = Locate.cal, out = {}; out.few = C.k('road', false);
+    C.own['road:s'] = Array.from({ length: 30 }, (_, i) => (i < 28 ? 0.6 : 2)); out.tight = C.k('road', false);       // 9 in 10 well inside: a smaller circle would do
+    C.own['road:s'] = Array.from({ length: 30 }, (_, i) => (i < 20 ? 0.8 : 1.8)); out.wide = C.k('road', false);       // 1 in 3 outside: it must be bigger
+    C.own['road:s'] = Array(30).fill(9); out.cap = C.k('road', false); C.own['road:s'] = Array(30).fill(0.1); out.floor = C.k('road', false);
+    C.allAt = 0; await C.load(); out.pooled = C.k('line', false); out.pooledFew = C.k('route', false); out.none = C.k('group', true); return out; });
+  check('under 20 samples of a kind nothing changes; after that the circle is scaled so the truth is inside 9 times in 10', k.few === 1 && Math.abs(k.tight - 0.6) < 1e-9 && Math.abs(k.wide - 1.8) < 1e-9, k);
+  check('…never less than half or more than 3 times the built-in size', k.cap === 3 && k.floor === 0.5, [k.cap, k.floor]);
+  check('a phone with no samples of its own uses everyone’s pooled result (when there are 200 or more), else the built-in size', k.pooled === 1.5 && k.pooledFew === 1 && k.none === 1, k);
+  // and it reaches the circle that is drawn
+  await E(pg, () => { Locate.cal.own['road:s'] = Array(30).fill(2); Overwatch.tune.probeMs = 6000; __geo.mode = 'silent'; });
+  await pg.waitForFunction(() => Overwatch.gps.state === 'lost' && Overwatch.gps.est && Overwatch.gps.est.age >= 10, null, { timeout: 30000 }).catch(() => {});
+  const e8 = await E(pg, () => { const g = Overwatch.gps, f = Overwatch.lastFix().coords, age = (Date.now() - g.fixT) / 1000; return { acc: g.est.acc, mode: g.est.mode, built: Math.round(f.accuracy + 0.35 * f.speed * age), base: f.accuracy }; });
+  check('when the GPS really goes, the circle drawn is the calibrated one (here twice the built-in growth)', e8.mode === 'road' && Math.abs(e8.acc - (e8.base + (e8.built - e8.base) * 2)) <= 25 && e8.acc > e8.built * 1.5, e8);
+  // the recording survives the app being closed
+  const keep = await E(pg, () => { Locate.diag.keep(); const k = JSON.parse(localStorage.getItem('dgLog') || '[]'); return { n: Locate.diag.log.length, kept: k.length, max: Locate.diag.MAX }; });
+  await pg.reload(); await pg.waitForFunction(() => window.Locate && window.__V, null, { timeout: 20000 }); await pg.waitForTimeout(1500);
+  const back = await E(pg, () => ({ n: Locate.diag.log.length, on: Locate.diag.on, own: Object.keys(Locate.cal.own).length }));
+  check('the recording is kept on the phone through a reload (20,000 entries at most) and carries on', keep.kept === keep.n && keep.n > 20 && keep.max === 20000 && back.n >= keep.n && back.on, { keep, back });
+  check('no page errors (calibration)', errs.length === 0, errs); await ctx.close();
+
+  }
   await b.close();
   const ok = results.filter(Boolean).length; console.log(ok + '/' + results.length + ' passed'); process.exit(ok === results.length ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

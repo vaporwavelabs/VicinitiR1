@@ -233,6 +233,7 @@
                  10 m for every second, and the app is one step less sure
        braking hard (1.2 m/s² or more): the rider is taken to be stopping; the estimate slows to a stop at that rate */
   O.accelOf = (vh) => { if (!vh || vh.length < 2) return 0; const a = vh[0], b = vh[vh.length - 1], dt = (b[0] - a[0]) / 1000; return dt >= 1.5 ? (b[1] - a[1]) / dt : 0; };
+  O.routeLine = () => { const s = S(); return s ? routeLine(s) : null; };
   O.reckon = (c) => {   // pure: the same inputs always give the same answer (used live, and by the replay tool)
     const sp = c.speed || 0, hd0 = c.heading, base = c.acc || 10, ac = c.accel || 0;
     if (sp < 2 || hd0 == null || isNaN(hd0)) return null;
@@ -275,6 +276,8 @@
     const r = O.reckon({ lat: lat0, lng: lng0, speed: sp, heading: hd0, acc: an ? 20 : c.accuracy || 10, age, line: L.cs, kind: L.kind, zone: !!O.zoneWeak, accel: G.lostAccel || 0, turn: !L.cs && CMP.h != null && CMP.h0 != null ? CMP.h - CMP.h0 : null, dr });
     if (!r) return;
     if (r.dr) G.dr = Object.assign(r.dr, { t0 });
+    // the circle, scaled by what this phone (and all phones) have measured of this kind of estimate (js/locate.js, Locate.cal)
+    try { const k = window.Locate && Locate.cal ? Locate.cal.k(r.mode, r.unsteady) : 1; if (k !== 1) r.acc = (c.accuracy || 10) + (r.acc - (c.accuracy || 10)) * k; } catch (_) {}
     const was = G.est;
     G.est = { lat: r.lat, lng: r.lng, acc: Math.round(r.hold && was && was.hold ? Math.min(2500, was.acc + 15) : r.acc), age: Math.round((now() - G.fixT) / 1000), mode: r.mode, heading: r.heading, conf: r.conf, hold: !!r.hold, confirmed: !!an, riders: L.kind === 'group' ? G.lineN || 0 : 0 };
     if (r.hold) compass(false);

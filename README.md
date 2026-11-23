@@ -354,6 +354,14 @@ to what a web app on a phone can do. `js/locate.js`, with the estimator in `js/o
   the circle 25 times in 30. An unexpected stop after the GPS goes cannot be foreseen; the circle is what covers it.
   Recordings are the rider's and are not kept in this repository.
 
+- **Continuous calibration** (`Locate.cal`, `db/2026-11-23-loc-calib.sql`). With DIAGNOSTICS on and good GPS, every
+  10 s the app takes where the rider was 15, 30 and 60 s ago, works out where it would have put them by now had the
+  GPS gone then, and measures the distance to the real fix. On the phone the samples scale the uncertainty circle per
+  way of estimating so the truth is inside 9 times in 10 (20 samples needed; between half and 3 times the built-in
+  size). The samples (mode, steady or not, age, metres out, circle, speed: no place, rider or ride) go to `loc_calib`;
+  `loc_calib_stats()` gives every phone the pooled figure to use until it has its own. The log now survives a reload
+  (20,000 entries). The panel has a CALIBRATION line and the note counts SELF-TESTS.
+
 Not built, on purpose: wheel-speed and gyro-bias filters, a routing graph on the phone, particle filters. They need
 the bike's own sensors or a native app. Test: `node tests/locate.js`.
 
