@@ -1,6 +1,6 @@
 // Map layers: trails, group spread, fuel ring, CHP/fire data, hazard pins, no-signal spots. Runs with a stand-in map, so no tiles are needed.
 const { chromium } = require('playwright');
-const path = require('path'), fs = require('fs'), ROOT = process.env.VICINITI_ROOT || path.join(__dirname, '..');
+const path = require('path'), fs = require('fs'), ROOT = path.join(__dirname, '..');
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 32.7157, longitude: -117.1611 }, permissions: ['geolocation'], serviceWorkers: 'block' });

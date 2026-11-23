@@ -384,10 +384,8 @@ Riders choose it under Settings → VOICE.
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name
 (`viciniti-shell-vN`) in `sw.js` so installed copies pick up the update.
 
-Vercel runs `node tools/build.js` on every deploy: it copies the app to `dist/` with `js/`, `css/` and `sw.js`
-minified (about a quarter smaller on the wire). File names stay the same; the source stays readable. `api/` is
-deployed from the repository as before. `VICINITI_ROOT=$PWD/dist node tests/<name>.js` runs a test against the built
-copy.
-
 Measured, for the record (2026-11-23): the app's ~45 repeating timers together take about 2 ms of work per second
 (0.2% of one core), so they were left as they are; the cost on a phone is GPS and drawing the map.
+Minifying `js/` and `css/` at deploy was tried the same day: it saves about 80 KB on the wire (a quarter of the app's own
+code, downloaded once and then kept by the service worker), but a Vercel build step changes how the Python voice
+functions are built and their install failed, so it was taken out again.

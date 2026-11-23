@@ -4,4 +4,3 @@ node_modules
 tests/shots
 __pycache__/
 *.pyc
-dist

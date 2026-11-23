@@ -6,7 +6,7 @@
 // Phone-size touch screen, backend mocked (tests/_phone.js).
 const H = require('./_phone.js'); const fs = require('fs'), path = require('path'); const SHOTS = path.join(__dirname, 'shots');
 const results = []; const check = (name, ok, detail) => { results.push(!!ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  ' + JSON.stringify(detail) : '')); };
-const ROOT = process.env.VICINITI_ROOT || path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..');
 const ME = '11111111-1111-4111-8111-111111111111', A = '00000000-0000-4000-8000-00000000000a', B = '00000000-0000-4000-8000-00000000000b', Z = '00000000-0000-4000-8000-00000000000f';
 const GEO = () => { const r = (q) => { const e = document.querySelector(q); if (!e || getComputedStyle(e).display === 'none') return null; const x = e.getBoundingClientRect(); return [Math.round(x.left), Math.round(x.top), Math.round(x.width), Math.round(x.height)]; };
   const cs = (q, p) => { const e = document.querySelector(q); return e ? getComputedStyle(e)[p] : ''; };

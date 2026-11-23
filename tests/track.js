@@ -2,7 +2,7 @@
 // is back, and drawn for the group; a silent rider gets a LIKELY HERE pin on the route; with no GPS the rider's own marker
 // follows the route (or the compass). GPS is a controllable fake; the network is mocked; nothing real is written.
 const { chromium } = require('playwright');
-const path = require('path'), fs = require('fs'), ROOT = process.env.VICINITI_ROOT || path.join(__dirname, '..');
+const path = require('path'), fs = require('fs'), ROOT = path.join(__dirname, '..');
 const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', json: 'application/json', mp3: 'audio/mpeg', webmanifest: 'application/manifest+json', bin: 'application/octet-stream' };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const results = []; const check = (name, ok, detail) => { results.push(!!ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  ' + JSON.stringify(detail) : '')); };
