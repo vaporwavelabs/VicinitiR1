@@ -345,6 +345,18 @@ to what a web app on a phone can do. `js/locate.js`, with the estimator in `js/o
 Not built, on purpose: wheel-speed and gyro-bias filters, a routing graph on the phone, particle filters. They need
 the bike's own sensors or a native app. Test: `node tests/locate.js`.
 
+## The screen stays on (2026-11-23)
+
+`js/awake.js`: the screen is held on while navigating, while a ride is under way, and while the phone is moving
+(5 mph or more, until it has been still for 2 minutes). The hold is taken again whenever the app comes back to the
+screen or the phone lets go of it. Settings › KEEP SCREEN ON WHILE RIDING, MOVING OR NAVIGATING (on). Needs the Screen
+Wake Lock feature (Android Chrome; iPhone from iOS 16.4); a phone in Low Power Mode can refuse, and the app says so
+once. Before this the hold was only taken once, at the start of a ride, and was lost the first time the app left the
+screen. Test: `node tests/awake.js`.
+
+With diagnostics on, a DATA COLLECTED note at the bottom right of the map shows entries on the phone, reports sent
+to the positioning database, any waiting for a signal and the latest item, updating by itself.
+
 ## Lighter map at speed, and battery saver
 
 Drawing the map is what costs battery and heat, with the GPS (`js/saver.js`).

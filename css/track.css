@@ -39,3 +39,13 @@
 #dg-panel #dg-ok{min-height:44px;min-width:120px;border-radius:10px;border:0;background:#ffb000;color:#111;font:700 13px/1 system-ui,sans-serif;letter-spacing:.05em}
 #dg-panel #dg-ok:disabled{background:#2f3a17;color:#b6d64a}
 .mn-diag{margin-top:8px}
+
+/* DATA COLLECTED: the small note at the bottom right while diagnostics is on */
+#dg-note{position:fixed;right:68px;bottom:calc(env(safe-area-inset-bottom, 0px) + 104px);z-index:44;max-width:min(230px,calc(100vw - 150px));padding:6px 9px;border-radius:10px;background:rgba(11,11,11,.86);border:1px solid #3a3a3a;color:#fff;font:10px/1.35 ui-monospace,Menlo,Consolas,monospace;pointer-events:none;transition:border-color .3s,box-shadow .3s}
+#dg-note[hidden]{display:none}
+#dg-note b{display:flex;align-items:center;gap:6px;color:#b6d64a;letter-spacing:.07em}
+#dg-note b i{width:7px;height:7px;border-radius:50%;background:#b6d64a}
+#dg-note span,#dg-note small{display:block}
+#dg-note small{color:#9aa0a8}
+#dg-note.new{border-color:#b6d64a;box-shadow:0 0 0 2px rgba(182,214,74,.35)}
+@media (prefers-reduced-motion:reduce){#dg-note{transition:none}}

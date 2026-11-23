@@ -280,9 +280,28 @@
     if (PN.db && PN.src && PN.src !== (group() ? 'ride' : 'nav')) { PN.db = null; PN.dbAt = 0; }   // a ride began or ended: the other copy
     if (Date.now() - PN.dbAt > (group() ? 10000 : 6000)) PN.fetch();
   }
+  /* DATA COLLECTED: a small note at the bottom right of the map while diagnostics is on. It says how much has been
+     collected (entries on this phone, reports sent to the positioning database, any still waiting for a signal) and
+     what the latest item was, and it updates by itself: a brief glow each time something is added. */
+  const KIND = { f: 'GPS FIX', e: 'ESTIMATE', c: 'POSITION GIVEN', a: 'ASKED TO CONFIRM', m: 'GPS · MAP · DATABASE COMPARED', d: 'DATABASE READ', k: 'CONFIRMED BY YOU', x: 'NOTE' };
+  let nt = null, ntSig = '', glowT = 0;
+  function paintNote() {
+    const show = DG.on && !d.body.classList.contains('ui2-auth') && !!(window.UI2 && (UI2.screen === 'home' || UI2.screen === 'ride'));
+    if (!nt) { if (!show) return; nt = d.createElement('div'); nt.id = 'dg-note'; nt.setAttribute('role', 'status'); nt.setAttribute('aria-live', 'off');
+      nt.innerHTML = '<b><i aria-hidden="true"></i>DATA COLLECTED</b><span id="dg-note-n"></span><small id="dg-note-l"></small>'; (d.getElementById('device') || d.body).appendChild(nt); }
+    nt.hidden = !show; if (!show) return;
+    const kb = L.kb || {}, n = DG.log.length, sent = kb.sent || 0, wait = (kb.pend || []).length, last = DG.log[n - 1];
+    const line = n + (n === 1 ? ' ENTRY' : ' ENTRIES') + ' · ' + sent + ' SENT TO DATABASE' + (wait ? ' · ' + wait + ' WAITING' : '');
+    const what = last ? 'LATEST: ' + (KIND[last[0]] || 'NOTE') : 'NOTHING YET';
+    const sig = n + '|' + sent + '|' + wait;
+    const a = nt.querySelector('#dg-note-n'), b = nt.querySelector('#dg-note-l'); if (a.textContent !== line) a.textContent = line; if (b.textContent !== what) b.textContent = what;
+    if (sig !== ntSig) { const first = !ntSig; ntSig = sig; PN.noteAt = Date.now(); if (!first) { nt.classList.add('new'); clearTimeout(glowT); glowT = setTimeout(() => nt && nt.classList.remove('new'), 900); } }
+    nt.setAttribute('aria-label', 'Diagnostics: ' + line.toLowerCase() + '. ' + what.toLowerCase());
+  }
+  PN.note = paintNote;
   PN.paint = paintPanel;
   d.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#mn-diag'); if (!b) return; const c = d.getElementById('st-diag'); if (c) c.click(); else { try { localStorage.setItem('st-diag', DG.on ? '0' : '1'); } catch (_) {} DG.on = !DG.on; } setTimeout(paintPanel, 80); });
-  setInterval(() => { if (d.visibilityState === 'visible') try { paintPanel(); } catch (_) {} }, 1000);
+  setInterval(() => { if (d.visibilityState === 'visible') { try { paintPanel(); } catch (_) {} try { paintNote(); } catch (_) {} } }, 1000);
 
   /* ---------------- the positioning database (Locate.kb) ----------------
      What phones observe about GPS, by place, pooled on the server for every rider (db/2026-11-23-loc-reports.sql).

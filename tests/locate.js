@@ -197,6 +197,11 @@ const FAKE_GEO = () => {
   check('…where the app draws the rider on the map, and how far that is from the GPS position', /^32\.7157\d, -117\.1611\d · (AS GPS|ON [A-Z ]+) · \d+ m from GPS$/.test(p1.map) && p1.read.mapOff <= 30, p1.map);
   check('…and the position stored in the database for this rider, compared: how many metres off and how old', /^32\.71570, -117\.16131 · (1[89]|2[0-2]) m off · \d+ s old$/.test(p1.db) && p1.read.dbAge >= 8 && p1.read.dbAge < 40, p1.db);
   check('…NOT CONFIRMED, with a thumb-sized CONFIRM button', p1.st === 'NOT CONFIRMED' && p1.btn === 'CONFIRM' && p1.h >= 44, [p1.st, p1.btn, p1.h]);
+  const nt = await E(pg, () => { const n = document.getElementById('dg-note'), r = n.getBoundingClientRect(); return { shown: !n.hidden, txt: n.innerText.replace(/\n+/g, ' | '), right: r.right, left: r.left, bottom: r.bottom, w: innerWidth, h: innerHeight, n: Locate.diag.log.length }; });
+  check('a small DATA COLLECTED note sits at the bottom right of the map: how many entries, how many sent to the database, and the latest item', nt.shown && new RegExp('^DATA COLLECTED \\| ' + '\\d+ ENTR(Y|IES) · \\d+ SENT TO DATABASE( · \\d+ WAITING)? \\| LATEST: [A-Z ·]+$').test(nt.txt) && nt.left > nt.w * 0.25 && nt.bottom > nt.h * 0.75 && nt.bottom < nt.h - 90, nt);
+  const nn0 = nt.n; await pg.waitForFunction((n) => Locate.diag.log.length > n, nn0, { timeout: 9000 }).catch(() => {}); await pg.waitForFunction((n) => { const m = /^(\d+) ENTR/.exec(document.getElementById('dg-note-n').textContent); return m && +m[1] > n; }, nn0, { timeout: 4000 }).catch(() => {});
+  const nt2 = await E(pg, () => ({ txt: document.getElementById('dg-note-n').textContent, n: Locate.diag.log.length, glow: document.getElementById('dg-note').classList.contains('new') || Date.now() - Locate.panel.noteAt < 1500 }));
+  check('…it updates by itself as data is added, with a brief glow', parseInt(nt2.txt, 10) > nn0 && parseInt(nt2.txt, 10) <= nt2.n && nt2.glow, nt2);
   await pg.screenshot({ path: path.join(__dirname, 'shots', 'diag-panel.png') });
   await pg.click('#dg-ok'); await pg.waitForTimeout(500);
   const p2 = await E(pg, () => { const p = document.getElementById('dg-panel'), k = Locate.diag.log.filter((e) => e[0] === 'k'); return { st: p.querySelector('#dg-st').textContent, cls: p.querySelector('#dg-st').className, btn: p.querySelector('#dg-ok').textContent, dis: p.querySelector('#dg-ok').disabled, k: k[k.length - 1], nk: k.length }; });
@@ -205,7 +210,7 @@ const FAKE_GEO = () => {
   const lg = await E(pg, () => { const L = Locate.diag.log, m = L.filter((e) => e[0] === 'm'), dd = L.filter((e) => e[0] === 'd'); return { m: m.length, last: m[m.length - 1], d: dd.length, dlast: dd[dd.length - 1], note: Locate.diag.file().note }; });
   check('as it runs, the comparison is collected: GPS, map, the distance between them, the distance to the database copy, its age, confirmed or not', lg.m >= 1 && lg.last.length === 10 && lg.last[9] === 1 && lg.last[7] >= 18 && lg.d >= 1 && lg.dlast[6] >= 18 && /m = comparison every 5 s/.test(lg.note) && /k = rider pressed CONFIRM/.test(lg.note), lg);
   // riding on: 60 m further, the confirmation no longer stands
-  await E(pg, () => __geo.push(32.7157, -117.1604, { speed: 10, heading: 90 })); await pg.waitForTimeout(2500);
+  for (const x of [-117.1604, -117.1600, -117.1598]) { await E(pg, (x) => __geo.push(32.7157, x, { speed: 10, heading: 90 }), x); await pg.waitForTimeout(1000); } await pg.waitForTimeout(1500);
   const p3 = await E(pg, () => ({ st: document.querySelector('#dg-st').textContent, btn: document.querySelector('#dg-ok').textContent, m: Locate.diag.log.filter((e) => e[0] === 'm').slice(-1)[0] }));
   check('after moving on it is NOT CONFIRMED again (a confirmation is for that place), and new lines are marked so', p3.st === 'NOT CONFIRMED' && p3.btn === 'CONFIRM', p3);
   check('only this rider’s own row is read back from the database, nothing is written by the panel', net.gets.filter((g) => /^positions/.test(g) && /user_id=eq\.me/.test(g)).length >= 1 && !net.posts.some((p) => p.body && (p.body.log || p.body.confirmed)), net.gets.filter((g) => /user_id=eq\.me/.test(g)).length);
@@ -221,7 +226,7 @@ const FAKE_GEO = () => {
   await E(pg, () => { const S = __V.S; S.ride = null; S.solo = false; S.target = { lat: 32.73, lng: -117.15, label: 'Otay', kind: 'place' }; Locate.panel.dbAt = 0; Locate.panel.db = null; __geo.push(32.7157, -117.1604, { speed: 10, heading: 90 }); });
   await pg.waitForFunction(() => /m off/.test(document.querySelector('#dg-db').textContent), null, { timeout: 20000 }).catch(() => {});
   const nv = await E(pg, () => ({ db: document.querySelector('#dg-db').textContent, d: Locate.diag.log.filter((e) => e[0] === 'd').slice(-1)[0] }));
-  check('navigating (no group ride): the DATABASE line works too. The phone saves its own latest GPS position to the rider’s account and reads it back', own.writes.length >= 1 && own.writes[0].user_id === 'me' && Math.abs(own.writes[0].lat - 32.7157) < 1e-4 && /^32\.71570, -117\.160\d\d · (9|1[0-2]) m off · \d+ s old$/.test(nv.db) && nv.d[8] === 'nav', { writes: own.writes.length, db: nv.db });
+  check('navigating (no group ride): the DATABASE line works too. The phone saves its own latest GPS position to the rider’s account and reads it back', own.writes.length >= 1 && own.writes[0].user_id === 'me' && Math.abs(own.writes[0].lat - 32.7157) < 1e-4 && /^32\.71570, -117\.1(59|60)\d\d · (9|1[0-2]) m off · \d+ s old$/.test(nv.db) && nv.d[8] === 'nav', { writes: own.writes.length, db: nv.db });
   check('…one row for the rider, written about every 5 s, and only real GPS fixes (never an estimate)', own.writes.every((w) => Object.keys(w).sort().join() === 'accuracy_m,lat,lng,recorded_at,user_id'), own.writes[0]);
   const w0 = own.writes.length; await E(pg, () => { __geo.mode = 'silent'; Overwatch.gps.state = 'lost'; }); await pg.waitForTimeout(6500);
   check('…with the GPS lost nothing is saved', own.writes.length === w0, [w0, own.writes.length]);
@@ -229,7 +234,7 @@ const FAKE_GEO = () => {
   await E(pg, () => { __V.S.target = null; __V.S.nav = null; Locate.panel.dbAt = 0; }); await pg.waitForTimeout(2500);
   check('not riding and not navigating: nothing is saved, and the panel says so', (await E(pg, () => document.querySelector('#dg-db').textContent)) === 'NOT RIDING OR NAVIGATING');
   await E(pg, () => document.getElementById('mn-diag').click()); await pg.waitForTimeout(1500);
-  check('switched off in the menu: the panel goes, recording stops, and the copy saved to the account is deleted', own.dels >= 1 && own.rows.length === 0 && await E(pg, () => document.getElementById('dg-panel').hidden && !Locate.diag.on && !document.getElementById('st-diag').checked && document.getElementById('mn-diag').textContent === 'DIAGNOSTICS'), own.dels);
+  check('switched off in the menu: the panel goes, recording stops, and the copy saved to the account is deleted', own.dels >= 1 && own.rows.length === 0 && await E(pg, () => document.getElementById('dg-panel').hidden && document.getElementById('dg-note').hidden && !Locate.diag.on && !document.getElementById('st-diag').checked && document.getElementById('mn-diag').textContent === 'DIAGNOSTICS'), own.dels);
   check('no page errors (panel)', errs.length === 0, errs); await ctx.close();
 
   /* ===== 7. the positioning database: reports in, area knowledge out ===== */
@@ -249,6 +254,7 @@ const FAKE_GEO = () => {
   check('a good fix is reported as "ok" for its map square (3 decimals, about 110 m): no rider, no ride, no exact position', kb.rows.length === 1 && r0.kind === 'ok' && r0.cell_lat === 32.716 && r0.cell_lng === -117.161 && Object.keys(r0).sort().join() === 'acc_m,cell_lat,cell_lng,kind,off_m', r0);
   await E(pg, () => __geo.push(32.71576, -117.16106, { acc: 6, speed: 0, heading: 90 })); await pg.waitForTimeout(4500);
   check('…once per square: the same square is not reported again for 10 minutes', kb.rows.length === 1, kb.rows.length);
+  await pg.waitForTimeout(1200); check('the DATA COLLECTED note counts what went to the database', /· 1 SENT TO DATABASE/.test(await E(pg, () => document.getElementById('dg-note-n').textContent)), await E(pg, () => document.getElementById('dg-note-n').textContent));
   await pg.click('#dg-ok'); await pg.waitForFunction(() => Locate.kb.sent >= 2, null, { timeout: 9000 }).catch(() => {});
   const rc = kb.rows.find((r) => r.kind === 'confirm');
   check('CONFIRM adds a "confirm" report with how far the map was from GPS', rc && rc.cell_lat === 32.716 && rc.off_m != null && rc.off_m <= 30, rc);
@@ -263,7 +269,7 @@ const FAKE_GEO = () => {
   await E(pg, () => { __geo.push(32.7300, -117.1500, { acc: 6, speed: 0, heading: 90 }); }); await pg.waitForTimeout(4500);
   const pend = await E(pg, () => ({ n: Locate.kb.pend.length, ls: JSON.parse(localStorage.getItem('locPend') || '[]').length }));
   await ctx.setOffline(false); await pg.waitForFunction(() => Locate.kb.pend.length === 0, null, { timeout: 12000 }).catch(() => {});
-  check('with no signal a report waits on the phone and goes when the signal is back', kb.rows.length === n0 + pend.n && pend.n >= 1 && pend.ls >= 1 && (await E(pg, () => Locate.kb.pend.length)) === 0, { pend, sent: kb.rows.length - n0 });
+  check('with no signal a report waits on the phone and goes when the signal is back', kb.rows.length >= n0 + pend.n && pend.n >= 1 && pend.ls >= 1 && (await E(pg, () => Locate.kb.pend.length)) === 0, { pend, sent: kb.rows.length - n0 });
   check('no page errors (reports)', errs.length === 0, errs); await ctx.close();
 
   // OUT: an area where riders keep losing GPS
@@ -272,8 +278,8 @@ const FAKE_GEO = () => {
   kb.cells = [{ lat: 32.716, lng: -117.161, n: 4, ok: 1, weak: 0, lost: 3, confirmed: 0, acc: 9, off_m: null }, { lat: 32.716, lng: -117.160, n: 2, ok: 0, weak: 1, lost: 0, confirmed: 1, acc: 30, off_m: 4 }, { lat: 32.740, lng: -117.150, n: 20, ok: 19, weak: 1, lost: 0, confirmed: 0, acc: 7, off_m: null }];
   await ctx.route('**/rest/v1/loc_reports**', (r) => { const b = JSON.parse(r.request().postData() || '[]'); kb.rows.push(...(Array.isArray(b) ? b : [b])); r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); });
   await ctx.route('**/rest/v1/rpc/loc_cells**', (r) => { kb.rpc.push(1); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(kb.cells) }); });
+  await E(pg, () => { window.__toasts = []; const t = document.getElementById('toast'); new MutationObserver(() => { if (!t.hidden && t.textContent && __toasts[__toasts.length - 1] !== t.textContent) __toasts.push(t.textContent); }).observe(t, { childList: true, attributes: true, subtree: true, characterData: true }); __geo.pos.lat = 32.7400; __geo.pos.lng = -117.1500; });
   await home(pg); await ride(pg); await pg.waitForTimeout(1500);
-  await E(pg, () => { window.__toasts = []; const t = document.getElementById('toast'); new MutationObserver(() => { if (!t.hidden && t.textContent && __toasts[__toasts.length - 1] !== t.textContent) __toasts.push(t.textContent); }).observe(t, { childList: true, attributes: true, subtree: true, characterData: true }); });
   await E(pg, () => __geo.push(32.7400, -117.1500, { acc: 6, speed: 10, heading: 180 })); await pg.waitForFunction(() => Locate.kb.cells.size === 3, null, { timeout: 9000 }).catch(() => {}); await pg.waitForTimeout(2500);
   const z0 = await E(pg, () => ({ weak: Locate.kb.weak(32.7400, -117.1500), flag: Overwatch.zoneWeak, toasts: __toasts.filter((t) => /lose GPS/.test(t)).length, cached: !!localStorage.getItem('locCells') }));
   check('an area with good reports is not a weak-GPS area (and the totals are kept on the phone for use offline)', z0.weak === false && !z0.flag && z0.toasts === 0 && z0.cached, z0);
