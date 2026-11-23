@@ -19,17 +19,25 @@
   C.get = (where) => new Promise(async (done) => {
     if (!C.on) return done(undefined);
     const box = document.getElementById('cap-' + where); if (!box) return done(undefined);
-    let finished = false; const end = (t) => { if (finished) return; finished = true; clearTimeout(timer); done(t || undefined); };
-    const timer = setTimeout(() => end(undefined), 25000);
-    if (!(await load())) return end(undefined);
+    C.got = false; C.err = '';
+    let finished = false; const end = (t, why) => { if (finished) return; finished = true; clearTimeout(timer); C.got = !!t; if (!t) C.err = why || C.err || 'no answer'; done(t || undefined); };
+    const timer = setTimeout(() => end(undefined, 'timed out'), 25000);
+    if (!(await load())) return end(undefined, 'could not load');
     try {
       box.hidden = false;
       if (C.widgets[where] != null) { try { window.turnstile.remove(C.widgets[where]); } catch (_) {} C.widgets[where] = null; box.innerHTML = ''; }
-      C.widgets[where] = window.turnstile.render(box, { sitekey: KEY, theme: 'dark', size: 'flexible', appearance: 'interaction-only',
-        callback: (t) => end(t), 'error-callback': () => end(undefined), 'timeout-callback': () => end(undefined) });
-    } catch (_) { end(undefined); }
+      C.widgets[where] = window.turnstile.render(box, { sitekey: KEY, theme: 'dark', size: 'flexible', appearance: 'always',   // always shown, so the rider can see it working (or what it says is wrong)
+        callback: (t) => end(t), 'error-callback': (code) => { end(undefined, 'error ' + (code || '?')); return true; }, 'timeout-callback': () => end(undefined, 'timed out'), 'unsupported-callback': () => end(undefined, 'browser not supported') });
+    } catch (e) { end(undefined, 'error ' + String((e && e.message) || e).slice(0, 40)); }
   });
   // what to tell the rider when Supabase refused for want of the check
-  C.msg = (error) => (error && /captcha/i.test(String(error.message || error.code || '')) ? 'The security check didn’t finish. Wait for it to tick, then try again.' : null);
+  // what to tell the rider when Supabase refused for want of the check: which side failed, and Cloudflare's own code,
+  // so the cause can be found (110200 = this web address is not on the Turnstile widget's list of hostnames)
+  C.msg = (error) => {
+    if (!error || !/captcha/i.test(String(error.message || error.code || ''))) return null;
+    if (C.got) return 'The security check passed here but the sign-in service turned it down (the Turnstile secret key saved in Supabase may not belong to this site key).';
+    const why = C.err || 'no answer', host = /110200/.test(why) ? ' This web address is not on the Turnstile widget’s list of hostnames.' : '';
+    return 'The security check didn’t finish (' + why + ').' + host + ' Wait for it to tick, then try again.';
+  };
   if (C.on) setTimeout(load, 1500);   // have it ready by the time the form is filled in
 })();
