@@ -365,6 +365,25 @@ to what a web app on a phone can do. `js/locate.js`, with the estimator in `js/o
 Not built, on purpose: wheel-speed and gyro-bias filters, a routing graph on the phone, particle filters. They need
 the bike's own sensors or a native app. Test: `node tests/locate.js`.
 
+## Highways by number, their signs, exit numbers, and the speed limit (2026-11-23)
+
+- **Names** (`js/hwy.js`). A step on a numbered highway is renamed to its number and direction, as signed: "I-805
+  South", "US-101 North", "CA-94 East" (the road's own name is kept in `step.road`). The direction is read from the
+  signs at a ramp when they give it; otherwise from which way the route runs and the numbering rule (odd north-south,
+  even east-west; a three-digit Interstate follows its last two digits). State routes break that rule now and then.
+  Said as "I 8 oh 5 South", "Highway 94 East".
+- **Signs.** The green turn bar shows the route's sign, drawn in code (Interstate shield, US shield, state marker) under
+  its direction banner. An exit to a street shows a green EXIT tab with its number.
+- **Exit numbers.** From the route service (`exits`): "EXIT 7B RIGHT ON · TELEGRAPH CANYON ROAD", said "take exit 7B
+  on the right".
+- **Speed limit** (`js/limit.js`). The limit of the road the rider is on, as a SPEED LIMIT sign on the left above the
+  speed readout (a red ring in km/h); red when more than 5 mph over. From OpenStreetMap's `maxspeed` through Overpass,
+  for the roads within a mile, kept for the last 12 areas. Roads with no limit recorded show no sign. The same data
+  names the freeway by number in the heading line with no navigation running. Settings › SHOW SPEED LIMIT.
+
+Test: `node tests/hwy.js`. Not checked against live road data from this sandbox (the route and Overpass services are
+stand-ins in the tests).
+
 ## The screen stays on (2026-11-23)
 
 `js/awake.js`: the screen is held on while navigating, while a ride is under way, and while the phone is moving

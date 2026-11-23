@@ -1,0 +1,24 @@
+/* highway signs in the green turn bar (js/hwy.js) */
+#sr-nav .sr-sign{flex:none;display:flex;align-items:center;gap:8px;margin-right:30px}
+#sr-nav .sr-sign[hidden]{display:none}
+.hw-sign{display:flex;flex-direction:column;align-items:center;gap:2px}
+.hw-sh{display:block;width:54px;height:56px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+.hw-dir{font:800 10px/1 'Exo 2',Arial,sans-serif;font-style:normal;letter-spacing:.08em;color:#fff;background:#003a8c;border:1.5px solid #fff;border-radius:4px;padding:3px 5px}
+.hw-dir-us{background:#fff;color:#111;border-color:#111}
+.hw-dir-st{background:#00703c}
+.hw-exit{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:44px;padding:4px 6px;border:2px solid #fff;border-radius:7px;background:#00703c;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.hw-exit small{font:800 9px/1 'Exo 2',Arial,sans-serif;letter-spacing:.1em}
+.hw-exit b{font:800 20px/1.05 'Exo 2',Arial,sans-serif}
+@media (max-width:380px){.hw-sh{width:46px;height:48px}#sr-nav .sr-sign{gap:5px;margin-right:26px}}
+
+/* the speed limit sign (js/limit.js): left side, above the speed readout */
+#sl-sign{position:fixed;left:10px;bottom:calc(env(safe-area-inset-bottom, 0px) + 172px);z-index:23;width:62px;padding:5px 3px 6px;border:2.5px solid #111;border-radius:7px;background:#fff;color:#111;text-align:center;font-family:'Exo 2',Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none}
+#sl-sign[hidden]{display:none}
+#sl-sign small{display:block;font:800 9.5px/1.1 'Exo 2',Arial,sans-serif;letter-spacing:.04em}
+#sl-sign b{display:block;font:800 31px/1 'Exo 2',Arial,sans-serif;margin-top:2px}
+#sl-sign.over{border-color:#c8102e}
+#sl-sign.over b{color:#c8102e}
+#sl-sign.kmh{width:62px;height:62px;border-radius:50%;border:6px solid #c8102e;padding:0;display:grid;place-items:center}
+#sl-sign.kmh small{display:none}
+#sl-sign.kmh b{font-size:25px;margin:0}
+body.ui2-auth #sl-sign,body.sr-open #sl-sign{display:none}

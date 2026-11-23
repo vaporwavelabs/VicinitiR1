@@ -1,7 +1,7 @@
 -- Calibration samples: how far the app's position estimate was from the truth, measured continuously on phones with
 -- DIAGNOSTICS on by pretending the GPS had been lost some seconds ago and comparing the estimate with the real fix.
 -- A sample holds no place, no rider and no ride: only how the estimate was made and how wrong it was.
--- (NOT YET APPLIED when this file was written: see README)
+-- (applied 2026-11-23)
 create table if not exists public.loc_calib (
   id bigint generated always as identity primary key,
   mode text not null check (mode in ('route','group','road','line','compass')),

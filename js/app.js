@@ -1474,7 +1474,7 @@
   /* ---------- HUD: live map overlay, direction mapping, cyborg voice ---------- */
   Voice.voiceOn = () => $('#st-voice').checked; Voice.sfxOn = () => $('#st-sounds').checked;
   const syncVoiceKeys = () => { $('#mn-voice').classList.toggle('on', $('#st-voice').checked); $('#mn-sfx').classList.toggle('on', $('#st-sounds').checked); };
-  ['st-voice', 'st-sounds', 'st-wake', 'st-fullscreen', 'st-terrain', 'st-ground', 'st-detail', 'st-saver', 'st-lite', 'st-diag'].forEach((id) => { const el = $('#' + id), v = localStorage.getItem(id); if (v != null) el.checked = v === '1'; el.addEventListener('change', () => { localStorage.setItem(id, el.checked ? '1' : '0'); syncVoiceKeys(); }); });
+  ['st-voice', 'st-sounds', 'st-wake', 'st-fullscreen', 'st-terrain', 'st-ground', 'st-detail', 'st-saver', 'st-lite', 'st-diag', 'st-limit'].forEach((id) => { const el = $('#' + id), v = localStorage.getItem(id); if (v != null) el.checked = v === '1'; el.addEventListener('change', () => { localStorage.setItem(id, el.checked ? '1' : '0'); syncVoiceKeys(); }); });
   const flip = (id) => { const el = $('#' + id); el.checked = !el.checked; el.dispatchEvent(new Event('change')); return el.checked; };
   $('#mn-voice').onclick = () => { if (flip('st-voice')) { Voice.unlock(); if (window.Piper && Piper.sample) Piper.sample(); } };   // a sample of the chosen voice
   $('#mn-sfx').onclick = () => { if (flip('st-sounds')) Voice.sfx('lock'); };

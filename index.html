@@ -41,6 +41,7 @@
 <link rel="stylesheet" href="css/fullscreen.css">
 <link rel="stylesheet" href="css/staging.css">
 <link rel="stylesheet" href="css/track.css">
+<link rel="stylesheet" href="css/hwy.css">
 <!-- the libraries the app runs (sign-in, map, QR) are served from this site, not a public CDN: vendor/ -->
 <script src="/vendor/supabase.js"></script>
 <script src="js/captcha.js"></script>
@@ -648,6 +649,8 @@
       <label class="check"><input id="st-diag" type="checkbox"> RECORD POSITION DIAGNOSTICS <b id="st-diag-n" class="lc-note"></b></label>
       <p class="dim">Keeps this phone’s raw GPS readings and position estimates so they can be studied to improve tracking in tunnels and canyons. While it is on, anonymous notes on GPS quality by area (good, poor, lost, confirmed: no name and no exact position, only a map square about 110 m across) are added to the shared positioning database that helps every rider’s location. It also tests the app’s own position estimate against the GPS every few seconds and uses the results to calibrate it, on this phone and (as figures with no place in them) for everyone. The detailed recording stays on this phone unless you save the file and share it yourself. While it is on and you are navigating or riding solo, your latest position is also saved to your account (only you can read it) so the app can compare; it is deleted when you switch this off.</p>
       <div class="keys grid2"><button class="key" id="st-diag-save" type="button">SAVE DIAGNOSTICS FILE</button><button class="key ghost" id="st-diag-clear" type="button">CLEAR</button></div>
+      <label class="check"><input id="st-limit" type="checkbox" checked> SHOW SPEED LIMIT</label>
+      <p class="dim">The limit of the road you are on, as a road sign on the left of the map. From OpenStreetMap: where a road’s limit is not recorded, no sign is shown.</p>
       <label class="check"><input id="st-saver" type="checkbox"> BATTERY SAVER <b id="st-saver-note" class="sv-note"></b></label>
       <p class="dim">A plain map that is lighter on the battery and runs cooler: no 3D buildings, hill shading, sky or extra detail. Comes on by itself at 20% battery where the phone reports it (Android).</p>
       <label class="check"><input id="st-lite" type="checkbox" checked> LIGHTER MAP AT SPEED</label>
@@ -695,6 +698,7 @@
 </div>
 
 <script src="js/offline-map.js"></script>
+<script src="js/hwy.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/navicon.js"></script>
 <script src="js/voice.js"></script>
@@ -725,5 +729,6 @@
 <script src="js/saver.js"></script>
 <script src="js/locate.js"></script>
 <script src="js/awake.js"></script>
+<script src="js/limit.js"></script>
 </body>
 </html>

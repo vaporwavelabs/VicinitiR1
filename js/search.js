@@ -54,7 +54,7 @@
 <div id='sr-res' role='list'></div>`;
   const nav = document.createElement('div'); nav.id = 'sr-nav'; nav.hidden = true;
   // turn banner: big and green, next turn on top, the turn after that underneath
-  nav.innerHTML = `<button type='button' id='sr-stop' aria-label='Stop navigating'>✕</button><div class='sr-now'><span class='sr-arrow' id='sr-arrow'></span><div class='sr-nt'><b id='sr-dist'></b><strong id='sr-ins'><small id='sr-act'></small><span id='sr-name'></span></strong></div></div><div class='sr-then' id='sr-then'></div>`;
+  nav.innerHTML = `<button type='button' id='sr-stop' aria-label='Stop navigating'>✕</button><div class='sr-now'><span class='sr-arrow' id='sr-arrow'></span><div class='sr-nt'><b id='sr-dist'></b><strong id='sr-ins'><small id='sr-act'></small><span id='sr-name'></span></strong></div><div class='sr-sign' id='sr-sign' hidden></div></div><div class='sr-then' id='sr-then'></div>`;
   // (stop is the round ✕ in the banner's corner; time and distance left show in the sheet header: X.eta, read by js/ui2.js)
   // route summary shown before anything starts
   const sum = document.createElement('div'); sum.id = 'sr-sum'; sum.hidden = true;
@@ -611,6 +611,7 @@
     const NU = window.NavUI, ico = (k) => (NU ? NU.svg(k) : ''), lead = T.kind === 'leader';
     const thenRow = (st) => { const p = st.type === 'arrive' || !NU ? { act: 'ARRIVE AT', name } : NU.parts(st, name); return `<span class='st-k'>THEN</span> ${st.type === 'arrive' ? ico('arrive') : NU ? NU.icon(st) : ''} ${p.act ? `<span class='st-a'>${esc(p.act)}</span> ` : ''}<b>${esc(p.name)}</b>`; };
     let icon = ico('straight'), dist = '', act = lead ? 'FOLLOW THE' : 'TO', nm = name, then = lead ? '' : `<span class='st-a'>Finding the route…</span>`;
+    let sign = '';   // the highway's sign and an exit's number (js/hwy.js)
     X.eta = null;
     if (N) {
       if (!N.arrived && N.remaining != null) X.eta = N.eta != null ? { t: mins(N.eta), s: fmt(N.remaining) + ' · ' + clock(N.eta).toUpperCase() } : { t: fmt(N.remaining), s: 'TO ' + name };
@@ -620,6 +621,7 @@
       else if (N.step) {
         const p = N.step.type === 'arrive' || !NU ? { act: 'ARRIVE AT', name } : NU.parts(N.step, name);
         icon = N.step.type === 'arrive' ? ico('arrive') : NU ? NU.icon(N.step) : ''; act = p.act; nm = p.name;
+        try { sign = N.step.type !== 'arrive' && window.Hwy ? Hwy.sign(N.step) : ''; } catch (_) {}
         dist = N.toNext != null ? fmt(N.toNext) : '';
         // the maneuver after this one
         const steps = (S.nav && S.nav.rt && S.nav.rt.steps) || [], nx = steps[(S.nav ? S.nav.i : 0) + 1];
@@ -627,10 +629,10 @@
       }
     }
     // only touch the page when something changed (this runs every second)
-    const sig = [icon, dist, act, nm, then].join('|');
+    const sig = [icon, dist, act, nm, then, sign].join('|');
     if (sig !== X.navSig) { X.navSig = sig;
       $('#sr-arrow').innerHTML = icon; $('#sr-dist').textContent = dist; $('#sr-dist').hidden = !dist;
-      $('#sr-act').textContent = act; $('#sr-act').hidden = !act; $('#sr-name').textContent = nm; $('#sr-then').innerHTML = then; }
+      $('#sr-act').textContent = act; $('#sr-act').hidden = !act; $('#sr-name').textContent = nm; $('#sr-then').innerHTML = then; const sg = $('#sr-sign'); sg.innerHTML = sign; sg.hidden = !sign; nav.classList.toggle('sr-hw', !!sign); }
     document.documentElement.style.setProperty('--nav-h', nav.offsetHeight + 'px');
   }
   $('#sr-stop').onclick = () => { tap(); const c = document.getElementById('nav-clear'); if (c && !c.disabled) c.click(); else { try { V.setTarget(null); } catch (_) {} } tick(); toast('NAVIGATION STOPPED', 1500); };

@@ -83,13 +83,13 @@
       case 'depart': act = 'HEAD OUT'; break;
       case 'merge': act = 'MERGE' + (side ? ' ' + side : ''); break;
       case 'on ramp': act = 'RAMP' + (side ? ' ' + side : ''); break;
-      case 'off ramp': act = 'EXIT' + (side ? ' ' + side : ''); break;
+      case 'off ramp': act = 'EXIT' + (st.exitNo ? ' ' + st.exitNo : '') + (side ? ' ' + side : ''); break;   // the exit's number, as on its sign
       case 'fork': act = 'KEEP ' + (side || 'STRAIGHT'); break;
       case 'roundabout': case 'rotary': case 'roundabout turn': act = 'ROUNDABOUT EXIT ' + (st.exit || 1); break;
       case 'continue': case 'new name': act = side ? 'KEEP ' + side : 'CONTINUE'; break;
       default: act = m === 'uturn' ? 'U-TURN' : !side ? 'CONTINUE' : /sharp/.test(m) ? 'SHARP ' + side : /slight/.test(m) ? 'SLIGHT ' + side : side + ' TURN';
     }
-    return nm ? { act: act + ' ON', name: nm } : { act: '', name: act };
+    return nm ? { act: act + (st.hw && /ramp|merge|fork/.test(st.type) ? ' TO' : ' ON'), name: nm } : { act: '', name: act };
   };
   N.text = (st, dest) => { const p = N.parts(st, dest); return (p.act ? p.act + ' ' : '') + p.name; };
 
@@ -117,10 +117,12 @@
       return x; }).join(' ');
   };
   // the street on its own, for after a recorded line that names no street: "On Olympic Parkway."
-  N.tail = (st) => { const nm = N.speakName(st && st.type !== 'arrive' ? st.name : ''); return nm ? 'On ' + nm + '.' : ''; };
+  // a numbered highway is said by its number and direction: "I 8 oh 5 North" (js/hwy.js)
+  const said = (st) => (st && st.hw && window.Hwy ? Hwy.spoken(st.hw) : N.speakName(st ? st.name : ''));
+  N.tail = (st) => { const nm = st && st.type !== 'arrive' ? said(st) : ''; return nm ? (st.hw && /ramp|merge|fork/.test(st.type) ? 'To ' : 'On ') + nm + '.' : ''; };
   N.say = (st, phase, dist) => {
     if (!st) return '';
-    const nm = N.speakName(st.name), on = nm ? ' on ' + nm : '', m = st.mod || '', side = /left/.test(m) ? 'left' : /right/.test(m) ? 'right' : '';
+    const nm = said(st), on = nm ? (st.hw && /ramp|merge|fork/.test(st.type) ? ' to ' : ' on ') + nm : '', m = st.mod || '', side = /left/.test(m) ? 'left' : /right/.test(m) ? 'right' : '';
     let plain, prep = '', now = '', cont = false;
     const verb = (v) => { plain = v + on; prep = 'Prepare to ' + v + on; now = cap(v) + ' now'; };
     const noun = (n, art) => { plain = n + on; prep = 'Prepare for ' + art + ' ' + n + on; now = cap(n) + ' now'; };
@@ -129,7 +131,7 @@
       case 'depart': plain = 'head out' + on; cont = true; break;
       case 'merge': verb('merge' + (side ? ' ' + side : '')); break;
       case 'on ramp': { const r = side ? 'the ' + side + ' ramp' : 'the ramp'; plain = 'take ' + r + on; prep = 'Prepare to take ' + r + on; now = 'Take ' + r + ' now'; break; }
-      case 'off ramp': verb('exit' + (side ? ' ' + side : '')); break;
+      case 'off ramp': if (st.exitNo) { const x = 'exit ' + st.exitNo + (side ? ' on the ' + side : ''); plain = 'take ' + x + on; prep = 'Prepare to take ' + x + on; now = 'Take exit ' + st.exitNo + ' now'; } else verb('exit' + (side ? ' ' + side : '')); break;
       case 'fork': verb('keep ' + (side || 'straight')); break;
       case 'roundabout': case 'rotary': case 'roundabout turn': { const x = 'exit ' + (st.exit || 1); plain = 'roundabout, ' + x + on; prep = 'Prepare for the roundabout, ' + x + on; now = 'Roundabout, ' + x + ' now'; break; }
       case 'continue': case 'new name': if (side) verb('keep ' + side); else { plain = 'continue' + on; cont = true; } break;
