@@ -1,0 +1,872 @@
+{
+ "version": "2.0",
+ "voice": "en_US-norman-medium",
+ "filter": "highpass=f=80,equalizer=f=2800:t=q:w=1.2:g=3,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=2,loudnorm=I=-18:TP=-1.5:LRA=7,aresample=22050",
+ "count": 102,
+ "anti_repetition": {
+  "description": "No phrase is heard again while it is one of the last 4 said",
+  "method": "last_4_phrases",
+  "history_size": 4,
+  "rules": [
+   "Keep a log of the last 4 pack lines said, whatever their category",
+   "Never pick a line that is in the log, or one that shares a sentence with a line in the log",
+   "If every fitting line is in the log, say the plain instruction instead"
+  ]
+ },
+ "categories": {
+  "start_trip": [
+   {
+    "file": "start_trip_01.mp3",
+    "text": "Route locked in. Let's ride out.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_02.mp3",
+    "text": "We on the move. Eyes up, stay ready.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_03.mp3",
+    "text": "It's a go. Navigation is live. Keep it solid.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_04.mp3",
+    "text": "Let's slide. I know the way, you just ride.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_05.mp3",
+    "text": "Saddle up, player. The route is set.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_06.mp3",
+    "text": "No cap, we out. Follow my lead.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_07.mp3",
+    "text": "Engine running, map loaded. Let's get it.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_08.mp3",
+    "text": "It's on. Stay ten toes down and ride.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "start_trip_x01.mp3",
+    "text": "Let's ride, damn it. Route is locked.",
+    "intensity": "explicit",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "explicit": true
+   },
+   {
+    "file": "start_trip_x02.mp3",
+    "text": "Get your ass moving. We out.",
+    "intensity": "explicit",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "explicit": true
+   }
+  ],
+  "turn_left": [
+   {
+    "file": "turn_left_01.mp3",
+    "text": "Hit that left.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_02.mp3",
+    "text": "Make a left right here.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_03.mp3",
+    "text": "Left turn. Bend that corner smooth.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_04.mp3",
+    "text": "Swing it left, big dog.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_05.mp3",
+    "text": "Go left. Keep it clean.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_06.mp3",
+    "text": "Take the left, player.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_07.mp3",
+    "text": "Lean it left. No hesitation.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_08.mp3",
+    "text": "Left side. Make your move.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_left_x01.mp3",
+    "text": "Hit that damn left.",
+    "intensity": "explicit",
+    "dir": "left",
+    "ft": null,
+    "when": null,
+    "explicit": true
+   },
+   {
+    "file": "turn_left_x02.mp3",
+    "text": "Left, and don't screw it up.",
+    "intensity": "explicit",
+    "dir": "left",
+    "ft": null,
+    "when": null,
+    "explicit": true
+   }
+  ],
+  "turn_right": [
+   {
+    "file": "turn_right_01.mp3",
+    "text": "Go ahead and hit that right.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_02.mp3",
+    "text": "Make a right at this corner.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_03.mp3",
+    "text": "Right turn. Slide through easy.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_04.mp3",
+    "text": "Swing it right, partner.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_05.mp3",
+    "text": "Go right. Stay smooth.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_06.mp3",
+    "text": "Take the right, boss.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_07.mp3",
+    "text": "Lean it right. Nice and steady.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_08.mp3",
+    "text": "Right side. Handle that.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "turn_right_x01.mp3",
+    "text": "Take that damn right.",
+    "intensity": "explicit",
+    "dir": "right",
+    "ft": null,
+    "when": null,
+    "explicit": true
+   },
+   {
+    "file": "turn_right_x02.mp3",
+    "text": "Right turn. Move your ass.",
+    "intensity": "explicit",
+    "dir": "right",
+    "ft": null,
+    "when": null,
+    "explicit": true
+   }
+  ],
+  "pass_light": [
+   {
+    "file": "pass_light_01.mp3",
+    "text": "Roll on through. No turn here.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "pass_light_02.mp3",
+    "text": "Keep pushing. Pass this one up.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "pass_light_03.mp3",
+    "text": "Stay on it. Ride right past.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "pass_light_04.mp3",
+    "text": "Not this one. Keep it moving.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "pass_light_05.mp3",
+    "text": "Cruise through. Keep your line.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "pass_light_06.mp3",
+    "text": "Skip this block. Straight ahead.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   }
+  ],
+  "countdown_to_turn": [
+   {
+    "file": "countdown_to_turn_01.mp3",
+    "text": "Left turn coming up. Set it up.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_02.mp3",
+    "text": "Heads up. You going left soon.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_03.mp3",
+    "text": "Left is next. Stay ready for it.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_04.mp3",
+    "text": "Get over. Left turn ahead.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_05.mp3",
+    "text": "Slow your roll. Left coming.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_06.mp3",
+    "text": "Watch for it. Next move is a left.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_07.mp3",
+    "text": "Right turn coming up. Line it up.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_08.mp3",
+    "text": "Look alive. Right turn soon.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_09.mp3",
+    "text": "Right is next. Be ready.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_10.mp3",
+    "text": "Ease over. Right turn ahead.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_11.mp3",
+    "text": "Bring it down. Right coming.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_12.mp3",
+    "text": "Eyes open. Next move is a right.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_13.mp3",
+    "text": "Turn coming up. Pay attention.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_14.mp3",
+    "text": "Your turn is close. Lock in.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "countdown_to_turn_15.mp3",
+    "text": "Almost time to turn. Be easy.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   }
+  ],
+  "highway_exit": [
+   {
+    "file": "highway_exit_01.mp3",
+    "text": "Take this exit. Time to leave the freeway.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": "now"
+   },
+   {
+    "file": "highway_exit_02.mp3",
+    "text": "Exit coming. Slide over.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_03.mp3",
+    "text": "Get off here. This your exit.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": "now"
+   },
+   {
+    "file": "highway_exit_04.mp3",
+    "text": "Exit time. Move to the side.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_05.mp3",
+    "text": "Jump off at the exit, player.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_06.mp3",
+    "text": "This the one. Take the exit.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": "now"
+   },
+   {
+    "file": "highway_exit_07.mp3",
+    "text": "Leave the freeway at this exit.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": "now"
+   },
+   {
+    "file": "highway_exit_08.mp3",
+    "text": "Exit on the right. Get over.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_09.mp3",
+    "text": "Your exit is up. Be ready to leave.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_10.mp3",
+    "text": "We getting off soon. Watch for the exit.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "highway_exit_x01.mp3",
+    "text": "Take this damn exit.",
+    "intensity": "explicit",
+    "dir": null,
+    "ft": null,
+    "when": "now",
+    "explicit": true
+   },
+   {
+    "file": "highway_exit_x02.mp3",
+    "text": "Exit on the right. Get your ass over.",
+    "intensity": "explicit",
+    "dir": "right",
+    "ft": null,
+    "when": null,
+    "explicit": true
+   }
+  ],
+  "keep_straight": [
+   {
+    "file": "keep_straight_01.mp3",
+    "text": "Stay straight. Keep the pace.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_02.mp3",
+    "text": "Straight ahead. Hold it down.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_03.mp3",
+    "text": "Keep going. No turns yet.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_04.mp3",
+    "text": "Ride it out. Straight shot.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_05.mp3",
+    "text": "Stay in your lane. Keep rolling.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_06.mp3",
+    "text": "Just cruise. Straight on.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_07.mp3",
+    "text": "Keep that line, big dog.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_08.mp3",
+    "text": "Nothing but road. Keep straight.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "keep_straight_x01.mp3",
+    "text": "Keep your ass straight.",
+    "intensity": "explicit",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "explicit": true
+   },
+   {
+    "file": "keep_straight_x02.mp3",
+    "text": "Straight ahead. Don't do a damn thing.",
+    "intensity": "explicit",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "explicit": true
+   }
+  ],
+  "traffic_alert": [
+   {
+    "file": "traffic_alert_01.mp3",
+    "text": "Traffic up ahead. Stay cool.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "traffic_alert_02.mp3",
+    "text": "It's packed up there. Take it slow.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "traffic_alert_03.mp3",
+    "text": "Slow down. The road is jammed.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "traffic_alert_04.mp3",
+    "text": "Lots of traffic coming. Watch your space.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "traffic_alert_05.mp3",
+    "text": "They stacked up ahead. Slow it down.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "traffic_alert_06.mp3",
+    "text": "Everybody stopping ahead. Play it safe.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "traffic_alert_x01.mp3",
+    "text": "Traffic ahead. This is some bullshit.",
+    "intensity": "explicit",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "explicit": true
+   },
+   {
+    "file": "traffic_alert_x02.mp3",
+    "text": "Slow as hell up there. Relax.",
+    "intensity": "explicit",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "explicit": true
+   }
+  ],
+  "reroute": [
+   {
+    "file": "reroute_01.mp3",
+    "text": "New route. I got you.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_02.mp3",
+    "text": "Change of plans. Follow the new way.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_03.mp3",
+    "text": "We switching it up. New route set.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_04.mp3",
+    "text": "Missed it. No stress, new path ready.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_05.mp3",
+    "text": "Found another way. Stay with me.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_06.mp3",
+    "text": "Plans changed. Keep it pushing.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "reroute_x01.mp3",
+    "text": "New route. Forget that old shit.",
+    "intensity": "explicit",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "explicit": true
+   },
+   {
+    "file": "reroute_x02.mp3",
+    "text": "New way found. Hell yeah, better road.",
+    "intensity": "explicit",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "explicit": true
+   }
+  ],
+  "arrival": [
+   {
+    "file": "arrival_01.mp3",
+    "text": "You made it. We here.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_02.mp3",
+    "text": "That's the spot. Pull in.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_03.mp3",
+    "text": "Touchdown. Good ride, player.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_04.mp3",
+    "text": "Last stop. You handled that.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_05.mp3",
+    "text": "We pulled up. Kill the engine.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_06.mp3",
+    "text": "Destination. Solid work out there.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "arrival_x01.mp3",
+    "text": "You made it. Hell yeah.",
+    "intensity": "explicit",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "explicit": true
+   },
+   {
+    "file": "arrival_x02.mp3",
+    "text": "We here. Damn good ride.",
+    "intensity": "explicit",
+    "dir": null,
+    "ft": null,
+    "when": null,
+    "explicit": true
+   }
+  ],
+  "combo_lines": [
+   {
+    "file": "combo_lines_01.mp3",
+    "text": "Skip this one, then go left.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "combo_lines_02.mp3",
+    "text": "Skip this one, then go right.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "combo_lines_03.mp3",
+    "text": "Straight first. Next left is yours.",
+    "intensity": "hard",
+    "dir": "left",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "combo_lines_04.mp3",
+    "text": "Straight first. Next right is yours.",
+    "intensity": "hard",
+    "dir": "right",
+    "ft": null,
+    "when": null
+   },
+   {
+    "file": "combo_lines_05.mp3",
+    "text": "Ride past, then take the exit.",
+    "intensity": "hard",
+    "dir": null,
+    "ft": null,
+    "when": null
+   }
+  ]
+ }
+}

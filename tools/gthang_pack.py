@@ -10,7 +10,7 @@ explicit.json, manifest.json and every clip of both packs.
 
 Writing rules (2026-11-23): plain street talk in whole, common words the voice says clearly. No clipped spellings
 (rollin', fo', aight), no stretched sounds, no borrowed song lines. Each line gives the real instruction first.
-No sentence is used twice in the pack, so the player's "none of the last 4" rule always has something new to say."""
+No line is used twice, and every kind of call has 6 or more, so the player's "none of the last 4" rule always has something new to say."""
 import json, os, subprocess, sys, tempfile, wave, re
 import sherpa_onnx
 
@@ -26,7 +26,7 @@ PACKS = {
 L = lambda t, d=None, ft=None, when=None: {'text': t, 'dir': d, 'ft': ft, 'when': when}
 LINES = {
     'start_trip': [L("Route locked in. Let's ride out."), L("We on the move. Eyes up, stay ready."), L("It's a go. Navigation is live. Keep it solid."),
-                   L("Time to slide. I got the way, you got the wheel."), L("Saddle up, player. The route is set."), L("No cap, we out. Follow my lead."),
+                   L("Let's slide. I know the way, you just ride."), L("Saddle up, player. The route is set."), L("No cap, we out. Follow my lead."),
                    L("Engine running, map loaded. Let's get it."), L("It's on. Stay ten toes down and ride.")],
     'turn_left': [L("Hit that left.", 'left'), L("Make a left right here.", 'left'), L("Left turn. Bend that corner smooth.", 'left'), L("Swing it left, big dog.", 'left'),
                   L("Go left. Keep it clean.", 'left'), L("Take the left, player.", 'left'), L("Lean it left. No hesitation.", 'left'), L("Left side. Make your move.", 'left')],
@@ -34,7 +34,7 @@ LINES = {
                    L("Go right. Stay smooth.", 'right'), L("Take the right, boss.", 'right'), L("Lean it right. Nice and steady.", 'right'), L("Right side. Handle that.", 'right')],
     'pass_light': [L("Roll on through. No turn here."), L("Keep pushing. Pass this one up."), L("Stay on it. Ride right past."), L("Not this one. Keep it moving."),
                    L("Cruise through. Keep your line."), L("Skip this block. Straight ahead.")],
-    'countdown_to_turn': [L("Left turn coming up. Get set.", 'left'), L("Heads up. You going left soon.", 'left'), L("Left is next. Stay ready for it.", 'left'),
+    'countdown_to_turn': [L("Left turn coming up. Set it up.", 'left'), L("Heads up. You going left soon.", 'left'), L("Left is next. Stay ready for it.", 'left'),
                           L("Get over. Left turn ahead.", 'left'), L("Slow your roll. Left coming.", 'left'), L("Watch for it. Next move is a left.", 'left'),
                           L("Right turn coming up. Line it up.", 'right'), L("Look alive. Right turn soon.", 'right'), L("Right is next. Be ready.", 'right'),
                           L("Ease over. Right turn ahead.", 'right'), L("Bring it down. Right coming.", 'right'), L("Eyes open. Next move is a right.", 'right'),
@@ -46,12 +46,12 @@ LINES = {
     'keep_straight': [L("Stay straight. Keep the pace."), L("Straight ahead. Hold it down."), L("Keep going. No turns yet."), L("Ride it out. Straight shot."),
                       L("Stay in your lane. Keep rolling."), L("Just cruise. Straight on."), L("Keep that line, big dog."), L("Nothing but road. Keep straight.")],
     'traffic_alert': [L("Traffic up ahead. Stay cool."), L("It's packed up there. Take it slow."), L("Slow down. The road is jammed."),
-                      L("Lots of traffic coming. Watch your space."), L("They stacked up ahead. Slow it down."), L("Brake lights ahead. Play it safe.")],
+                      L("Lots of traffic coming. Watch your space."), L("They stacked up ahead. Slow it down."), L("Everybody stopping ahead. Play it safe.")],
     'reroute': [L("New route. I got you."), L("Change of plans. Follow the new way."), L("We switching it up. New route set."), L("Missed it. No stress, new path ready."),
-                L("Found another way. Stay with me."), L("Route changed. Keep it pushing.")],
-    'arrival': [L("You made it. We here."), L("That's the spot. Pull in."), L("Touchdown. Good ride, player."), L("End of the line. You handled that."),
+                L("Found another way. Stay with me."), L("Plans changed. Keep it pushing.")],
+    'arrival': [L("You made it. We here."), L("That's the spot. Pull in."), L("Touchdown. Good ride, player."), L("Last stop. You handled that."),
                 L("We pulled up. Kill the engine."), L("Destination. Solid work out there.")],
-    'combo_lines': [L("Pass this one, then go left.", 'left'), L("Pass this one, then go right.", 'right'), L("Straight first. Next left is yours.", 'left'),
+    'combo_lines': [L("Skip this one, then go left.", 'left'), L("Skip this one, then go right.", 'right'), L("Straight first. Next left is yours.", 'left'),
                     L("Straight first. Next right is yours.", 'right'), L("Ride past, then take the exit.")],
 }
 # EXPLICIT LYRICS (18+): strong language only, no violence. Played only with the 18+ switch on.
@@ -61,7 +61,7 @@ XLINES = {
     'turn_right': [L("Take that damn right.", 'right'), L("Right turn. Move your ass.", 'right')],
     'highway_exit': [L("Take this damn exit.", None, None, 'now'), L("Exit on the right. Get your ass over.", 'right')],
     'keep_straight': [L("Keep your ass straight."), L("Straight ahead. Don't do a damn thing.")],
-    'traffic_alert': [L("Traffic ahead. This is some bullshit."), L("Packed as hell up there. Relax.")],
+    'traffic_alert': [L("Traffic ahead. This is some bullshit."), L("Slow as hell up there. Relax.")],
     'reroute': [L("New route. Forget that old shit."), L("New way found. Hell yeah, better road.")],
     'arrival': [L("You made it. Hell yeah."), L("We here. Damn good ride.")],
 }
@@ -115,7 +115,9 @@ def main():
                 for i, l in enumerate(src.get(cat, []), 1):
                     f = '%s_%s%02d.mp3' % (cat, kind, i); n += 1
                     out = os.path.join(d, f); w = words(l['text'])
-                    if not (keep and old.get(f) == l['text'] and os.path.exists(out)):
+                    kept = keep and old.get(f) == l['text'] and os.path.exists(out)
+                    if kept and rec and [x for x in w if x not in words(hear(rec, out))]: kept = False   # a kept clip the checker does not hear right is recorded again
+                    if not kept:
                         # the voice is a little different on every take: with the checker on, up to 6 takes, and the first one heard right is kept
                         best = None
                         for take in range(6 if rec else 1):

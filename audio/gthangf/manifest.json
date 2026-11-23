@@ -33,7 +33,7 @@
    },
    {
     "file": "start_trip_03.mp3",
-    "text": "Bet. Navigation is live. Keep it solid.",
+    "text": "It's a go. Navigation is live. Keep it solid.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -41,7 +41,7 @@
    },
    {
     "file": "start_trip_04.mp3",
-    "text": "Time to slide. I got the way, you got the wheel.",
+    "text": "Let's slide. I know the way, you just ride.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -65,7 +65,7 @@
    },
    {
     "file": "start_trip_07.mp3",
-    "text": "Engine hot, map loaded. Let's get it.",
+    "text": "Engine running, map loaded. Let's get it.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -90,7 +90,7 @@
    },
    {
     "file": "start_trip_x02.mp3",
-    "text": "Get your ass in gear. We out.",
+    "text": "Get your ass moving. We out.",
     "intensity": "explicit",
     "dir": null,
     "ft": null,
@@ -109,7 +109,7 @@
    },
    {
     "file": "turn_left_02.mp3",
-    "text": "Bust a left right here.",
+    "text": "Make a left right here.",
     "intensity": "hard",
     "dir": "left",
     "ft": null,
@@ -185,7 +185,7 @@
   "turn_right": [
    {
     "file": "turn_right_01.mp3",
-    "text": "Hit that right.",
+    "text": "Go ahead and hit that right.",
     "intensity": "hard",
     "dir": "right",
     "ft": null,
@@ -193,7 +193,7 @@
    },
    {
     "file": "turn_right_02.mp3",
-    "text": "Bust a right at this corner.",
+    "text": "Make a right at this corner.",
     "intensity": "hard",
     "dir": "right",
     "ft": null,
@@ -209,7 +209,7 @@
    },
    {
     "file": "turn_right_04.mp3",
-    "text": "Swing it right, homie.",
+    "text": "Swing it right, partner.",
     "intensity": "hard",
     "dir": "right",
     "ft": null,
@@ -249,7 +249,7 @@
    },
    {
     "file": "turn_right_x01.mp3",
-    "text": "Hit that damn right.",
+    "text": "Take that damn right.",
     "intensity": "explicit",
     "dir": "right",
     "ft": null,
@@ -301,7 +301,7 @@
    },
    {
     "file": "pass_light_05.mp3",
-    "text": "Cruise through. Hold your line.",
+    "text": "Cruise through. Keep your line.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -319,7 +319,7 @@
   "countdown_to_turn": [
    {
     "file": "countdown_to_turn_01.mp3",
-    "text": "Left turn coming up. Get set.",
+    "text": "Left turn coming up. Set it up.",
     "intensity": "hard",
     "dir": "left",
     "ft": null,
@@ -375,7 +375,7 @@
    },
    {
     "file": "countdown_to_turn_08.mp3",
-    "text": "Look alive. You going right soon.",
+    "text": "Look alive. Right turn soon.",
     "intensity": "hard",
     "dir": "right",
     "ft": null,
@@ -415,7 +415,7 @@
    },
    {
     "file": "countdown_to_turn_13.mp3",
-    "text": "Turn coming up. Stay sharp.",
+    "text": "Turn coming up. Pay attention.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -441,7 +441,7 @@
   "highway_exit": [
    {
     "file": "highway_exit_01.mp3",
-    "text": "Take this exit. We off the freeway.",
+    "text": "Take this exit. Time to leave the freeway.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -473,7 +473,7 @@
    },
    {
     "file": "highway_exit_05.mp3",
-    "text": "Hop off at the exit, player.",
+    "text": "Jump off at the exit, player.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -541,7 +541,7 @@
   "keep_straight": [
    {
     "file": "keep_straight_01.mp3",
-    "text": "Stay straight. Keep mashing.",
+    "text": "Stay straight. Keep the pace.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -589,7 +589,7 @@
    },
    {
     "file": "keep_straight_07.mp3",
-    "text": "Hold that line, homie.",
+    "text": "Keep that line, big dog.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -649,7 +649,7 @@
    },
    {
     "file": "traffic_alert_04.mp3",
-    "text": "Heavy traffic coming. Watch your space.",
+    "text": "Lots of traffic coming. Watch your space.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -657,7 +657,7 @@
    },
    {
     "file": "traffic_alert_05.mp3",
-    "text": "They stacked up ahead. Ease off.",
+    "text": "They stacked up ahead. Slow it down.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -665,7 +665,7 @@
    },
    {
     "file": "traffic_alert_06.mp3",
-    "text": "Brake lights ahead. Play it safe.",
+    "text": "Everybody stopping ahead. Play it safe.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -682,7 +682,7 @@
    },
    {
     "file": "traffic_alert_x02.mp3",
-    "text": "Jammed as hell up there. Chill.",
+    "text": "Slow as hell up there. Relax.",
     "intensity": "explicit",
     "dir": null,
     "ft": null,
@@ -733,7 +733,7 @@
    },
    {
     "file": "reroute_06.mp3",
-    "text": "Route changed. Keep it pushing.",
+    "text": "Plans changed. Keep it pushing.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -750,7 +750,7 @@
    },
    {
     "file": "reroute_x02.mp3",
-    "text": "Rerouted. Hell yeah, better way.",
+    "text": "New way found. Hell yeah, better road.",
     "intensity": "explicit",
     "dir": null,
     "ft": null,
@@ -769,7 +769,7 @@
    },
    {
     "file": "arrival_02.mp3",
-    "text": "That's the spot. Park it up.",
+    "text": "That's the spot. Pull in.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -785,7 +785,7 @@
    },
    {
     "file": "arrival_04.mp3",
-    "text": "End of the line. You handled that.",
+    "text": "Last stop. You handled that.",
     "intensity": "hard",
     "dir": null,
     "ft": null,
@@ -829,7 +829,7 @@
   "combo_lines": [
    {
     "file": "combo_lines_01.mp3",
-    "text": "Pass this one, then go left.",
+    "text": "Skip this one, then go left.",
     "intensity": "hard",
     "dir": "left",
     "ft": null,
@@ -837,7 +837,7 @@
    },
    {
     "file": "combo_lines_02.mp3",
-    "text": "Pass this one, then go right.",
+    "text": "Skip this one, then go right.",
     "intensity": "hard",
     "dir": "right",
     "ft": null,

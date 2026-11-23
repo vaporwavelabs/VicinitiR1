@@ -16,7 +16,7 @@ deploys it from `main` on every push.
 | `js/offline-map.js` | Map module (MapLibre + PMTiles offline maps, map themes incl. `mono`) |
 | `js/nav.js` | Routing and place search (OSRM, Nominatim) |
 | `js/voice.js` | The chimes and alarms, and the VOICE / SOUNDS switches (it does not speak: every spoken line is `js/piper.js`) |
-| `js/piper.js`, `audio/` | Voice pack: recorded Piper announcements in Filipino (default), Spanish and English, one priority queue for every spoken line (an SOS is never talked over), language and mute settings (mute and VOICE off never silence SOS, medical, rider down or the crash-detection countdown), clips saved for offline, and optional English packs (Gen Z in `audio/genz/`, G-Thang in `audio/gthang/` with an 18+ switch) that never replace the emergency voice. See `audio/README.md` |
+| `js/piper.js`, `audio/` | Voice pack: recorded Piper announcements in Spanish and English, one priority queue for every spoken line (an SOS is never talked over), language and mute settings (mute and VOICE off never silence SOS, medical, rider down or the crash-detection countdown), clips saved for offline, and optional English packs (Gen Z in `audio/genz/`, G-Thang in `audio/gthang/` with an 18+ switch) that never replace the emergency voice. See `audio/README.md` |
 | `js/gauges.js` | Speedometer skins |
 | `js/app.js` | The app: auth, rides, lobby, live ride, roll call, SOS (Supabase backend) |
 | `js/ui2.js` | Map-first shell layered on the app through `window.__V` |
@@ -315,6 +315,21 @@ Drawing the map is what costs battery and heat, with the GPS (`js/saver.js`).
 
 How much battery this saves has not been measured on a phone. Test: `node tests/saver.js`.
 
+## G-Thang rewritten, a woman's G-Thang voice, no repeated phrases (2026-11-23)
+
+- **G-Thang** was rewritten in plain street talk with whole words (no rollin', fo', aight, dawg, no borrowed song lines):
+  86 lines plus 16 for EXPLICIT LYRICS (18+), which is now strong language only, no violence. The lines are in
+  `tools/gthang_pack.py`, which records them. Each clip is transcribed back by a speech recogniser (Whisper tiny.en);
+  a take that is not heard word for word is recorded again (up to 6 takes), and lines that never came out clear were
+  reworded. All 204 clips pass. The recogniser is a stand-in for a listener, not a guarantee.
+- **G-THANG · HER**: the same lines in a woman's voice (`audio/gthangf/`, the model Carrie uses), with its own 18+ switch.
+- **No repeats**: the player keeps a log of the last 4 pack lines said (`Piper.phrases`) and never picks one of them, nor
+  a line that shares a sentence with them, in any voice pack. If nothing new fits, the plain instruction is said.
+- **Filipino was taken out**: no button, no recordings (`audio/filipino/` deleted); a phone that had it goes to English.
+  Its speech model is still in `api/_tts2/` but nothing asks for it.
+
+Test: `node tests/norepeat.js`. The audio cache name went to `viciniti-audio-v4` so phones fetch the new clips.
+
 ## Security (phase 1, applied 2026-11-21)
 - `db/2026-11-21-security-phase1.sql`. Emergency contact and medical notes live in `profile_private` (own row only);
   leaders, and the ride during a rider's SOS, read them through `sos_info(ride, user)`. Old apps writing them to
@@ -347,7 +362,6 @@ WEST COAST) and the PHONE VOICE pack are gone: they were a different voice each 
 
 | Voice | Recordings | Voice model (also in the speech service) |
 |---|---|---|
-| Standard, Filipino | `audio/filipino/` | id_ID-news_tts-medium (`newstts`) |
 | Standard, Español | `audio/spanish/` | es_ES-sharvard-medium, speaker 0 (`sharvard`) |
 | Standard, English | `audio/english/` | en_US-lessac-medium (`lessac`) |
 | Gen Z | `audio/genz/` | en_US-kusal-medium (`kusal`) |

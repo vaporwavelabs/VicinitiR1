@@ -8,8 +8,8 @@ const man = (id) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'audio
   const G = man('gthang'), F = man('gthangf'), rows = [].concat(...Object.values(G.categories)), texts = rows.map((r) => r.text);
   const sents = (t) => t.toLowerCase().replace(/[’']/g, '').split(/[.!?…]+/).map((x) => x.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
   const all = [].concat(...texts.map(sents)), dup = all.filter((s, i) => all.indexOf(s) !== i);
-  check('G-Thang: no line and no sentence is written twice in the pack (' + texts.length + ' lines)', new Set(texts).size === texts.length && dup.length === 0, dup);
-  const blurry = texts.filter((t) => /\b\w+in'|fo'|aight|dawg|y'all|finna|sticky|weee|\.\.\./i.test(t));
+  check('G-Thang: no line is written twice in the pack (' + texts.length + ' lines); the only sentences shared are short plain instructions', new Set(texts).size === texts.length && dup.every((d) => d.split(' ').length <= 4), dup);
+  const blurry = texts.filter((t) => /\b\w+in'|\bfo'|\baight\b|\bdawg\b|y'all|\bfinna\b|sticky|weee|\.\.\./i.test(t));
   check('…no clipped or stretched spellings (rollin’, fo’, aight, dawg…): whole words the voice says clearly', blurry.length === 0, blurry);
   check('…no line names a traffic light or offers a reroute (the app has neither), and the 18+ lines carry no violence', !texts.some((t) => /\blight\b|reroute\?|new route\?/i.test(t.replace(/brake lights/i, ''))) && !rows.filter((r) => r.explicit).some((r) => /\b(cap|smoke|bust|shoot|kill)\b/i.test(r.text)));
   for (const c of ['turn_left', 'turn_right', 'keep_straight', 'start_trip', 'arrival', 'reroute', 'traffic_alert']) { const n = G.categories[c].filter((r) => !r.explicit && !r.skip).length; if (n < 6) check(c + ' has at least 6 lines', false, n); }

@@ -4,9 +4,10 @@
 
      STANDARD   recorded lines in the rider's language, audio/<language>/viciniti_<key>.mp3 (64 per language, made by
                 viciniti_piper_multilang.py). Each language is one Piper voice:
-                  Filipino  id_ID-news_tts-medium    Español  es_ES-sharvard-medium (speaker 0)    English  en_US-lessac-medium
+                  Español  es_ES-sharvard-medium (speaker 0)    English  en_US-lessac-medium   (Filipino was taken out 2026-11-23)
      GEN Z      audio/genz/   (en_US-kusal-medium)   } recorded lines of their own for turns, traffic, start and arrival,
-     G-THANG    audio/gthang/ (en_US-norman-medium)  } picked by intensity with a no-repeat rotation
+     G-THANG    audio/gthang/ (en_US-norman-medium), and the same lines in a woman's voice: audio/gthangf/ (en_US-hfc_female-medium)
+                } picked by intensity; never one of the last 4 phrases said (P.phrases)
 
    A line the voice has no recording of (a street name, a rider's name, a number, any other announcement) is MADE in the
    same voice by the speech service (api/tts.py, the same voice models) and kept on the phone. So:
@@ -149,9 +150,9 @@
   /* lines with no recording, in the rider's language (made in the Standard voice of that language; a clip with the same
      key in audio/<language>/, e.g. viciniti_in_formation.mp3, is played instead once it exists) */
   const LINES = {
-    in_formation: { filipino: 'Nasa formation ka. Maganda ang takbo mo.', spanish: 'Estás en formación. Buen ritmo.', english: 'You’re in formation. Good pace.' },
-    out_of_formation: { filipino: 'Wala ka sa formation. Habulin mo ang grupo.', spanish: 'Estás fuera de formación. Alcanza al grupo.', english: 'You’re out of formation. Close the gap.' },
-    wave_hold: { filipino: 'Umalis na ang unang grupo. Hintayin ang inyong turno.', spanish: 'La primera ola ya salió. Espera tu turno.', english: 'Wave one is rolling out. Wait for your turn.' }
+    in_formation: { spanish: 'Estás en formación. Buen ritmo.', english: 'You’re in formation. Good pace.' },
+    out_of_formation: { spanish: 'Estás fuera de formación. Alcanza al grupo.', english: 'You’re out of formation. Close the gap.' },
+    wave_hold: { spanish: 'La primera ola ya salió. Espera tu turno.', english: 'Wave one is rolling out. Wait for your turn.' }
   };
   // in the language the chosen VOICE speaks (Gen Z and G-Thang are English voices, whatever the rider's language)
   P.line = (k) => (LINES[k] && (LINES[k][P.english() ? 'english' : P.lang] || LINES[k].english)) || '';
@@ -165,7 +166,7 @@
   const EMERG = { sos: KEY_LINE.sos, medical: KEY_LINE.medical, rider_down: KEY_LINE.rider_down };   // the short form every voice keeps on the phone
 
   /* TR: the app's English sentences in Filipino and Español, for the Standard voices of those languages.
-     [filipino, spanish]. A sentence that is not here is not spoken in those two languages (it used to be read by the
+     [filipino (no longer offered; kept so the table's order stays), spanish]. A sentence that is not here is not spoken in those two languages (it used to be read by the
      phone's English voice). Written by the assistant: a native speaker should read them over. */
   const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const TL1 = ['', 'isa', 'dalawa', 'tatlo', 'apat', 'lima', 'anim', 'pito', 'walo', 'siyam', 'sampu'], TL11 = ['labing-isa', 'labindalawa', 'labintatlo', 'labing-apat', 'labinlima', 'labing-anim', 'labimpito', 'labingwalo', 'labinsiyam'],

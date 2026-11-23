@@ -3,7 +3,6 @@
 Recorded announcements played by `js/piper.js`. Vercel serves this folder as-is, at `/audio/...`.
 
 ```
-audio/filipino/viciniti_<key>.mp3
 audio/spanish/viciniti_<key>.mp3
 audio/english/viciniti_<key>.mp3    (default language)
 ```
@@ -12,17 +11,16 @@ audio/english/viciniti_<key>.mp3    (default language)
 
 ## Adding or updating the clips
 
-`viciniti_piper_multilang.py` writes `viciniti_audio/<language>/`. Copy those three folders over the ones here:
+`viciniti_piper_multilang.py` writes `viciniti_audio/<language>/`. Copy those folders over the ones here:
 
 ```
-cp viciniti_audio/filipino/*.mp3 audio/filipino/
 cp viciniti_audio/spanish/*.mp3  audio/spanish/
 cp viciniti_audio/english/*.mp3  audio/english/
-node tests/piper.js --check     # every key in manifest.json has a file in all three folders
+node tests/piper.js --check     # every key in manifest.json has a file in both folders
 ```
 
 Nothing else needs to change. If a clip is missing, the line is made in the same voice by the speech service
-(`api/tts.py`): each language is one Piper voice (Filipino id_ID-news_tts-medium, Español es_ES-sharvard-medium speaker 0,
+(`api/tts.py`): each language is one Piper voice (Español es_ES-sharvard-medium speaker 0,
 English en_US-lessac-medium). The phone's own voice is never used. If you record with a different voice, change
 `STD_MODEL` in `js/piper.js` and the model in the service to match, or names will be said by a different person.
 Clips are cache-first on the phone, so a replaced clip is not picked up by itself (tapping SAVE VOICES OFFLINE again
@@ -77,3 +75,9 @@ To add another pack, put its `pack.json` in `audio/<id>/` and run `viciniti_pipe
 Then add one line to `PACKS` in `js/piper.js` (label, name, levels). A pack with one level gets no intensity picker.
 SAVE VOICES OFFLINE saves the chosen voice's clips and the other lines every ride needs in that voice.
 `npm run check:voice` checks that every line in pack.json has a clip.
+
+## G-Thang (2026-11-23)
+
+G-Thang was rewritten and re-recorded, and has a woman's voice too (`audio/gthangf/`). Both are made by
+`tools/gthang_pack.py` (lines, recording, and a transcription check of every clip); what this file says above about
+`viciniti_piper_packs.py`, the 69 + 16 lines and the per-category rotation is the old pack. Filipino was taken out.

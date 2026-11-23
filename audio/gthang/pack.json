@@ -25,11 +25,11 @@
       "intensity": "hard"
      },
      {
-      "text": "Bet. Navigation is live. Keep it solid.",
+      "text": "It's a go. Navigation is live. Keep it solid.",
       "intensity": "hard"
      },
      {
-      "text": "Time to slide. I got the way, you got the wheel.",
+      "text": "Let's slide. I know the way, you just ride.",
       "intensity": "hard"
      },
      {
@@ -41,7 +41,7 @@
       "intensity": "hard"
      },
      {
-      "text": "Engine hot, map loaded. Let's get it.",
+      "text": "Engine running, map loaded. Let's get it.",
       "intensity": "hard"
      },
      {
@@ -57,7 +57,7 @@
       "intensity": "hard"
      },
      {
-      "text": "Bust a left right here.",
+      "text": "Make a left right here.",
       "intensity": "hard"
      },
      {
@@ -89,11 +89,11 @@
    "turn_right": {
     "variations": [
      {
-      "text": "Hit that right.",
+      "text": "Go ahead and hit that right.",
       "intensity": "hard"
      },
      {
-      "text": "Bust a right at this corner.",
+      "text": "Make a right at this corner.",
       "intensity": "hard"
      },
      {
@@ -101,7 +101,7 @@
       "intensity": "hard"
      },
      {
-      "text": "Swing it right, homie.",
+      "text": "Swing it right, partner.",
       "intensity": "hard"
      },
      {
@@ -141,7 +141,7 @@
       "intensity": "hard"
      },
      {
-      "text": "Cruise through. Hold your line.",
+      "text": "Cruise through. Keep your line.",
       "intensity": "hard"
      },
      {
@@ -153,7 +153,7 @@
    "countdown_to_turn": {
     "variations": [
      {
-      "text": "Left turn coming up. Get set.",
+      "text": "Left turn coming up. Set it up.",
       "intensity": "hard"
      },
      {
@@ -181,7 +181,7 @@
       "intensity": "hard"
      },
      {
-      "text": "Look alive. You going right soon.",
+      "text": "Look alive. Right turn soon.",
       "intensity": "hard"
      },
      {
@@ -201,7 +201,7 @@
       "intensity": "hard"
      },
      {
-      "text": "Turn coming up. Stay sharp.",
+      "text": "Turn coming up. Pay attention.",
       "intensity": "hard"
      },
      {
@@ -217,7 +217,7 @@
    "highway_exit": {
     "variations": [
      {
-      "text": "Take this exit. We off the freeway.",
+      "text": "Take this exit. Time to leave the freeway.",
       "intensity": "hard"
      },
      {
@@ -233,7 +233,7 @@
       "intensity": "hard"
      },
      {
-      "text": "Hop off at the exit, player.",
+      "text": "Jump off at the exit, player.",
       "intensity": "hard"
      },
      {
@@ -261,7 +261,7 @@
    "keep_straight": {
     "variations": [
      {
-      "text": "Stay straight. Keep mashing.",
+      "text": "Stay straight. Keep the pace.",
       "intensity": "hard"
      },
      {
@@ -285,7 +285,7 @@
       "intensity": "hard"
      },
      {
-      "text": "Hold that line, homie.",
+      "text": "Keep that line, big dog.",
       "intensity": "hard"
      },
      {
@@ -309,15 +309,15 @@
       "intensity": "hard"
      },
      {
-      "text": "Heavy traffic coming. Watch your space.",
+      "text": "Lots of traffic coming. Watch your space.",
       "intensity": "hard"
      },
      {
-      "text": "They stacked up ahead. Ease off.",
+      "text": "They stacked up ahead. Slow it down.",
       "intensity": "hard"
      },
      {
-      "text": "Brake lights ahead. Play it safe.",
+      "text": "Everybody stopping ahead. Play it safe.",
       "intensity": "hard"
      }
     ]
@@ -345,7 +345,7 @@
       "intensity": "hard"
      },
      {
-      "text": "Route changed. Keep it pushing.",
+      "text": "Plans changed. Keep it pushing.",
       "intensity": "hard"
      }
     ]
@@ -357,7 +357,7 @@
       "intensity": "hard"
      },
      {
-      "text": "That's the spot. Park it up.",
+      "text": "That's the spot. Pull in.",
       "intensity": "hard"
      },
      {
@@ -365,7 +365,7 @@
       "intensity": "hard"
      },
      {
-      "text": "End of the line. You handled that.",
+      "text": "Last stop. You handled that.",
       "intensity": "hard"
      },
      {
@@ -381,11 +381,11 @@
    "combo_lines": {
     "variations": [
      {
-      "text": "Pass this one, then go left.",
+      "text": "Skip this one, then go left.",
       "intensity": "hard"
      },
      {
-      "text": "Pass this one, then go right.",
+      "text": "Skip this one, then go right.",
       "intensity": "hard"
      },
      {
