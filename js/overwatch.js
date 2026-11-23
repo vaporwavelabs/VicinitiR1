@@ -398,7 +398,8 @@
 
   /* ---------------- live sync: websocket watch, polling fallback, catch-up ---------------- */
   const L = O.live = { st: 'idle', stAt: now(), lastRx: 0, poll: false, lastPoll: 0, polls: 0, seen: new Set(), lastId: 0, base: null, rideSig: null, busy: false };
-  O.channel = (st) => { L.st = st; L.stAt = now(); if (st === 'SUBSCRIBED' && L.poll) { L.poll = false; catchUp('live link back'); resolve('live', 'live link back'); } paint(); };
+  const others = (s) => { try { let n = 0; for (const m of s.members.values()) if (m.status !== 'left' && m.user_id !== (s.user && s.user.id)) n++; return n > 0; } catch (_) { return true; } };
+  O.channel = (st, err) => { L.st = st; L.stAt = now(); if (st === 'SUBSCRIBED') { L.err = ''; L.resubN = 0; } else if (err || st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') L.err = String((err && (err.message || err)) || st).slice(0, 120); if (st === 'SUBSCRIBED' && L.poll) { L.poll = false; catchUp('live link back'); resolve('live', 'live link back'); } paint(); };
   O.rx = () => { L.lastRx = now(); };
   // every ride event passes here once: from the live link or from a fetch, never both
   O.seenEvent = (e) => { if (!e || e.id == null) return true; const k = String(e.id); if (L.seen.has(k)) return false; L.seen.add(k); if (L.seen.size > 600) L.seen.delete(L.seen.values().next().value); if (+e.id > L.lastId) L.lastId = +e.id; return true; };
@@ -440,6 +441,10 @@
     const ch = s.channel, joined = !!ch && ch.state === 'joined';
     if (!joined && navigator.onLine !== false && now() - L.stAt > 8000 && !L.poll) { L.poll = true; incident('live', 'down', 'Live link down: checking every ' + Math.round(O.tune.pollMs / 1000) + ' s'); }
     if (joined && L.poll) { L.poll = false; catchUp('live link back'); resolve('live', 'live link back'); }
+    /* DOWN AND STAYING DOWN: the link's own retries can get stuck (the join keeps being refused, or it never tries
+       again after the phone slept). After 20 s down, and then every 30 s, the subscription is built again from
+       scratch with the rider's current sign-in. The ride carries on by fetching meanwhile. */
+    if (!joined && L.poll && navigator.onLine !== false && document.visibilityState === 'visible' && now() - L.stAt > 12000 && now() - (L.resubAt || 0) > (L.resubN ? 30000 : 20000) && V().resubscribe) { L.resubAt = now(); L.resubN = (L.resubN || 0) + 1; L.resubs = (L.resubs || 0) + 1; try { V().resubscribe(); } catch (_) {} }
     if (L.poll && navigator.onLine !== false && now() - L.lastPoll >= O.tune.pollMs) fetchRide('polling');
   }, 1000);
   // back from the lock screen or another app: the live link may have dropped events while the phone slept
@@ -550,7 +555,8 @@
       out.push({ lvl: 'bad', t: G.est && !G.est.hold ? 'GPS LOST · ESTIMATING' + (how[G.est.mode] || '') + ' (' + G.est.age + ' s)' : G.est ? 'GPS LOST · LAST ESTIMATE ' + G.est.age + ' S AGO' : 'GPS LOST · SEARCHING' }); }
     if (off) out.push({ lvl: 'warn', t: inRide ? 'NO SIGNAL · POSITION SENDS WHEN BACK' : 'NO SIGNAL · SAVED MAP AREAS ONLY' });
     if (!off && inRide && openInc.sync) out.push({ lvl: 'warn', t: 'CAN’T SHARE POSITION · RETRYING' });
-    if (!off && inRide && L.poll) out.push({ lvl: 'warn', t: 'LIVE LINK DOWN · UPDATING EVERY ' + Math.round(O.tune.pollMs / 1000) + ' s' });
+    // (riding with nobody else in the ride there is nobody to be out of step with: no warning)
+    if (!off && inRide && L.poll && others(s)) out.push({ lvl: 'warn', t: 'LIVE LINK DOWN · UPDATING EVERY ' + Math.round(O.tune.pollMs / 1000) + ' s' });
     if (!off && inRide && Q.gap) out.push({ lvl: 'warn', t: 'WEAK SIGNAL · SHARING EVERY ' + Math.max(2, Math.round(Q.gap / 1000)) + ' s' });
     if (M.backup) out.push({ lvl: 'warn', t: 'MAP SERVER DOWN · BACKUP MAP' });
     if (G.state === 'coarse') out.push({ lvl: 'warn', t: 'ROUGH LOCATION ONLY (±' + (G.acc || '?') + ' m)' });
@@ -585,7 +591,7 @@
       + (G.state === 'denied' ? `<button type='button' class='key wide' id='ow-gps-retry'>${G.retrying ? 'ASKING THE PHONE…' : 'TRY AGAIN'}</button>` : '')
       + row('SIGNAL', lv(navigator.onLine === false, false), navigator.onLine === false ? 'OFFLINE' : 'ONLINE' + (conn ? ' · ' + conn : ''), '')
       + row('SHARING', lv(!!openInc.sync, !!Q.gap || !!Q.pending), inRide ? (Q.lastOk ? 'SENT ' + ago(Q.lastOk).toUpperCase() : 'WAITING') : 'NOT IN A RIDE', inRide ? 'Round trip ' + (Q.rtt != null ? Q.rtt + ' ms' : '—') + ' · ' + (Q.pending ? '1 waiting' : 'nothing waiting') + (Q.fails ? ' · ' + Q.fails + ' failed' : '') + (T.pts.length ? ' · ' + T.pts.length + ' points of your path kept to send' : '') : '')
-      + row('LIVE LINK', lv(false, inRide && L.poll), inRide ? (L.poll ? 'DOWN · FETCHING EVERY ' + Math.round(O.tune.pollMs / 1000) + ' S' : String(L.st || 'idle').toUpperCase()) : 'NOT IN A RIDE', inRide && L.lastFetch ? 'Last catch-up ' + ago(L.lastFetch.at) + ' (' + L.lastFetch.why + ')' : '')
+      + row('LIVE LINK', lv(false, inRide && L.poll), inRide ? (L.poll ? 'DOWN · FETCHING EVERY ' + Math.round(O.tune.pollMs / 1000) + ' S' : String(L.st || 'idle').toUpperCase()) : 'NOT IN A RIDE', inRide ? [L.poll ? 'Status ' + String(L.st || 'none') + (L.err ? ' · ' + L.err : '') + (L.resubs ? ' · rebuilt ' + L.resubs + ' time' + (L.resubs > 1 ? 's' : '') : '') + '. The ride still updates by fetching.' : '', L.lastFetch ? 'Last catch-up ' + ago(L.lastFetch.at) + ' (' + L.lastFetch.why + ')' : ''].filter(Boolean).join(' ') : '')
       + row('MAP', lv(false, M.backup), M.backup ? 'BACKUP MAP' : 'OPENFREEMAP', M.tiles + ' tiles kept on this phone · ' + M.hits + ' served from it')
       + (inc ? `<div class='ow-inc'><b>RECENT INCIDENTS</b><ul>${inc}</ul></div>` : `<div class='ow-inc'><small>No incidents recorded on this phone.</small></div>`);
   }

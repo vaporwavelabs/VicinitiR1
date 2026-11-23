@@ -26,6 +26,8 @@ const FAKE_GEO = () => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     await ctx.addInitScript(`window.__geoMode = ${JSON.stringify(o.geo || 'ok')}; localStorage.removeItem('owTune'); localStorage.removeItem('owLog');`);
     await ctx.addInitScript(FAKE_GEO);
+    // the live link's websocket never opens here (routes do not catch websockets): the link is truly down unless a test says otherwise
+    if (!o.ws) await ctx.addInitScript(() => { window.WebSocket = class { constructor() { this.readyState = 0; setTimeout(() => { this.readyState = 3; try { this.onerror && this.onerror(new Event('error')); this.onclose && this.onclose({ code: 1006, reason: '', wasClean: false }); } catch (_) {} }, 50); } send() {} close() { this.readyState = 3; } addEventListener() {} removeEventListener() {} }; window.WebSocket.CONNECTING = 0; window.WebSocket.OPEN = 1; window.WebSocket.CLOSING = 2; window.WebSocket.CLOSED = 3; });
     await ctx.route('http://localhost:8080/**', (r) => { const p = new URL(r.request().url()).pathname, f = path.join(ROOT, p === '/' ? 'index.html' : p);
       if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'not found' }); r.fulfill({ status: 200, contentType: MIME[f.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f) }); });
     await ctx.route(/https:\/\/(photon\.komoot\.io|overpass[^/]*|nominatim\.openstreetmap\.org|router\.project-osrm\.org)\//, (r) => r.fulfill({ status: 503, body: '' }));
@@ -167,6 +169,15 @@ const FAKE_GEO = () => {
   check('live link down (websocket blocked): the app notices and fetches the ride every few seconds instead', live.poll && live.polls >= 2 && /^LIVE LINK DOWN · UPDATING EVERY \d+ s$/.test(liveChip), { live, liveChip });
   check('…other riders keep moving on the map, and an SOS still gets through, exactly once', live.lead && live.lead[0] === 32.73 && live.ev === 1 && live.sos && live.scr === 'emergency', live);
   await E(pg, () => __V.go('ride'));
+  await pg.waitForFunction(() => Overwatch.live.resubs >= 1, null, { timeout: 30000 }).catch(() => {});
+  const rs = await E(pg, () => ({ resubs: Overwatch.live.resubs, ch: !!__V.S.channel, st: Overwatch.live.st }));
+  check('a link that stays down is built again from scratch by itself (after 20 s, then every 30 s)', rs.resubs >= 1 && rs.ch, rs);
+  await E(pg, () => __V.go('settings')); await pg.waitForFunction(() => /The ride still updates by fetching/.test((document.getElementById('ow-panel') || {}).innerText || ''), null, { timeout: 6000 }).catch(() => {});
+  const lp = await E(pg, () => (document.getElementById('ow-panel').innerText.match(/LIVE LINK[\s\S]*?MAP/) || [''])[0].replace(/\s+/g, ' '));
+  check('Settings → OVERWATCH says what state the link is in, how often it was rebuilt, and that the ride still updates', /Status \w+/.test(lp) && /rebuilt \d+ time/.test(lp) && /The ride still updates by fetching/.test(lp), lp);
+  await E(pg, () => { __V.go('ride'); __V.S.members.delete('lead'); }); await pg.waitForTimeout(2300);
+  check('riding with nobody else in the ride, there is no LIVE LINK DOWN warning (nobody to be out of step with)', !/LIVE LINK/.test(await chip(pg)), await chip(pg));
+  await E(pg, () => { __V.S.members.set('lead', { user_id: 'lead', role: 'host', status: 'synced', profile: { display_name: 'Marcus' } }); }); await pg.waitForTimeout(2300);
 
   /* ===== 9. waking the phone: missed events are caught up at once ===== */
   net.events.push({ id: 102, ride_id: 'r1', user_id: 'lead', type: 'message', payload: { text: 'Gas stop at the next exit' }, created_at: new Date().toISOString() });
