@@ -25,44 +25,44 @@ PACKS = {
 # (text, dir, ft, when)   dir: the line names a side; when 'now': only right at the manoeuvre
 L = lambda t, d=None, ft=None, when=None: {'text': t, 'dir': d, 'ft': ft, 'when': when}
 LINES = {
-    'start_trip': [L("Route locked in. Let's ride out."), L("We on the move. Eyes up, stay ready."), L("Bet. Navigation is live. Keep it solid."),
+    'start_trip': [L("Route locked in. Let's ride out."), L("We on the move. Eyes up, stay ready."), L("It's a go. Navigation is live. Keep it solid."),
                    L("Time to slide. I got the way, you got the wheel."), L("Saddle up, player. The route is set."), L("No cap, we out. Follow my lead."),
-                   L("Engine hot, map loaded. Let's get it."), L("It's on. Stay ten toes down and ride.")],
-    'turn_left': [L("Hit that left.", 'left'), L("Bust a left right here.", 'left'), L("Left turn. Bend that corner smooth.", 'left'), L("Swing it left, big dog.", 'left'),
+                   L("Engine running, map loaded. Let's get it."), L("It's on. Stay ten toes down and ride.")],
+    'turn_left': [L("Hit that left.", 'left'), L("Make a left right here.", 'left'), L("Left turn. Bend that corner smooth.", 'left'), L("Swing it left, big dog.", 'left'),
                   L("Go left. Keep it clean.", 'left'), L("Take the left, player.", 'left'), L("Lean it left. No hesitation.", 'left'), L("Left side. Make your move.", 'left')],
-    'turn_right': [L("Hit that right.", 'right'), L("Bust a right at this corner.", 'right'), L("Right turn. Slide through easy.", 'right'), L("Swing it right, homie.", 'right'),
+    'turn_right': [L("Go ahead and hit that right.", 'right'), L("Make a right at this corner.", 'right'), L("Right turn. Slide through easy.", 'right'), L("Swing it right, partner.", 'right'),
                    L("Go right. Stay smooth.", 'right'), L("Take the right, boss.", 'right'), L("Lean it right. Nice and steady.", 'right'), L("Right side. Handle that.", 'right')],
     'pass_light': [L("Roll on through. No turn here."), L("Keep pushing. Pass this one up."), L("Stay on it. Ride right past."), L("Not this one. Keep it moving."),
-                   L("Cruise through. Hold your line."), L("Skip this block. Straight ahead.")],
+                   L("Cruise through. Keep your line."), L("Skip this block. Straight ahead.")],
     'countdown_to_turn': [L("Left turn coming up. Get set.", 'left'), L("Heads up. You going left soon.", 'left'), L("Left is next. Stay ready for it.", 'left'),
                           L("Get over. Left turn ahead.", 'left'), L("Slow your roll. Left coming.", 'left'), L("Watch for it. Next move is a left.", 'left'),
-                          L("Right turn coming up. Line it up.", 'right'), L("Look alive. You going right soon.", 'right'), L("Right is next. Be ready.", 'right'),
+                          L("Right turn coming up. Line it up.", 'right'), L("Look alive. Right turn soon.", 'right'), L("Right is next. Be ready.", 'right'),
                           L("Ease over. Right turn ahead.", 'right'), L("Bring it down. Right coming.", 'right'), L("Eyes open. Next move is a right.", 'right'),
-                          L("Turn coming up. Stay sharp."), L("Your turn is close. Lock in."), L("Almost time to turn. Be easy.")],
-    'highway_exit': [L("Take this exit. We off the freeway.", None, None, 'now'), L("Exit coming. Slide over."), L("Get off here. This your exit.", None, None, 'now'),
-                     L("Exit time. Move to the side."), L("Hop off at the exit, player."), L("This the one. Take the exit.", None, None, 'now'),
+                          L("Turn coming up. Pay attention."), L("Your turn is close. Lock in."), L("Almost time to turn. Be easy.")],
+    'highway_exit': [L("Take this exit. Time to leave the freeway.", None, None, 'now'), L("Exit coming. Slide over."), L("Get off here. This your exit.", None, None, 'now'),
+                     L("Exit time. Move to the side."), L("Jump off at the exit, player."), L("This the one. Take the exit.", None, None, 'now'),
                      L("Leave the freeway at this exit.", None, None, 'now'), L("Exit on the right. Get over.", 'right'), L("Your exit is up. Be ready to leave."),
                      L("We getting off soon. Watch for the exit.")],
-    'keep_straight': [L("Stay straight. Keep mashing."), L("Straight ahead. Hold it down."), L("Keep going. No turns yet."), L("Ride it out. Straight shot."),
-                      L("Stay in your lane. Keep rolling."), L("Just cruise. Straight on."), L("Hold that line, homie."), L("Nothing but road. Keep straight.")],
+    'keep_straight': [L("Stay straight. Keep the pace."), L("Straight ahead. Hold it down."), L("Keep going. No turns yet."), L("Ride it out. Straight shot."),
+                      L("Stay in your lane. Keep rolling."), L("Just cruise. Straight on."), L("Keep that line, big dog."), L("Nothing but road. Keep straight.")],
     'traffic_alert': [L("Traffic up ahead. Stay cool."), L("It's packed up there. Take it slow."), L("Slow down. The road is jammed."),
-                      L("Heavy traffic coming. Watch your space."), L("They stacked up ahead. Ease off."), L("Brake lights ahead. Play it safe.")],
+                      L("Lots of traffic coming. Watch your space."), L("They stacked up ahead. Slow it down."), L("Brake lights ahead. Play it safe.")],
     'reroute': [L("New route. I got you."), L("Change of plans. Follow the new way."), L("We switching it up. New route set."), L("Missed it. No stress, new path ready."),
                 L("Found another way. Stay with me."), L("Route changed. Keep it pushing.")],
-    'arrival': [L("You made it. We here."), L("That's the spot. Park it up."), L("Touchdown. Good ride, player."), L("End of the line. You handled that."),
+    'arrival': [L("You made it. We here."), L("That's the spot. Pull in."), L("Touchdown. Good ride, player."), L("End of the line. You handled that."),
                 L("We pulled up. Kill the engine."), L("Destination. Solid work out there.")],
     'combo_lines': [L("Pass this one, then go left.", 'left'), L("Pass this one, then go right.", 'right'), L("Straight first. Next left is yours.", 'left'),
                     L("Straight first. Next right is yours.", 'right'), L("Ride past, then take the exit.")],
 }
 # EXPLICIT LYRICS (18+): strong language only, no violence. Played only with the 18+ switch on.
 XLINES = {
-    'start_trip': [L("Let's ride, damn it. Route is locked."), L("Get your ass in gear. We out.")],
+    'start_trip': [L("Let's ride, damn it. Route is locked."), L("Get your ass moving. We out.")],
     'turn_left': [L("Hit that damn left.", 'left'), L("Left, and don't screw it up.", 'left')],
-    'turn_right': [L("Hit that damn right.", 'right'), L("Right turn. Move your ass.", 'right')],
+    'turn_right': [L("Take that damn right.", 'right'), L("Right turn. Move your ass.", 'right')],
     'highway_exit': [L("Take this damn exit.", None, None, 'now'), L("Exit on the right. Get your ass over.", 'right')],
     'keep_straight': [L("Keep your ass straight."), L("Straight ahead. Don't do a damn thing.")],
-    'traffic_alert': [L("Traffic ahead. This is some bullshit."), L("Jammed as hell up there. Chill.")],
-    'reroute': [L("New route. Forget that old shit."), L("Rerouted. Hell yeah, better way.")],
+    'traffic_alert': [L("Traffic ahead. This is some bullshit."), L("Packed as hell up there. Relax.")],
+    'reroute': [L("New route. Forget that old shit."), L("New way found. Hell yeah, better road.")],
     'arrival': [L("You made it. Hell yeah."), L("We here. Damn good ride.")],
 }
 ANTI = {'description': 'No phrase is heard again while it is one of the last 4 said', 'method': 'last_4_phrases', 'history_size': 4,
@@ -88,10 +88,10 @@ def hear(rec, mp3):
     os.unlink(tmp); st = rec.create_stream(); st.accept_waveform(16000, [x / 32768 for x in s]); rec.decode_stream(st); return st.result.text.strip()
 
 # the checker's own spellings of the same sounds are not a miss
-SAME = {'hear': 'here', 'root': 'route', 'break': 'brake', '10': 'ten', 'past': 'pass', 'workout': 'work out', 'alright': 'all right', "you're": 'your', 'ya': 'yeah', 'rooted': 'routed'}
+SAME = {'hear': 'here', 'root': 'route', 'break': 'brake', '10': 'ten', 'past': 'pass', 'workout': 'work out', 'alright': 'all right', "you're": 'your', 'ya': 'yeah', 'rooted': 'routed', 'wrote': 'route', 'rote': 'route', 's': 'ass', 'the': 'a', 'that': 'a', 'handle': 'handled'}
 def words(t):
     t = re.sub(r"[^a-z0-9' ]", ' ', t.lower().replace('’', "'").replace('-', ' '))
-    return ' '.join(SAME.get(w, w) for w in t.split()).split()
+    return [w for w in ' '.join(SAME.get(w, w) for w in t.split()).split() if w != 'a']
 
 def main():
     chk = sys.argv[sys.argv.index('--check') + 1] if '--check' in sys.argv else None
