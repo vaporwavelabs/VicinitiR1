@@ -171,6 +171,7 @@ const FAKE_GEO = () => {
   /* ===== 6. no GPS and no route: straight on, and the compass bends it ===== */
   ({ ctx, pg, errs, net } = await open());
   await home(pg); await ride(pg); await pg.waitForTimeout(2000);
+  await E(pg, () => { Locate.roads = () => []; });   // and no road found on the map (that case is in tests/locate.js)
   await E(pg, () => { __geo.mode = 'ok'; Overwatch.tune.probeMs = 6000; });
   for (let i = 0; i < 4; i++) { await E(pg, (i) => __geo.push(32.7157, -117.1611 + i * 0.0002, { speed: 20, heading: 90 }), i); await pg.waitForTimeout(1000); }
   await E(pg, () => { __geo.mode = 'silent'; });
