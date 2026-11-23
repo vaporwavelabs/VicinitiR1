@@ -13,7 +13,7 @@
   const V = window.__V; if (!V || !V.S || window.Terrain) return;
   const S = V.S, DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
   const T = window.Terrain = { on: false, terrain: false, credit: 'Elevation: Mapzen, AWS Open Data' };
-  const enabled = () => { const el = document.getElementById('st-terrain'); let v = null; try { v = localStorage.getItem('st-terrain'); } catch (_) {} return el ? el.checked : v !== '0'; };
+  const enabled = () => { const el = document.getElementById('st-terrain'); let v = null; try { v = localStorage.getItem('st-terrain'); } catch (_) {} if (window.Saver && Saver.save) return false; return el ? el.checked : v !== '0'; };
   // the rising ground is its own switch, off unless the rider turns it on (it is the heavy part; see the safety net)
   const ground = () => { const el = document.getElementById('st-ground'); let v = null; try { v = localStorage.getItem('st-ground'); } catch (_) {} return el ? el.checked : v === '1'; };
   const rgb = (c) => { c = String(c || '').trim(); let m = c.match(/^#([0-9a-f]{6})$/i); if (m) { const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; } m = c.match(/rgba?\(([^)]+)\)/); if (m) return m[1].split(',').slice(0, 3).map(Number); return [200, 200, 200]; };
@@ -38,7 +38,7 @@
         m.addLayer({ id: 'tr-hill', type: 'hillshade', source: 'tr-dem', paint: {} }, before); T.key = ''; }
       // kept on the ground: under the buildings and roads, whatever order the layers arrived in
       { const ids = m.getStyle().layers.map((l) => l.id), under = ['circles-fill', 'buildings', 'buildings-3d', 'road-path', 'road-minor'].find((id) => ids.includes(id)); if (under && ids.indexOf('tr-hill') > ids.indexOf(under)) m.moveLayer('tr-hill', under); }
-      const wantTerr = view === '3d' && !T.slow && ground();
+      const wantTerr = view === '3d' && !T.slow && ground() && !(window.Saver && Saver.lite);
       if (T.key !== key || T.terrain !== wantTerr || !T.on) {
         const k = [0, 0, 0], w = [255, 255, 255];
         m.setPaintProperty('tr-hill', 'hillshade-shadow-color', hex(mix(bg, k, light ? 0.55 : 0.8)));

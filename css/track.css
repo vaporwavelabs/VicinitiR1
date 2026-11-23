@@ -3,3 +3,6 @@
 .tk-ghost i{width:30px;height:30px;border-radius:50%;border:2px dashed #ffb000;background:rgba(11,11,11,.55);color:#ffb000;font:700 16px/26px system-ui,sans-serif;text-align:center;font-style:normal}
 .tk-ghost b{margin-top:2px;padding:1px 6px;border-radius:6px;background:rgba(11,11,11,.8);color:#fff;font-size:11px;letter-spacing:.04em}
 .tk-ghost small{padding:0 5px;border-radius:5px;background:rgba(11,11,11,.8);color:#ffb000;font-size:9px;letter-spacing:.06em}
+
+/* Settings: battery saver is on now */
+.sv-note{margin-left:6px;color:#b6d64a;font-size:11px;letter-spacing:.05em}

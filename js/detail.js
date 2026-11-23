@@ -11,7 +11,7 @@
   'use strict';
   const V = window.__V; if (!V || !V.S || window.Detail) return;
   const S = V.S, D = window.Detail = { on: false, key: '' };
-  const enabled = () => { const el = document.getElementById('st-detail'); let v = null; try { v = localStorage.getItem('st-detail'); } catch (_) {} return el ? el.checked : v !== '0'; };
+  const enabled = () => { const el = document.getElementById('st-detail'); let v = null; try { v = localStorage.getItem('st-detail'); } catch (_) {} if (window.Saver && (Saver.lite || Saver.save)) return false; return el ? el.checked : v !== '0'; };
   const rgb = (c) => { c = String(c || '').trim(); let m = c.match(/^#([0-9a-f]{6})$/i); if (m) { const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; } m = c.match(/^#([0-9a-f]{3})$/i); if (m) return m[1].split('').map((x) => parseInt(x + x, 16)); m = c.match(/rgba?\(([^)]+)\)/); if (m) return m[1].split(',').slice(0, 3).map(Number); return [200, 200, 200]; };
   const hex = (a) => '#' + a.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);

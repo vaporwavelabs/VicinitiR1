@@ -302,6 +302,19 @@ the group and never counts for check-in, falling behind or crash detection.
 Limits (a web app, especially on iPhone): no tracking with the screen locked, no phone-to-phone link, and an estimate
 is only as good as the last speed. Test: `node tests/track.js`.
 
+## Lighter map at speed, and battery saver
+
+Drawing the map is what costs battery and heat, with the GPS (`js/saver.js`).
+
+- **Lighter map at speed** (Settings, on by default): at 40 mph or more for 5 s the extra detail layers and the rising
+  3D ground are dropped and very sharp screens are drawn at 2x instead of 3x; under 25 mph for 8 s it all returns.
+  Roads, the route, riders, hazards, signs and labels are never touched. Label density is not changed.
+- **Battery saver** (Settings, off by default): a plain map with no 3D buildings, hill shading, sky or extra detail,
+  drawn at 1.5x at most. It also comes on by itself at 20% battery when not charging, and goes off when charging or
+  over 25%. Only Android reports its battery to web apps; on iPhone it is the switch only.
+
+How much battery this saves has not been measured on a phone. Test: `node tests/saver.js`.
+
 ## Security (phase 1, applied 2026-11-21)
 - `db/2026-11-21-security-phase1.sql`. Emergency contact and medical notes live in `profile_private` (own row only);
   leaders, and the ride during a rider's SOS, read them through `sos_info(ride, user)`. Old apps writing them to

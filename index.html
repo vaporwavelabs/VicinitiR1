@@ -643,6 +643,10 @@
       <label class="check"><input id="st-wake" type="checkbox" checked> KEEP SCREEN ON DURING RIDE</label>
       <button class="key wide ghost" id="st-forget" type="button">DELETE MY LOCATION HISTORY</button>
       <p class="dim">Your positions are shared only with riders on the same ride, while it is on. They are deleted a day after a ride ends; this deletes them now.</p>
+      <label class="check"><input id="st-saver" type="checkbox"> BATTERY SAVER <b id="st-saver-note" class="sv-note"></b></label>
+      <p class="dim">A plain map that is lighter on the battery and runs cooler: no 3D buildings, hill shading, sky or extra detail. Comes on by itself at 20% battery where the phone reports it (Android).</p>
+      <label class="check"><input id="st-lite" type="checkbox" checked> LIGHTER MAP AT SPEED</label>
+      <p class="dim">Above 40 mph the map drops the fine detail you cannot read at that speed, and brings it back when you slow down. Roads, your route, riders and warnings always stay.</p>
       <label class="check"><input id="st-detail" type="checkbox" checked> EXTRA MAP DETAIL</label>
       <p class="dim">Woods, sand, farmland and neighbourhoods tinted; road edges, bridges, tunnels, one-way arrows and railways; lake and park names.</p>
       <label class="check"><input id="st-terrain" type="checkbox" checked> HILL SHADING, SKY AND SUNLIT BUILDINGS</label>
@@ -713,5 +717,6 @@
 <script src="js/staging.js"></script>
 <script src="js/detail.js"></script>
 <script src="js/track.js"></script>
+<script src="js/saver.js"></script>
 </body>
 </html>
