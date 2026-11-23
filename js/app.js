@@ -1781,6 +1781,7 @@
     $('#rc-sub').textContent = n === t && t ? 'Everyone accounted for' : S.rollcall ? 'Called by ' + nameOf(S.rollcall.user_id) : 'Inside check-in radius (' + (S.ride.checkin_radius_ft || 300) + ' ft)';
     $('#btn-rc-call').hidden = !(S.ride.host_id === S.user?.id || S.members.get(S.user?.id)?.role === 'subhost');
     if (myTeam && !main) { const g = S.groups.get(myTeam), rows = list.filter((m) => m.subgroup_id === myTeam); $('#rc-sub').textContent = (g ? g.name : 'Your team') + ': ' + rows.filter(isIn).length + '/' + rows.length + ' here · you check in your team'; }
+    try { window.Roster && Roster.paint({ teams, list, isIn, sub: $('#rc-sub').textContent }); } catch (e) { console.warn(e); }   // the roster on top: the roll-out clock, helmets, teams (js/roster.js)
   }
   $('#btn-rc-back').onclick = () => { if (S.ride?.status === 'live') go('ride'); else renderLobby(); };
   $('#btn-rc-call').onclick = async () => { if (S.demo) return; await event('roll_call'); S.rollcall = { user_id: S.user.id }; S.responses.clear(); renderRollcall(); toast('Roll call sent'); };

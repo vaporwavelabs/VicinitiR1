@@ -365,6 +365,15 @@ to what a web app on a phone can do. `js/locate.js`, with the estimator in `js/o
 Not built, on purpose: wheel-speed and gyro-bias filters, a routing graph on the phone, particle filters. They need
 the bike's own sensors or a native app. Test: `node tests/locate.js`.
 
+## Ride roster on ROLL CALL (2026-11-23)
+
+`js/roster.js`: the roll call sheet opens with the roll-out clock (counting down to the ride's time; ROLLING and the
+time since once it is under way), then RIDE ROSTER: a helmet for every rider, in their team's colour under PRESENT
+(checked in, inside the check-in radius, or answered the roll call) and grey under ABSENT, 12 a side then "+N". Under
+that a button per team in its colour with present / total; tapping it jumps to that team in the list. With no teams
+each rider has a colour of their own. The helmets are drawn in code. The old ROLL CALL box is replaced by it; the
+rider list underneath is unchanged. Test: `node tests/roster.js`.
+
 ## Highways by number, their signs, exit numbers, and the speed limit (2026-11-23)
 
 - **Names** (`js/hwy.js`). A step on a numbered highway is renamed to its number and direction, as signed: "I-805

@@ -1,0 +1,27 @@
+/* the ride roster at the top of ROLL CALL (js/roster.js) */
+#rc-roster{padding:12px 12px 14px;margin-bottom:10px;text-align:center}
+.ro-clock small{display:block;font:800 15px/1.2 'Exo 2',system-ui,sans-serif;letter-spacing:.06em;opacity:.9}
+.ro-clock b{display:block;font:800 54px/1.05 'Exo 2',system-ui,sans-serif;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.ro-clock.live b{color:var(--v-green,#b6d64a)}
+.ro-title{margin:8px 0 6px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);font:800 16px/1.2 'Exo 2',system-ui,sans-serif;letter-spacing:.05em}
+.ro-title span{display:block;margin-top:2px;font:700 11.5px/1.2 'Exo 2',system-ui,sans-serif;letter-spacing:.1em;opacity:.7}
+.ro-sides{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.ro-side{padding:0 6px;min-width:0}
+.ro-side+.ro-side{border-left:1px solid rgba(255,255,255,.14)}
+.ro-side small{display:block;margin-bottom:4px;font:800 12px/1.2 'Exo 2',system-ui,sans-serif;letter-spacing:.08em}
+.ro-row{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;min-height:44px;align-items:center}
+.ro-b{width:44px;height:44px;padding:4px 3px;border:0;background:none;display:grid;place-items:center}
+.ro-h{width:38px;height:35px;display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
+.ro-h.dim{opacity:.8}
+.ro-more,.ro-none{font:800 12px/1 'Exo 2',system-ui,sans-serif;letter-spacing:.06em;opacity:.7;padding:0 6px}
+.ro-teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin-top:12px}
+.ro-team{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:0;border:0;background:none;color:inherit}
+.ro-team b{display:grid;place-items:center;min-height:56px;padding:6px 8px;border-radius:12px;background:var(--tc);color:#fff;font:800 16px/1.15 'Exo 2',system-ui,sans-serif;box-shadow:0 4px 0 rgba(0,0,0,.35);text-shadow:0 1px 2px rgba(0,0,0,.45);overflow-wrap:anywhere}
+.ro-team em{font:800 26px/1 'Exo 2',system-ui,sans-serif;font-style:normal;font-variant-numeric:tabular-nums}
+.ro-team.all em{color:var(--v-green,#b6d64a)}
+
+.screen.has-roster>.lcd.panel.big{display:none}
+.ro-title em{display:block;margin-top:3px;font:600 12px/1.3 'Exo 2',system-ui,sans-serif;font-style:normal;opacity:.65}
+#rc-roster{padding-top:6px}
+.ro-title{border-top:0;margin-top:4px}
+.ro-sides{margin-top:6px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12)}
