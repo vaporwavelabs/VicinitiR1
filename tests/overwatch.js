@@ -99,6 +99,10 @@ const FAKE_GEO = () => {
   await pg.waitForTimeout(1500); await home(pg);
   const den = { state: await E(pg, () => Overwatch.gps.state), chip: await chip(pg) };
   check('location refused: the app knows, and says LOCATION OFF · TAP TO FIX', den.state === 'denied' && den.chip === 'LOCATION OFF · TAP TO FIX', den);
+  // tapping the chip asks the phone again first; allowed now -> fixed on the spot, no Settings
+  await E(pg, () => { __geo.mode = 'ok'; }); await pg.click('#ow-chip'); await pg.waitForFunction(() => Overwatch.gps.state === 'ok', null, { timeout: 8000 }).catch(() => {});
+  check('tapping LOCATION OFF · TAP TO FIX asks the phone again: once it is allowed, that one tap fixes it (the app stays on the map)', await E(pg, () => Overwatch.gps.state === 'ok' && document.querySelector('.screen.active').dataset.screen !== 'settings' && document.getElementById('ow-chip').hidden));
+  await E(pg, () => { __geo.mode = 'denied'; Overwatch.restartGps(); }); await pg.waitForFunction(() => Overwatch.gps.state === 'denied', null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(2200);
   await pg.click('#ow-chip'); await pg.waitForFunction(() => { const p = document.getElementById('ow-panel'); return p && /Location is off/.test(p.innerText); }, null, { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(300);
   const pan = await E(pg, () => { const p = document.getElementById('ow-panel'); return { scr: document.querySelector('.screen.active').dataset.screen, txt: p ? p.innerText : '' }; });
   check('tapping it opens Settings → OVERWATCH, which explains how to turn location back on', pan.scr === 'settings' && /OVERWATCH/.test(pan.txt) && /Location is off for this site/.test(pan.txt) && /Permissions → Location → Allow/.test(pan.txt) && /TRY AGAIN/.test(pan.txt), { scr: pan.scr, txt: pan.txt.slice(0, 200) });

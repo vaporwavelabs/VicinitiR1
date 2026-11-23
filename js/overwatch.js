@@ -529,7 +529,14 @@
   function ui() {
     if (chip || !document.body) return;
     chip = document.createElement('button'); chip.type = 'button'; chip.id = 'ow-chip'; chip.hidden = true;
-    chip.onclick = () => { try { V() && V().go('settings'); setTimeout(() => panel && panel.scrollIntoView({ block: 'start', behavior: 'smooth' }), 200); } catch (_) {} };
+    const toPanel = () => { try { V() && V().go('settings'); setTimeout(() => panel && panel.scrollIntoView({ block: 'start', behavior: 'smooth' }), 200); } catch (_) {} };
+    // LOCATION OFF · TAP TO FIX: the tap asks the phone for location again there and then (that is what brings up the
+    // phone's own Allow question when it can be asked). Only if the phone still says no does it open the steps.
+    chip.onclick = () => {
+      if (G.state !== 'denied' || !O.retryGps) return toPanel();
+      chip.textContent = 'ASKING THE PHONE…';
+      O.retryGps(true).then((ok) => { if (ok || G.state !== 'denied') { try { V() && V().toast('📍 Location is back on.', 3000); } catch (_) {} paint(); } else { try { V() && V().toast('The phone still says no. Here is how to switch it on.', 4000); } catch (_) {} toPanel(); } });
+    };
     (document.getElementById('device') || document.body).appendChild(chip);
     const st = document.querySelector('[data-screen=settings]');
     if (st) { panel = document.createElement('div'); panel.className = 'panel'; panel.id = 'ow-panel'; const first = st.querySelector('.panel'); st.insertBefore(panel, first || st.firstChild); }
