@@ -162,14 +162,14 @@ const FAKE_GEO = () => {
   ({ ctx, pg, errs, net } = await open());
   await home(pg); await ride(pg); await pg.waitForTimeout(1500);
   const d0 = await E(pg, () => { const c = document.getElementById('st-diag'); return { there: !!c, off: c && !c.checked, txt: c && c.closest('label').nextElementSibling.textContent, n: Locate.diag.log.length }; });
-  check('Settings has RECORD POSITION DIAGNOSTICS, off, and says the file stays on the phone unless the rider shares it', d0.there && d0.off && /nothing is sent unless you save the file and share it yourself/.test(d0.txt) && d0.n === 0, d0);
+  check('Settings has RECORD POSITION DIAGNOSTICS, off, and says the file stays on the phone unless the rider shares it, and what is saved to the account while navigating', d0.there && d0.off && /stays on this phone unless you save the file and share it yourself/.test(d0.txt) && /navigating or riding solo, your latest position is also saved to your account \(only you can read it\)/.test(d0.txt) && /deleted when you switch this off/.test(d0.txt) && d0.n === 0, d0);
   for (let i = 0; i < 3; i++) { await E(pg, (i) => __geo.push(32.7157, -117.1611 + i * 0.0002, { speed: 20, heading: 90 }), i); await pg.waitForTimeout(900); }
   await pg.waitForTimeout(2200);
   check('switched off, nothing is recorded', (await E(pg, () => Locate.diag.log.length)) === 0);
   await E(pg, () => { __V.go('settings'); document.getElementById('st-diag').click(); __V.go('ride'); });
   for (let i = 3; i < 9; i++) { await E(pg, (i) => __geo.push(32.7157, -117.1611 + i * 0.0002, { speed: 20, heading: 90 }), i); await pg.waitForTimeout(900); }
   await pg.waitForTimeout(2500);
-  const d1 = await E(pg, () => { const f = Locate.diag.file(), fx = f.log.filter((e) => e[0] === 'f'); return { n: f.log.length, fixes: fx.length, sample: fx[fx.length - 1], kind: f.kind, keys: Object.keys(f).join(), note: document.getElementById('st-diag-n').textContent, who: /user|email|name|ride/i.test(JSON.stringify(f).replace(/"ua":"[^"]*"/, '').replace(/rider/gi, '')) }; });
+  const d1 = await E(pg, () => { const f = Locate.diag.file(), fx = f.log.filter((e) => e[0] === 'f'); return { n: f.log.length, fixes: fx.length, sample: fx[fx.length - 1], kind: f.kind, keys: Object.keys(f).join(), note: document.getElementById('st-diag-n').textContent, who: /user|email|name|ride/i.test(JSON.stringify(f.log)) || Object.keys(f).join() !== 'app,kind,v,made,ua,note,log' }; });
   check('switched on, the raw GPS fixes are recorded (time, place, accuracy, speed, heading, source), with a count in Settings', d1.fixes >= 5 && d1.sample.length === 8 && Math.abs(d1.sample[2] - 32.7157) < 1e-4 && /^\d+ ENTRIES$/.test(d1.note) && d1.kind === 'position-diagnostics', d1);
   check('…the file holds positions and nothing saying who: no name, account or ride', !d1.who, d1.keys);
   check('nothing is uploaded by recording', !net.posts.some((p) => p.body && (p.body.log || p.body.diagnostics)));
@@ -211,9 +211,25 @@ const FAKE_GEO = () => {
   check('only this rider’s own row is read back from the database, nothing is written by the panel', net.gets.filter((g) => /^positions/.test(g) && /user_id=eq\.me/.test(g)).length >= 1 && !net.posts.some((p) => p.body && (p.body.log || p.body.confirmed)), net.gets.filter((g) => /user_id=eq\.me/.test(g)).length);
   // not in a group ride: nothing is stored, and the panel says so
   await E(pg, () => { __V.S.solo = true; Locate.panel.dbAt = 0; }); await pg.waitForTimeout(2500);
-  check('on a solo ride the panel says nothing is stored in the database', (await E(pg, () => document.querySelector('#dg-db').textContent)) === 'NOT IN A GROUP RIDE');
-  await E(pg, () => document.getElementById('mn-diag').click()); await pg.waitForTimeout(1300);
-  check('switched off in the menu: the panel goes, recording stops', await E(pg, () => document.getElementById('dg-panel').hidden && !Locate.diag.on && !document.getElementById('st-diag').checked && document.getElementById('mn-diag').textContent === 'DIAGNOSTICS'));
+  // NAVIGATION (no group ride): the phone saves its own latest position to the rider's account and reads it back
+  const own = { rows: [], writes: [], dels: 0 };
+  await ctx.route('**/rest/v1/diag_positions**', (r) => { const q = r.request(), m = q.method();
+    if (m === 'GET') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(own.rows[0] || null) });
+    if (m === 'DELETE') { own.dels++; own.rows = []; return r.fulfill({ status: 204, body: '' }); }
+    const b = JSON.parse(q.postData() || '{}'); own.writes.push(b); own.rows = [Object.assign({}, b, { lng: b.lng - 0.00011 })];   // the server's copy, as if 10 m west (a stand-in for lag)
+    r.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); });
+  await E(pg, () => { const S = __V.S; S.ride = null; S.solo = false; S.target = { lat: 32.73, lng: -117.15, label: 'Otay', kind: 'place' }; Locate.panel.dbAt = 0; Locate.panel.db = null; __geo.push(32.7157, -117.1604, { speed: 10, heading: 90 }); });
+  await pg.waitForFunction(() => /m off/.test(document.querySelector('#dg-db').textContent), null, { timeout: 20000 }).catch(() => {});
+  const nv = await E(pg, () => ({ db: document.querySelector('#dg-db').textContent, d: Locate.diag.log.filter((e) => e[0] === 'd').slice(-1)[0] }));
+  check('navigating (no group ride): the DATABASE line works too. The phone saves its own latest GPS position to the rider’s account and reads it back', own.writes.length >= 1 && own.writes[0].user_id === 'me' && Math.abs(own.writes[0].lat - 32.7157) < 1e-4 && /^32\.71570, -117\.160\d\d · (9|1[0-2]) m off · \d+ s old$/.test(nv.db) && nv.d[8] === 'nav', { writes: own.writes.length, db: nv.db });
+  check('…one row for the rider, written about every 5 s, and only real GPS fixes (never an estimate)', own.writes.every((w) => Object.keys(w).sort().join() === 'accuracy_m,lat,lng,recorded_at,user_id'), own.writes[0]);
+  const w0 = own.writes.length; await E(pg, () => { __geo.mode = 'silent'; Overwatch.gps.state = 'lost'; }); await pg.waitForTimeout(6500);
+  check('…with the GPS lost nothing is saved', own.writes.length === w0, [w0, own.writes.length]);
+  await E(pg, () => { __geo.mode = 'ok'; __geo.push(32.7157, -117.1603, { speed: 10, heading: 90 }); }); await pg.waitForTimeout(800);
+  await E(pg, () => { __V.S.target = null; __V.S.nav = null; Locate.panel.dbAt = 0; }); await pg.waitForTimeout(2500);
+  check('not riding and not navigating: nothing is saved, and the panel says so', (await E(pg, () => document.querySelector('#dg-db').textContent)) === 'NOT RIDING OR NAVIGATING');
+  await E(pg, () => document.getElementById('mn-diag').click()); await pg.waitForTimeout(1500);
+  check('switched off in the menu: the panel goes, recording stops, and the copy saved to the account is deleted', own.dels >= 1 && own.rows.length === 0 && await E(pg, () => document.getElementById('dg-panel').hidden && !Locate.diag.on && !document.getElementById('st-diag').checked && document.getElementById('mn-diag').textContent === 'DIAGNOSTICS'), own.dels);
   check('no page errors (panel)', errs.length === 0, errs); await ctx.close();
 
   await b.close();

@@ -13,7 +13,8 @@
        nearest road or the group's path (within 80 m), and the estimate starts again from there.
    DIAGNOSTICS                     Settings › RECORD POSITION DIAGNOSTICS keeps the raw GPS fixes, estimates and
        confirmations of this phone (the last 6,000 entries) so they can be saved as a file and replayed to tune the
-       estimate (tests/replay.js). Nothing is sent anywhere; the rider saves and shares the file. */
+       estimate (tests/replay.js). The log is never sent; the rider saves and shares the file. (The panel's DATABASE
+       line does save the rider's own latest position to their account while navigating: see PN.push.) */
 (function () {
   'use strict';
   const V = window.__V, O = window.Overwatch; if (!V || !V.S || !O || window.Locate) return;
@@ -170,7 +171,7 @@
     for (const x of tr) if (x.t > lastTrace) { lastTrace = x.t; const cur = f && Math.abs(f.coords.latitude - x.lat) < 1e-4 ? f.coords : null; DG.log.push(['f', x.t, x.lat, x.lng, x.acc, cur ? r1(cur.speed) : null, cur ? r1(cur.heading) : null, x.src + (x.used ? '' : ':dropped')]); }
     if (DG.log.length > DG.MAX) DG.log.splice(0, DG.log.length - DG.MAX);
   }
-  DG.file = () => ({ app: 'ridanza', kind: 'position-diagnostics', v: 1, made: new Date().toISOString(), ua: navigator.userAgent, note: 'f = GPS fix [t, lat, lng, accuracy m, speed m/s, heading, source]; e = estimate [t, lat, lng, accuracy, mode, confidence, held]; c = position given by the rider while GPS was lost; a = asked; m = comparison every 5 s [t, gps lat, gps lng, map lat, map lng, map-gps m, database-gps m, database age s, confirmed 0/1]; d = database read [t, gps lat, gps lng, db lat, db lng, m apart, age s]; k = rider pressed CONFIRM [t, gps lat, gps lng, map lat, map lng, map-gps m, db lat, db lng, db-gps m, db age s]', log: DG.log.slice() });
+  DG.file = () => ({ app: 'ridanza', kind: 'position-diagnostics', v: 1, made: new Date().toISOString(), ua: navigator.userAgent, note: 'f = GPS fix [t, lat, lng, accuracy m, speed m/s, heading, source]; e = estimate [t, lat, lng, accuracy, mode, confidence, held]; c = position given by the rider while GPS was lost; a = asked; m = comparison every 5 s [t, gps lat, gps lng, map lat, map lng, map-gps m, database-gps m, database age s, confirmed 0/1]; d = database read [t, gps lat, gps lng, db lat, db lng, m apart, age s, ride|nav]; k = rider pressed CONFIRM [t, gps lat, gps lng, map lat, map lng, map-gps m, db lat, db lng, db-gps m, db age s]', log: DG.log.slice() });
   DG.save = async () => {
     if (!DG.log.length) return toast('Nothing recorded yet. Turn it on, then ride.', 3000);
     const name = 'ridanza-position-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json', blob = new Blob([JSON.stringify(DG.file())], { type: 'application/json' });
@@ -179,7 +180,8 @@
     toast('Saved ' + name, 3000);
   };
   function paintDiag() { const el = d.getElementById('st-diag-n'); if (el) { const t = DG.on || DG.log.length ? DG.log.length + ' ENTRIES' : ''; if (el.textContent !== t) el.textContent = t; } }
-  d.addEventListener('change', (e) => { if (e.target && e.target.id === 'st-diag') { DG.on = diagOn(); if (DG.on) { lastTrace = Date.now(); toast('Recording position diagnostics on this phone. Nothing is sent anywhere.', 3500); } paintDiag(); } });
+  d.addEventListener('change', (e) => { if (e.target && e.target.id === 'st-diag') { DG.on = diagOn(); if (DG.on) { lastTrace = Date.now(); toast('Recording position diagnostics on this phone. While navigating or riding solo, your latest position is also saved to your account for the comparison, and deleted when you switch this off.', 6500); } else PN.forget(); paintDiag(); } });
+  d.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#st-forget')) PN.forget(); });
   d.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#st-diag-save, #st-diag-clear'); if (!b) return; if (b.id === 'st-diag-save') DG.save(); else { DG.log.length = 0; paintDiag(); toast('Diagnostics cleared.', 2000); } });
 
   /* Replay (tests/replay.js, or the console): run the estimator over a recorded file with a stretch of its GPS fixes
@@ -202,8 +204,9 @@
      With diagnostics on, a small panel on the map compares three answers to "where is this rider" as they change:
        GPS        what the phone says (latitude, longitude, accuracy)
        MAP        where the app draws the rider: on the route or road it has matched, or the estimate when GPS is lost
-       DATABASE   the position stored for this rider on the server (what the group sees), how far it is from the GPS
-                  position and how old it is. Read back every 10 s, in a group ride only.
+       DATABASE   the position stored for this rider on the server, how far it is from the GPS position and how old it
+                  is: in a group ride the copy the group sees; when navigating or riding solo, a private copy kept
+                  only while diagnostics is on (see PN.push).
      CONFIRM marks the moment as checked by the rider ("the map has me in the right place"): the panel shows CONFIRMED
      or NOT CONFIRMED, and the three positions and their differences are written to the diagnostics log either way,
      so the file shows which readings a person vouched for. With GPS lost, CONFIRM opens the "where are you" screen. */
@@ -220,12 +223,29 @@
     const db = PN.db && PN.db.lat != null ? PN.db : null;
     return { gps, map, db, mapOff: mOf(gps, map), dbOff: mOf(gps || map, db), dbAge: db ? Math.max(0, Math.round((Date.now() - db.t) / 1000)) : null, lost };
   };
-  // the position the server holds for this rider
+  /* the position the server holds for this rider.
+     GROUP RIDE   the row the group sees (positions), read back.
+     NAVIGATION / SOLO RIDE   nothing is stored for the group there, so while diagnostics is on the phone saves its own
+                  latest GPS position to the rider's account (diag_positions: one row, readable by that rider alone)
+                  every 5 s and reads it back. The row is deleted when diagnostics is switched off or the rider
+                  deletes their location history. Estimates are never saved, only real GPS fixes. */
+  const group = () => !!(S.ride && !S.solo), navMode = () => !group() && !!(S.nav || S.solo || S.target);
+  let ownAt = 0, ownRow = false;
+  PN.push = async () => {
+    const sb = V.sb, f = O.lastFix && O.lastFix(); if (!sb || !S.user || S.demo || S.sim || !navMode() || O.gps.state === 'lost' || !f || Date.now() - ownAt < 5000) return;
+    ownAt = Date.now();
+    try { const { error } = await sb.from('diag_positions').upsert({ user_id: S.user.id, lat: +f.coords.latitude.toFixed(6), lng: +f.coords.longitude.toFixed(6), accuracy_m: Math.round(f.coords.accuracy || 0), recorded_at: new Date().toISOString() }); if (!error) ownRow = true; } catch (_) {}
+  };
+  PN.forget = async () => { const sb = V.sb; ownRow = false; PN.db = null; if (!sb || !S.user || S.demo) return; try { await sb.from('diag_positions').delete().eq('user_id', S.user.id); } catch (_) {} };
   PN.fetch = async () => {
-    const sb = V.sb, r = S.ride; if (PN.busy) return; if (!sb || !r || S.demo || S.solo || S.sim || !S.user) { PN.db = null; PN.why = !r || S.solo ? 'NOT IN A GROUP RIDE' : 'DEMO'; return; }
-    PN.busy = true; PN.dbAt = Date.now();
-    try { const { data, error } = await sb.from('positions').select('lat,lng,accuracy_m,recorded_at').eq('ride_id', r.id).eq('user_id', S.user.id).maybeSingle();
-      if (error) { PN.db = null; PN.why = 'COULD NOT READ'; } else if (!data || data.lat == null || data.accuracy_m === -1) { PN.db = null; PN.why = data ? 'HIDDEN (SHARING OFF)' : 'NOTHING STORED YET'; } else { PN.db = { lat: +data.lat, lng: +data.lng, t: Date.parse(data.recorded_at) || Date.now() }; PN.why = ''; const x = PN.read(); DG.log.push(['d', Date.now(), r5(x.gps ? x.gps.lat : null), r5(x.gps ? x.gps.lng : null), r5(PN.db.lat), r5(PN.db.lng), x.dbOff, x.dbAge]); }
+    const sb = V.sb, r = S.ride; if (PN.busy) return;
+    if (!sb || S.demo || S.sim || !S.user) { PN.db = null; PN.why = S.user ? 'DEMO' : 'SIGN IN TO COMPARE'; return; }
+    const g = group(); if (!g && !navMode()) { PN.db = null; PN.why = 'NOT RIDING OR NAVIGATING'; return; }
+    PN.busy = true; PN.dbAt = Date.now(); PN.src = g ? 'ride' : 'nav';
+    try {
+      const q = g ? sb.from('positions').select('lat,lng,accuracy_m,recorded_at').eq('ride_id', r.id).eq('user_id', S.user.id) : sb.from('diag_positions').select('lat,lng,accuracy_m,recorded_at').eq('user_id', S.user.id);
+      const { data, error } = await q.maybeSingle();
+      if (error) { PN.db = null; PN.why = 'COULD NOT READ'; } else if (!data || data.lat == null || data.accuracy_m === -1) { PN.db = null; PN.why = data ? 'HIDDEN (SHARING OFF)' : 'NOTHING STORED YET'; } else { PN.db = { lat: +data.lat, lng: +data.lng, t: Date.parse(data.recorded_at) || Date.now() }; PN.why = ''; const x = PN.read(); DG.log.push(['d', Date.now(), r5(x.gps ? x.gps.lat : null), r5(x.gps ? x.gps.lng : null), r5(PN.db.lat), r5(PN.db.lng), x.dbOff, x.dbAge, PN.src]); }
     } catch (_) { PN.db = null; PN.why = 'NO SIGNAL'; } finally { PN.busy = false; }
   };
   PN.confirm = () => {
@@ -254,7 +274,9 @@
     pn.querySelector('#dg-ok').textContent = x.lost ? 'CONFIRM WHERE' : ok ? 'CONFIRMED' : 'CONFIRM'; pn.querySelector('#dg-ok').disabled = ok && !x.lost;
     // the comparison itself is data: one line every 5 s (GPS, map, database, the differences, confirmed or not)
     if (Date.now() - lastCmp >= 5000 && (x.gps || x.map)) { lastCmp = Date.now(); DG.log.push(['m', lastCmp, r5(x.gps ? x.gps.lat : null), r5(x.gps ? x.gps.lng : null), r5(x.map ? x.map.lat : null), r5(x.map ? x.map.lng : null), x.mapOff, x.dbOff, x.dbAge, ok ? 1 : 0]); if (DG.log.length > DG.MAX) DG.log.splice(0, DG.log.length - DG.MAX); }
-    if (Date.now() - PN.dbAt > 10000) PN.fetch();
+    PN.push();
+    if (PN.db && PN.src && PN.src !== (group() ? 'ride' : 'nav')) { PN.db = null; PN.dbAt = 0; }   // a ride began or ended: the other copy
+    if (Date.now() - PN.dbAt > (group() ? 10000 : 6000)) PN.fetch();
   }
   PN.paint = paintPanel;
   d.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#mn-diag'); if (!b) return; const c = d.getElementById('st-diag'); if (c) c.click(); else { try { localStorage.setItem('st-diag', DG.on ? '0' : '1'); } catch (_) {} DG.on = !DG.on; } setTimeout(paintPanel, 80); });

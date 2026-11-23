@@ -327,7 +327,9 @@ to what a web app on a phone can do. `js/locate.js`, with the estimator in `js/o
 
 - **Diagnostics panel.** Menu › DIAGNOSTICS (the same switch as in Settings) puts a panel on the map comparing GPS
   (latitude, longitude, accuracy), MAP (where the app draws the rider, and how far from GPS) and DATABASE (the rider's
-  own stored position read back every 10 s in a group ride: metres off and age). CONFIRM marks the moment as checked
+  own stored position read back: metres off and age. In a group ride it is the copy the group sees; when navigating
+  or riding solo the phone saves its own latest GPS fix to `diag_positions` every 5 s, one row only that rider can
+  read, deleted when diagnostics is switched off; `db/2026-11-23-diag-positions.sql`). CONFIRM marks the moment as checked
   by the rider; the panel shows CONFIRMED or NOT CONFIRMED (it lapses after 50 m or 60 s). Every 5 s the comparison
   is added to the diagnostics log (`m`), with database reads (`d`) and confirmations (`k`).
 
