@@ -3,7 +3,7 @@
               the first position that gets through. Here it is drawn for the rest of the group: a dashed line, where
               that rider went while nobody could see them. It stays for 30 minutes.
    SILENT     A rider nobody has heard from (the pin already says "3m ago"): when they were riding along the ride's
-              route, a faint second pin shows where they would be by now at the speed they had: LIKELY HERE. A guess,
+              route (or along the path the riders ahead rode), a faint second pin shows where they would be by now at the speed they had: LIKELY HERE. A guess,
               drawn as one; it is never used for falling behind, roll call or alerts. Up to 10 minutes.
    Nothing here runs in the demo or a solo ride. */
 (function () {
@@ -56,14 +56,17 @@
   }
   const marks = new Map();
   function ghostsOf() {
-    const out = [], now = Date.now(), O = window.Overwatch, cs = routeLine();
-    if (!inRide() || S.ride.status !== 'live' || !cs || !O || !O.onLine) return out;
+    const out = [], now = Date.now(), O = window.Overwatch, route = routeLine();
+    if (!inRide() || S.ride.status !== 'live' || !O || !O.onLine) return out;
     for (const [id, p] of S.positions) {
       if (id === S.user.id || !p || p.lat == null) continue;
       const m = S.members.get(id); if (!m || m.status === 'left' || m.role === 'spectator') continue;
       const age = now - seenAt(p), mps = (+p.speed_mph || 0) * 0.44704;
       if (age < GHOST_MIN || age > GHOST_MAX || mps < 3.5 || p.heading == null || isNaN(p.heading)) continue;
-      const at = O.onLine(cs, p.lat, p.lng); if (!at || at.d > 80) continue;
+      // the line to carry them along: the ride's route, else the path the riders ahead of them rode (js/locate.js)
+      let cs = route, at = cs && O.onLine(cs, p.lat, p.lng);
+      if (!at || at.d > 80) { let g = null; try { g = window.Locate && Locate.crowd.lineNear(p.lat, p.lng, p.heading); } catch (_) {} cs = g && g.cs; at = cs && O.onLine(cs, p.lat, p.lng); }
+      if (!at || at.d > 80) continue;
       const off = Math.abs(((p.heading - at.brg + 540) % 360) - 180), dir = off < 60 ? 1 : off > 120 ? -1 : 0; if (!dir) continue;
       const q = O.along(cs, at, mps * (age / 1000), dir);
       out.push({ id, lat: q.lat, lng: q.lng, from: [p.lng, p.lat], mins: Math.max(1, Math.round(age / 60000)), end: q.end });

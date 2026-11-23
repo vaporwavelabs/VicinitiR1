@@ -302,6 +302,32 @@ the group and never counts for check-in, falling behind or crash detection.
 Limits (a web app, especially on iPhone): no tracking with the screen locked, no phone-to-phone link, and an estimate
 is only as good as the last speed. Test: `node tests/track.js`.
 
+## Positioning help: the group's path, the road, confirm where you are, diagnostics (2026-11-23)
+
+Taken from a review of offline vehicle-localisation practice (map matching, user-assisted calibration, SQUISH), kept
+to what a web app on a phone can do. `js/locate.js`, with the estimator in `js/overwatch.js`.
+
+- **The group's path.** Every position every rider on the ride reports is pooled on each phone into the path that
+  rider actually rode (live positions and the paths sent after a gap in signal). A rider who loses GPS is moved along
+  the path the riders ahead really took, even where no route was planned; the LIKELY HERE pin of a silent rider uses
+  it too. It lasts for the ride, lives on the phones of that ride, and is not stored on a server.
+- **The road from the map.** With no route and nobody ahead, the road is read from the map's own road lines and
+  followed, straight on through junctions, for up to 90 s.
+- **How sure.** `high` on a route or the group's path, `med` along a road or by compass, `low` straight on after 15 s or
+  past the time limit. Order of what is followed: route, group's path, road, compass, straight on.
+- **Confirm where you are.** On `low` the app asks (NOT SURE WHERE YOU ARE · TAP TO CONFIRM, at most once a minute).
+  The map opens flat with a cross; I'M HERE takes the spot, pulls it onto the nearest road or group path within 80 m
+  and starts the estimate again from there. While moving, the spot counts as where the rider was one second earlier
+  (people tap after they pass it). A confirmed spot is only drawn, never sent.
+- **The trail keeps its shape.** The no-signal trail is cut to 200 points by SQUISH: the point that matters least to
+  the shape and timing goes first, so straights thin out and bends stay.
+- **Diagnostics.** Settings › RECORD POSITION DIAGNOSTICS keeps raw fixes, estimates and confirmations on the phone
+  (6,000 entries, no name, account or ride); SAVE DIAGNOSTICS FILE shares or downloads it. `node tests/replay.js
+  file.json` withholds stretches of its fixes and reports how far the estimate was from them.
+
+Not built, on purpose: wheel-speed and gyro-bias filters, a routing graph on the phone, particle filters. They need
+the bike's own sensors or a native app. Test: `node tests/locate.js`.
+
 ## Lighter map at speed, and battery saver
 
 Drawing the map is what costs battery and heat, with the GPS (`js/saver.js`).

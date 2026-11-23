@@ -88,7 +88,7 @@
       const f = smooth(p);
       O.trace.push({ t: now(), src, lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5), acc: Math.round(p.coords.accuracy || 0), used: !!f }); if (O.trace.length > 30) O.trace.shift();
       if (!f) return;
-      last = f; lastSrc = src; G.fixT = now(); G.acc = Math.round(f.coords.accuracy); G.src = src; G.est = null; G.dr = null; G.misses = 0; compass(false);
+      last = f; lastSrc = src; G.fixT = now(); G.acc = Math.round(f.coords.accuracy); G.src = src; G.est = null; G.dr = null; G.anchor = null; G.lineFor = null; G.misses = 0; compass(false); try { delete document.body.dataset.owConf; } catch (_) {}
       document.body && document.body.classList.remove('ow-est');
       G.quiet = false; setGps(src === 'coarse' && f.coords.accuracy > 50 ? 'coarse' : 'ok'); remember(f.coords.latitude, f.coords.longitude);
       for (const s of [...subs.values()]) { try { s.ok(f); } catch (e) { console.warn('[overwatch] gps subscriber', e); } }
@@ -210,42 +210,73 @@
     const ev = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
     try { if (on) window.addEventListener(ev, onCompass); else window.removeEventListener(ev, onCompass); } catch (_) {}
   }
-  function estimate() {
-    const s = S(), f = O.lastFix && O.lastFix(); if (!s || !f || s.demo || s.sim) return;
-    const c = f.coords, age = (now() - G.fixT) / 1000, sp = c.speed || (s.me && s.me.speed) || 0, hd0 = c.heading != null && !isNaN(c.heading) ? c.heading : s.me && s.me.heading;
-    if (sp < 2 || hd0 == null) { G.est = null; G.dr = null; compass(false); document.body.classList.remove('ow-est'); return; }
-    let lat, lng, hd = hd0, mode = 'line', acc;
-    if (G.est && G.est.hold) return hold();
-    // on the route? (within 60 m of it, and riding along it, either way)
-    const cs = routeLine(s), at = cs && O.onLine(cs, c.latitude, c.longitude);
+  /* WHERE THE LINE COMES FROM, best first (js/locate.js adds the last two):
+       route    the navigation in progress, or the route the leader shared
+       group    the path the riders ahead of you actually rode on this ride (every rider's points, pooled)
+       road     the road you were on, read from the map itself, followed through junctions straight on
+     HOW SURE (G.est.conf): high = on a route or the group's path, early on; med = along a road from the map, by compass,
+     or a route estimate getting old; low = straight on with nothing to follow, or past the time limit. Low asks the
+     rider to confirm (js/locate.js).
+     A CONFIRMED POSITION (the rider said "I am here", O.confirm) replaces the last GPS fix as the starting point. */
+  O.reckon = (c) => {   // pure: the same inputs always give the same answer (used live, and by the replay tool)
+    const sp = c.speed || 0, hd0 = c.heading, age = c.age, base = c.acc || 10;
+    if (sp < 2 || hd0 == null || isNaN(hd0)) return null;
+    const cs = c.line, at = cs && O.onLine(cs, c.lat, c.lng);
     const off = at ? Math.abs(((hd0 - at.brg + 540) % 360) - 180) : 999, dir = off < 60 ? 1 : off > 120 ? -1 : 0;
     if (at && at.d < 60 && dir) {
-      if (age > EST.routeMax) return hold();
-      const p = O.along(cs, at, sp * age, dir); lat = p.lat; lng = p.lng; hd = p.brg; mode = 'route';
-      acc = (c.accuracy || 10) + 0.25 * sp * age + (p.end ? 40 : 0);
-      if (p.end) { paintEst(lat, lng, hd, acc, age, mode); return hold(); }
-    } else {
-      compass(true);
-      const turning = CMP.h != null && CMP.h0 != null;
-      if (age > (turning ? EST.compassMax : EST.lineMax)) return hold();
-      // step by step from the last estimate, so a turn the compass feels bends the path from there on
-      const d = G.dr && G.dr.fixT === G.fixT ? G.dr : (G.dr = { fixT: G.fixT, lat: c.latitude, lng: c.longitude, age: 0 });
-      if (turning) { mode = 'compass'; hd = (hd0 + (CMP.h - CMP.h0) + 720) % 360; }
-      const step = sp * Math.max(0, age - d.age); d.age = age;
-      d.lat += (step * Math.cos(hd * D2R)) / 110540; d.lng += (step * Math.sin(hd * D2R)) / (111320 * Math.cos(d.lat * D2R));
-      lat = d.lat; lng = d.lng; acc = (c.accuracy || 10) + (turning ? 4 : 6) * age;
+      const kind = c.kind || 'route', max = kind === 'road' ? EST.roadMax : EST.routeMax;
+      const p = O.along(cs, at, sp * Math.min(age, max), dir);
+      const acc = base + (kind === 'road' ? 0.35 : 0.25) * sp * Math.min(age, max) + (p.end ? 40 : 0);
+      const conf = kind === 'road' ? 'med' : age <= 60 ? 'high' : 'med';
+      return { lat: p.lat, lng: p.lng, heading: p.brg, acc, mode: kind, conf: age > max || p.end ? 'low' : conf, hold: age > max || p.end };
     }
-    paintEst(lat, lng, hd, acc, age, mode);
-  }
-  function paintEst(lat, lng, hd, acc, age, mode) {
-    const s = S();
-    G.est = { lat, lng, acc: Math.round(acc), age: Math.round(age), mode, heading: hd };
-    document.body.classList.add('ow-est');
-    try { s.map && s.map.setPosition(lat, lng, hd, { trail: false }); } catch (_) {}
+    const turning = c.turn != null, max = turning ? EST.compassMax : EST.lineMax, hd = turning ? (hd0 + c.turn + 720) % 360 : hd0;
+    // step by step from the last estimate (c.dr), so a turn the compass feels bends the path from there on
+    const d = c.dr || { lat: c.lat, lng: c.lng, age: 0 }, step = sp * Math.max(0, Math.min(age, max) - d.age);
+    const lat = d.lat + (step * Math.cos(hd * D2R)) / 110540, lng = d.lng + (step * Math.sin(hd * D2R)) / (111320 * Math.cos(d.lat * D2R));
+    return { lat, lng, heading: hd, acc: base + (turning ? 4 : 6) * Math.min(age, max), mode: turning ? 'compass' : 'line', conf: age > max || age > 15 ? 'low' : 'med', hold: age > max, dr: { lat, lng, age: Math.min(age, max) } };
+  };
+  EST.roadMax = 90;
+  function estimate() {
+    const s = S(), f = O.lastFix && O.lastFix(); if (!s || !f || s.demo || s.sim) return;
+    const c = f.coords, an = G.anchor && G.anchor.t > G.fixT ? G.anchor : null;
+    const sp = c.speed || (s.me && s.me.speed) || 0, hd0 = an && an.heading != null ? an.heading : c.heading != null && !isNaN(c.heading) ? c.heading : s.me && s.me.heading;
+    if (sp < 2 || hd0 == null) { if (an && G.est && G.est.confirmed) return; G.est = null; G.dr = null; compass(false); document.body.classList.remove('ow-est'); return; }
+    const t0 = an ? an.t : G.fixT, age = (now() - t0) / 1000, lat0 = an ? an.lat : c.latitude, lng0 = an ? an.lng : c.longitude;
+    // the line to follow: found once for this starting point
+    if (!G.lineFor || G.lineFor.t0 !== t0) {
+      let cs = routeLine(s), kind = 'route';
+      if (!(cs && (() => { const at = O.onLine(cs, lat0, lng0); return at && at.d < 60; })())) { cs = null; try { const L = window.Locate && Locate.lineFor && Locate.lineFor(lat0, lng0, hd0); if (L) { cs = L.cs; kind = L.kind; G.lineN = L.n || 0; } } catch (_) {} }
+      G.lineFor = { t0, cs, kind };
+    }
+    const L = G.lineFor;
+    if (!L.cs) compass(true);
+    const dr = G.dr && G.dr.t0 === t0 ? G.dr : null;
+    const r = O.reckon({ lat: lat0, lng: lng0, speed: sp, heading: hd0, acc: an ? 20 : c.accuracy || 10, age, line: L.cs, kind: L.kind, turn: !L.cs && CMP.h != null && CMP.h0 != null ? CMP.h - CMP.h0 : null, dr });
+    if (!r) return;
+    if (r.dr) G.dr = Object.assign(r.dr, { t0 });
+    const was = G.est;
+    G.est = { lat: r.lat, lng: r.lng, acc: Math.round(r.hold && was && was.hold ? Math.min(2500, was.acc + 15) : r.acc), age: Math.round((now() - G.fixT) / 1000), mode: r.mode, heading: r.heading, conf: r.conf, hold: !!r.hold, confirmed: !!an, riders: L.kind === 'group' ? G.lineN || 0 : 0 };
+    if (r.hold) compass(false);
+    document.body.classList.add('ow-est'); document.body.dataset.owConf = r.conf;
+    try { s.map && s.map.setPosition(r.lat, r.lng, r.heading, { trail: false }); } catch (_) {}
     accHalo();
+    try { window.Locate && Locate.note && Locate.note('est', G.est); } catch (_) {}
   }
-  // past what can honestly be guessed: the marker stays where the estimate ended, and the chip says the app is searching
-  function hold() { if (G.est) { G.est.hold = true; G.est.age = Math.round((now() - G.fixT) / 1000); G.est.acc = Math.min(2500, G.est.acc + 15); accHalo(); } compass(false); }
+  /* "I AM HERE": the rider points at where they are. The estimate starts again from there. People tap a moment after
+     they pass the spot, so while moving the point is taken as where they were REACT_MS ago and the estimate has
+     already carried on from it by the time it is drawn. */
+  O.REACT_MS = 1000;
+  O.confirm = (lat, lng, o) => {
+    if (G.state !== 'lost' || lat == null || lng == null) return false;
+    const s = S(), f = O.lastFix && O.lastFix(), sp = (f && f.coords.speed) || (s && s.me && s.me.speed) || 0;
+    G.anchor = { lat, lng, t: now() - (sp >= 2 ? O.REACT_MS : 0), heading: o && o.heading != null ? o.heading : G.est ? G.est.heading : null, by: (o && o.by) || 'rider' };
+    G.dr = null; G.lineFor = null; G.confirms = (G.confirms || 0) + 1;
+    if (sp < 2) { G.est = { lat, lng, acc: 20, age: Math.round((now() - G.fixT) / 1000), mode: 'confirmed', heading: G.anchor.heading, conf: 'high', hold: false, confirmed: true }; document.body.classList.add('ow-est'); document.body.dataset.owConf = 'high'; try { s.map && s.map.setPosition(lat, lng, G.anchor.heading || 0, { trail: false }); } catch (_) {} accHalo(); }
+    else estimate();
+    try { window.Locate && Locate.note && Locate.note('confirm', G.anchor); } catch (_) {}
+    paint(); return true;
+  };
 
   /* feedback: GPS stalls make the watchdog check sooner on this phone; a long clean run lets it relax */
   function feedback(sys, it) {
@@ -256,25 +287,40 @@
 
   /* ---------------- position sharing: one queue ---------------- */
   const Q = O.sync = { pending: null, inflight: false, rtt: null, fails: 0, nextAt: 0, sent: 0, lastOk: 0, gap: 0, timer: 0, maxInflight: 0, inflightN: 0 };
-  /* the path ridden with no signal: positions that could not be sent are kept on the phone (thinned: one every 30 m or
-     20 s, 280 at most, the last 2 hours), and go up with the first position that gets through, so the group sees
+  /* the path ridden with no signal: positions that could not be sent are kept on the phone (200 at most, the last 2 hours; see SQUISH below), and go up with the first position that gets through, so the group sees
      where the rider went and not only where they came back. A hidden position (sharing off) clears it. */
   const T = O.trail = Object.assign({ ride: null, pts: [] }, ls.get('owTrail', {}));
   const hiddenRow = (r) => !r || r.accuracy_m === -1 || r.lat == null || (r.lat === 0 && r.lng === 0);
   const linkDown = () => navigator.onLine === false || Q.fails >= 1;
   let trailSaveT = 0;
   const saveTrail = (force) => { if (force || now() - trailSaveT > 5000) { trailSaveT = now(); ls.set('owTrail', T.pts.length ? { ride: T.ride, pts: T.pts } : null); } };
+  /* Which points to keep: SQUISH (Muckell et al.). The buffer holds 200 points; when it is full the point that matters
+     least to the SHAPE AND TIMING of the path is dropped: the one closest to where a rider going steadily between its
+     two neighbours would have been at that moment (synchronised distance). What a dropped point was worth is carried
+     to its neighbours, so a bend is not eaten away a little at a time. Straights thin out; corners stay. */
+  const TRAIL_MAX = 200; T.pi = [];
+  const sed = (a, b, c) => { const f = c[2] > a[2] ? (b[2] - a[2]) / (c[2] - a[2]) : 0, la = a[0] + (c[0] - a[0]) * f, ln = a[1] + (c[1] - a[1]) * f; return Math.hypot((b[0] - la) * 110540, (b[1] - ln) * 111320 * Math.cos(b[0] * D2R)); };
+  function squish() {
+    const P = T.pts, pi = T.pi; while (pi.length < P.length) pi.push(0);
+    while (P.length > TRAIL_MAX) {
+      let k = -1, best = Infinity;
+      for (let i = 1; i < P.length - 1; i++) { const v = pi[i] + sed(P[i - 1], P[i], P[i + 1]); if (v < best) { best = v; k = i; } }
+      if (k < 0) break;
+      pi[k - 1] += best; pi[k + 1] += best; P.splice(k, 1); pi.splice(k, 1);
+    }
+  }
   function keepPoint(row) {
     if (!row || hiddenRow(row) || !row.ride_id) return;
-    if (T.ride !== row.ride_id) { T.ride = row.ride_id; T.pts = []; }
+    if (T.ride !== row.ride_id) { T.ride = row.ride_id; T.pts = []; T.pi = []; }
     const t = Math.round((Date.parse(row.recorded_at || '') || now()) / 1000), last = T.pts[T.pts.length - 1];
-    if (last) { const dy = (row.lat - last[0]) * 110540, dx = (row.lng - last[1]) * 111320 * Math.cos(row.lat * D2R); if (t <= last[2] || (Math.hypot(dx, dy) < 30 && t - last[2] < 20)) return; }
-    T.pts.push([+(+row.lat).toFixed(5), +(+row.lng).toFixed(5), t]);
-    while (T.pts.length && t - T.pts[0][2] > 7200) T.pts.shift();
-    if (T.pts.length > 280) T.pts = T.pts.filter((_, i) => i % 2 === 0 || i === T.pts.length - 1);   // a long gap: every other point
+    if (last) { const dy = (row.lat - last[0]) * 110540, dx = (row.lng - last[1]) * 111320 * Math.cos(row.lat * D2R); if (t <= last[2] || (Math.hypot(dx, dy) < 10 && t - last[2] < 20)) return; }
+    T.pts.push([+(+row.lat).toFixed(5), +(+row.lng).toFixed(5), t]); T.pi.push(0);
+    while (T.pts.length && t - T.pts[0][2] > 7200) { T.pts.shift(); T.pi.shift(); }
+    squish();
     saveTrail();
   }
-  const dropTrail = () => { T.pts = []; saveTrail(true); };
+  O.keep = keepPoint;
+  const dropTrail = () => { T.pts = []; T.pi = []; saveTrail(true); };
   O.sendPosition = (row) => new Promise((res) => {
     const hide = hiddenRow(row);
     if (Q.pending) { if (!hide && linkDown()) keepPoint(Q.pending.row); Q.pending.res({ error: null, superseded: true }); }   // only the newest position is sent; the ones it replaces while the link is down are kept for the trail
@@ -299,7 +345,7 @@
       Q.rtt = Q.rtt == null ? rtt : Math.round(Q.rtt * 0.7 + rtt * 0.3); Q.fails = 0; Q.lastOk = now(); Q.sent++;
       Q.gap = Q.rtt > 1200 ? Math.min(10000, Math.round(Q.rtt * 2)) : 0;   // a slow link gets fewer, not more, requests
       Q.nextAt = now() + Q.gap; job.res({ error: null });
-      if (sentN) { Q.trailsSent = (Q.trailsSent || 0) + 1; Q.lastTrail = sentN; T.pts = T.pts.slice(sentN); saveTrail(true); }
+      if (sentN) { Q.trailsSent = (Q.trailsSent || 0) + 1; Q.lastTrail = sentN; T.pts = T.pts.slice(sentN); T.pi = T.pi.slice(sentN); saveTrail(true); }
       if (openInc.sync) resolve('sync', 'sent after ' + Math.round((now() - openInc.sync.start) / 1000) + ' s');
       if (Q.gap && !openInc.slow) incident('slow', 'slow', 'Uploads take ' + (Q.rtt / 1000).toFixed(1) + ' s');
       if (!Q.gap && openInc.slow) resolve('slow', 'link fast again');
@@ -459,7 +505,8 @@
   O.statuses = () => {
     const s = S(), inRide = !!(s && s.ride && !s.demo && !s.solo), off = navigator.onLine === false, out = [];
     if (G.state === 'denied') out.push({ lvl: 'bad', t: 'LOCATION OFF · TAP TO FIX' });
-    if (G.state === 'lost') out.push({ lvl: 'bad', t: G.est && !G.est.hold ? 'GPS LOST · ESTIMATING' + (G.est.mode === 'route' ? ' ALONG ROUTE' : '') + ' (' + G.est.age + ' s)' : G.est ? 'GPS LOST · LAST ESTIMATE ' + G.est.age + ' S AGO' : 'GPS LOST · SEARCHING' });
+    if (G.state === 'lost') { const how = { route: ' ALONG ROUTE', group: ' ALONG THE GROUP’S PATH', road: ' ALONG THE ROAD', confirmed: ' FROM YOUR CONFIRMED SPOT' };
+      out.push({ lvl: 'bad', t: G.est && !G.est.hold ? 'GPS LOST · ESTIMATING' + (how[G.est.mode] || '') + ' (' + G.est.age + ' s)' : G.est ? 'GPS LOST · LAST ESTIMATE ' + G.est.age + ' S AGO' : 'GPS LOST · SEARCHING' }); }
     if (off) out.push({ lvl: 'warn', t: inRide ? 'NO SIGNAL · POSITION SENDS WHEN BACK' : 'NO SIGNAL · SAVED MAP AREAS ONLY' });
     if (!off && inRide && openInc.sync) out.push({ lvl: 'warn', t: 'CAN’T SHARE POSITION · RETRYING' });
     if (!off && inRide && L.poll) out.push({ lvl: 'warn', t: 'LIVE LINK DOWN · UPDATING EVERY ' + Math.round(O.tune.pollMs / 1000) + ' s' });

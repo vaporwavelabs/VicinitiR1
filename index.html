@@ -643,6 +643,9 @@
       <label class="check"><input id="st-wake" type="checkbox" checked> KEEP SCREEN ON DURING RIDE</label>
       <button class="key wide ghost" id="st-forget" type="button">DELETE MY LOCATION HISTORY</button>
       <p class="dim">Your positions are shared only with riders on the same ride, while it is on. They are deleted a day after a ride ends; this deletes them now.</p>
+      <label class="check"><input id="st-diag" type="checkbox"> RECORD POSITION DIAGNOSTICS <b id="st-diag-n" class="lc-note"></b></label>
+      <p class="dim">Keeps this phone’s raw GPS readings and position estimates so they can be studied to improve tracking in tunnels and canyons. Stays on this phone: nothing is sent unless you save the file and share it yourself.</p>
+      <div class="keys grid2"><button class="key" id="st-diag-save" type="button">SAVE DIAGNOSTICS FILE</button><button class="key ghost" id="st-diag-clear" type="button">CLEAR</button></div>
       <label class="check"><input id="st-saver" type="checkbox"> BATTERY SAVER <b id="st-saver-note" class="sv-note"></b></label>
       <p class="dim">A plain map that is lighter on the battery and runs cooler: no 3D buildings, hill shading, sky or extra detail. Comes on by itself at 20% battery where the phone reports it (Android).</p>
       <label class="check"><input id="st-lite" type="checkbox" checked> LIGHTER MAP AT SPEED</label>
@@ -718,5 +721,6 @@
 <script src="js/detail.js"></script>
 <script src="js/track.js"></script>
 <script src="js/saver.js"></script>
+<script src="js/locate.js"></script>
 </body>
 </html>

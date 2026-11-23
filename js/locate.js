@@ -1,0 +1,203 @@
+/* ===== RIDANZA positioning help: the group's path, the road from the map, confirm where you are, diagnostics =====
+   When the GPS is lost the rider's marker is estimated (js/overwatch.js). This module gives that estimate more to go on.
+
+   THE GROUP'S PATH (Locate.crowd)  Every position every rider on the ride reports is pooled on this phone into the
+       path each of them actually rode (their live positions, and the paths they send after a gap in signal), with
+       the rider's own track. A rider who loses GPS further back is then moved along the path the riders ahead really
+       took, bends, pace and all, even where no route was planned. How many riders passed that way is counted: more
+       riders, more trust. It lasts for the ride, stays on the phones of that ride, and is never stored on a server.
+   THE ROAD FROM THE MAP           With no route and nobody ahead, the road the rider was on is read from the map's
+       own road lines and followed, straight on through junctions.
+   CONFIRM WHERE YOU ARE           When the app is not sure (nothing to follow, or it has guessed for too long) it
+       asks. One tap opens the map with a crosshair: move the map under it, I'M HERE. The spot is pulled onto the
+       nearest road or the group's path (within 80 m), and the estimate starts again from there.
+   DIAGNOSTICS                     Settings › RECORD POSITION DIAGNOSTICS keeps the raw GPS fixes, estimates and
+       confirmations of this phone (the last 6,000 entries) so they can be saved as a file and replayed to tune the
+       estimate (tests/replay.js). Nothing is sent anywhere; the rider saves and shares the file. */
+(function () {
+  'use strict';
+  const V = window.__V, O = window.Overwatch; if (!V || !V.S || !O || window.Locate) return;
+  const S = V.S, d = document, D2R = Math.PI / 180;
+  const toast = (t, ms) => { try { V.toast(t, ms); } catch (_) {} };
+  const ls = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+  const dist = (a, b) => Math.hypot((a[1] - b[1]) * 110540, (a[0] - b[0]) * 111320 * Math.cos(a[1] * D2R));
+  const brg = (a, b) => (Math.atan2((b[0] - a[0]) * Math.cos(a[1] * D2R) * 111320, (b[1] - a[1]) * 110540) / D2R + 360) % 360;
+  const turn = (x, y) => Math.abs(((x - y + 540) % 360) - 180);
+  const L = window.Locate = {};
+
+  /* ---------------- the group's path ---------------- */
+  const C = L.crowd = { ride: null, paths: new Map(), MAX: 500 };
+  const seenAt = (p) => p._rx || Date.parse(p.recorded_at || '') || 0;
+  function add(id, lng, lat, t) {
+    if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) return;
+    let p = C.paths.get(id); if (!p) C.paths.set(id, p = []);
+    const last = p[p.length - 1];
+    if (last) { if (t <= last[2]) return; const m = dist(last, [lng, lat]); if (m < 20) return; if (m > 3000) p.length = 0; }   // a jump of miles is a new stretch, not a line across the map
+    p.push([lng, lat, t]); if (p.length > C.MAX) p.splice(0, p.length - C.MAX);
+  }
+  C.collect = () => {
+    const r = S.ride; if (!r || S.demo || S.sim || !S.user) { if (C.ride) { C.ride = null; C.paths.clear(); } return; }
+    if (C.ride !== r.id) { C.ride = r.id; C.paths.clear(); C.trails = new Set(); }
+    const now = Date.now();
+    for (const [id, p] of S.positions) {
+      if (!p || p.lat == null || id === S.user.id) continue;
+      // a path sent after a gap in signal: its points first, in their own time
+      if (Array.isArray(p.trail) && p.trail.length > 1) { const k = id + ':' + p.trail[p.trail.length - 1][2]; if (!C.trails.has(k)) { C.trails.add(k); const old = C.paths.get(id) || [], pts = old.concat(p.trail.filter((q) => Array.isArray(q)).map((q) => [+q[1], +q[0], +q[2] * 1000])).sort((a, b) => a[2] - b[2]); C.paths.set(id, []); for (const q of pts) add(id, q[0], q[1], q[2]); } }
+      const t = seenAt(p); if (t && now - t < 900000) add(id, +p.lng, +p.lat, t);
+    }
+    if (S.me && S.me.lat != null && O.gps.state !== 'lost') add(S.user.id, S.me.lng, S.me.lat, S.me.t || now);
+  };
+  // the group's path through a place, in the direction of travel: the longest one going that way, and how many riders rode it
+  C.lineNear = (lat, lng, hd) => {
+    let best = null, n = 0;
+    for (const [id, p] of C.paths) {
+      if (p.length < 3) continue;
+      const at = O.onLine(p, lat, lng); if (!at || at.d > 45 || turn(hd, at.brg) > 60) continue;   // paths are in riding order: only ones going the rider's way
+      n++;
+      let ahead = (1 - at.t) * dist(p[at.i], p[at.i + 1]); for (let i = at.i + 1; i < p.length - 1; i++) ahead += dist(p[i], p[i + 1]);
+      if (id === (S.user && S.user.id)) continue;   // your own track ends where you are: it counts as a rider, but is not a way forward
+      if (ahead > 80 && (!best || ahead > best.ahead)) best = { cs: p.map((q) => [q[0], q[1]]), ahead, id };
+    }
+    return best ? { cs: best.cs, kind: 'group', n, ahead: Math.round(best.ahead) } : null;
+  };
+
+  /* ---------------- the road, read from the map ---------------- */
+  // every road line the map has loaded near a place, as [lng, lat] lists (a test can put its own in Locate.roads)
+  L.roads = (lat, lng, m) => {
+    const map = S.map && S.map.map, out = []; if (!map || !map.querySourceFeatures) return out;
+    let fs = []; try { fs = map.querySourceFeatures('pm', { sourceLayer: 'transportation' }); } catch (_) { return out; }
+    const dLat = m / 110540, dLng = m / (111320 * Math.cos(lat * D2R));
+    for (const f of fs) {
+      const pr = f.properties || {}; if (/^(path|track|rail|transit|ferry|pier|aerialway)$/.test(pr.class || '')) continue;
+      const g = f.geometry; if (!g) continue;
+      for (const line of g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : []) {
+        if (line.length > 1 && line.some((q) => Math.abs(q[1] - lat) < dLat && Math.abs(q[0] - lng) < dLng)) out.push(line);
+      }
+    }
+    return out;
+  };
+  // the road through a place in a direction, followed onward: at the end of each piece, the piece that carries on straightest
+  L.roadLine = (lat, lng, hd, lines) => {
+    lines = lines || L.roads(lat, lng, 2500); if (!lines.length) return null;
+    let cur = null;
+    for (const cs of lines) { const at = O.onLine(cs, lat, lng); if (!at || at.d > 35) continue; const off = turn(hd, at.brg), dir = off < 40 ? 1 : off > 140 ? -1 : 0; if (!dir) continue; if (!cur || at.d < cur.at.d) cur = { cs, at, dir }; }
+    if (!cur) return null;
+    const out = [O.along(cur.cs, cur.at, 0, 1)].map((p) => [p.lng, p.lat]); let total = 0;
+    const used = new Set();
+    for (let hop = 0; hop < 60 && total < 4000; hop++) {
+      // to the end of this piece, the way we are going
+      const { cs, at, dir } = cur; used.add(cs);
+      if (dir > 0) for (let i = at.i + 1; i < cs.length; i++) { total += dist(out[out.length - 1], cs[i]); out.push(cs[i]); }
+      else for (let i = at.i; i >= 0; i--) { total += dist(out[out.length - 1], cs[i]); out.push(cs[i]); }
+      const end = out[out.length - 1], heading = out.length > 1 ? brg(out[out.length - 2], end) : hd;
+      // the piece that carries on from here: within 12 m of the end, and the smallest change of direction (60 degrees at most)
+      let nx = null;
+      for (const c2 of lines) { if (used.has(c2)) continue; const a2 = O.onLine(c2, end[1], end[0]); if (!a2 || a2.d > 12) continue;
+        for (const dr of [1, -1]) { const room = dr > 0 ? a2.i < c2.length - 1 && !(a2.i === c2.length - 2 && a2.t > 0.98) : a2.i > 0 || a2.t > 0.02; if (!room) continue;
+          const b2 = (a2.brg + (dr < 0 ? 180 : 0)) % 360, tn = turn(heading, b2); if (tn <= 60 && (!nx || tn < nx.tn)) nx = { cs: c2, at: a2, dir: dr, tn }; } }
+      if (!nx) break; cur = nx;
+    }
+    return out.length > 1 && total > 60 ? { cs: out, kind: 'road', len: Math.round(total) } : null;
+  };
+  // what the estimate should follow from a place (js/overwatch.js asks once per GPS loss): the group's path, else the road
+  L.lineFor = (lat, lng, hd) => { try { C.collect(); } catch (_) {} return C.lineNear(lat, lng, hd) || L.roadLine(lat, lng, hd); };
+  // pull a point the rider chose onto the nearest road or group path within 80 m
+  L.snap = (lat, lng) => {
+    let best = null;
+    const tryLine = (cs, kind) => { const at = O.onLine(cs, lat, lng); if (at && at.d <= 80 && (!best || at.d < best.d)) { const p = O.along(cs, at, 0, 1); best = { lat: p.lat, lng: p.lng, d: at.d, kind, brg: at.brg }; } };
+    for (const p of C.paths.values()) if (p.length > 1) tryLine(p, 'group');
+    const rt = S.nav && S.nav.rt && S.nav.rt.geometry && S.nav.rt.geometry.coordinates; if (rt && rt.length > 1) tryLine(rt, 'route');
+    for (const cs of L.roads(lat, lng, 300)) tryLine(cs, 'road');
+    return best;
+  };
+
+  /* ---------------- confirm where you are ---------------- */
+  let pill = null, bar = null, cross = null, mode = false;
+  function ui() {
+    if (pill) return;
+    pill = d.createElement('button'); pill.type = 'button'; pill.id = 'lc-ask'; pill.hidden = true;
+    pill.innerHTML = '<span aria-hidden="true">📍</span><b>NOT SURE WHERE YOU ARE</b><small>TAP TO CONFIRM</small>';
+    pill.setAttribute('aria-label', 'The app is not sure where you are. Tap to confirm your position on the map');
+    pill.onclick = () => L.ask(true);
+    cross = d.createElement('div'); cross.id = 'lc-cross'; cross.hidden = true; cross.setAttribute('aria-hidden', 'true');
+    bar = d.createElement('div'); bar.id = 'lc-bar'; bar.hidden = true; bar.setAttribute('role', 'dialog'); bar.setAttribute('aria-label', 'Confirm where you are');
+    bar.innerHTML = '<p>Move the map so the cross is where you are.</p><div><button type="button" id="lc-no">CANCEL</button><button type="button" id="lc-yes">I’M HERE</button></div>';
+    (d.getElementById('device') || d.body).append(pill, cross, bar);
+    bar.querySelector('#lc-no').onclick = () => L.ask(false);
+    bar.querySelector('#lc-yes').onclick = () => { const m = S.map && S.map.map; if (!m) return L.ask(false); const c = m.getCenter(); L.here(c.lat, c.lng); };
+  }
+  L.ask = (on) => {
+    ui(); const m = S.map && S.map.map; mode = !!on && !!m && O.gps.state === 'lost';
+    bar.hidden = cross.hidden = !mode; d.body.classList.toggle('lc-on', mode);
+    if (mode) { pill.hidden = true; try { S.camFree = true; V.setFollowUI && V.setFollowUI(false); const e = O.gps.est, f = O.lastFix && O.lastFix(), at = e ? [e.lng, e.lat] : f ? [f.coords.longitude, f.coords.latitude] : null; if (at) m.easeTo({ center: at, zoom: Math.max(m.getZoom(), 16), pitch: 0, bearing: 0, duration: 400 }); } catch (_) {} }
+    else { try { S.camFree = false; V.setFollowUI && V.setFollowUI(true); V.applyCam && V.applyCam(true); } catch (_) {} }
+  };
+  L.here = (lat, lng) => {
+    const sn = L.snap(lat, lng), p = sn || { lat, lng };
+    const ok = O.confirm(p.lat, p.lng, { by: sn ? sn.kind : 'map' });
+    L.ask(false);
+    if (ok) toast(sn ? '📍 Got it. Placed on the ' + (sn.kind === 'group' ? 'group’s path' : sn.kind) + ', ' + Math.round(sn.d) + ' m from where you pointed.' : '📍 Got it. Estimating from there.', 3500);
+    else toast('GPS is back: no need to confirm.', 2500);
+    return ok;
+  };
+  // ask when the app is not sure: nothing to follow, or it has stopped guessing. Not while confirming, and at most once a minute.
+  let askedAt = 0;
+  function watch() {
+    ui();
+    const g = O.gps, e = g.est, lost = g.state === 'lost', inUse = !!(S.ride || S.solo || S.nav) && !S.demo && !S.sim;
+    if (!lost && mode) L.ask(false);
+    const want = lost && inUse && !mode && (!e || e.conf === 'low' || e.hold);
+    if (want && pill.hidden && Date.now() - askedAt > 60000) { askedAt = Date.now(); pill.hidden = false; note('ask', { conf: e ? e.conf : 'none' }); }
+    if (!want && !pill.hidden) pill.hidden = true;
+  }
+
+  /* ---------------- diagnostics ---------------- */
+  const DG = L.diag = { on: false, log: [], MAX: 6000 };
+  const diagOn = () => { const el = d.getElementById('st-diag'); return el ? el.checked : ls('st-diag') === '1'; };
+  const r5 = (x) => (x == null || isNaN(x) ? null : +(+x).toFixed(5)), r1 = (x) => (x == null || isNaN(x) ? null : +(+x).toFixed(1));
+  function note(kind, o) {
+    if (!DG.on) return; const t = Date.now(); let e = null;
+    if (kind === 'fix') e = ['f', t, r5(o.lat), r5(o.lng), r1(o.acc), r1(o.speed), r1(o.heading), o.src || ''];
+    else if (kind === 'est') { const last = DG.log[DG.log.length - 1]; if (last && last[0] === 'e' && t - last[1] < 900) return; e = ['e', t, r5(o.lat), r5(o.lng), r1(o.acc), o.mode, o.conf, o.hold ? 1 : 0]; }
+    else if (kind === 'confirm') e = ['c', t, r5(o.lat), r5(o.lng), o.by || ''];
+    else e = [kind[0] === 'a' ? 'a' : 'x', t, JSON.stringify(o || {}).slice(0, 80)];
+    DG.log.push(e); if (DG.log.length > DG.MAX) DG.log.splice(0, DG.log.length - DG.MAX);
+  }
+  L.note = note;
+  let lastTrace = 0;
+  function pullFixes() {   // the raw fixes, as the phone gave them (js/overwatch.js keeps the latest 30)
+    if (!DG.on) return; const tr = O.trace || [], f = O.lastFix && O.lastFix();
+    for (const x of tr) if (x.t > lastTrace) { lastTrace = x.t; const cur = f && Math.abs(f.coords.latitude - x.lat) < 1e-4 ? f.coords : null; DG.log.push(['f', x.t, x.lat, x.lng, x.acc, cur ? r1(cur.speed) : null, cur ? r1(cur.heading) : null, x.src + (x.used ? '' : ':dropped')]); }
+    if (DG.log.length > DG.MAX) DG.log.splice(0, DG.log.length - DG.MAX);
+  }
+  DG.file = () => ({ app: 'ridanza', kind: 'position-diagnostics', v: 1, made: new Date().toISOString(), ua: navigator.userAgent, note: 'f = GPS fix [t, lat, lng, accuracy m, speed m/s, heading, source]; e = estimate [t, lat, lng, accuracy, mode, confidence, held]; c = confirmed by the rider; a = asked', log: DG.log.slice() });
+  DG.save = async () => {
+    if (!DG.log.length) return toast('Nothing recorded yet. Turn it on, then ride.', 3000);
+    const name = 'ridanza-position-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json', blob = new Blob([JSON.stringify(DG.file())], { type: 'application/json' });
+    try { const file = new File([blob], name, { type: 'application/json' }); if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Ridanza position diagnostics' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = d.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; d.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    toast('Saved ' + name, 3000);
+  };
+  function paintDiag() { const el = d.getElementById('st-diag-n'); if (el) { const t = DG.on || DG.log.length ? DG.log.length + ' ENTRIES' : ''; if (el.textContent !== t) el.textContent = t; } }
+  d.addEventListener('change', (e) => { if (e.target && e.target.id === 'st-diag') { DG.on = diagOn(); if (DG.on) { lastTrace = Date.now(); toast('Recording position diagnostics on this phone. Nothing is sent anywhere.', 3500); } paintDiag(); } });
+  d.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#st-diag-save, #st-diag-clear'); if (!b) return; if (b.id === 'st-diag-save') DG.save(); else { DG.log.length = 0; paintDiag(); toast('Diagnostics cleared.', 2000); } });
+
+  /* Replay (tests/replay.js, or the console): run the estimator over a recorded file with a stretch of its GPS fixes
+     withheld, and say how far the estimate was from the fixes it did not see. */
+  L.replay = (file, fromS, toS, opt) => {
+    const fx = (file.log || file).filter((e) => e[0] === 'f' && !/dropped/.test(e[7] || '') && e[2] != null).map((e) => ({ t: e[1], lat: e[2], lng: e[3], acc: e[4], speed: e[5], heading: e[6] }));
+    if (fx.length < 3) return null;
+    const t0 = fx[0].t + fromS * 1000, t1 = fx[0].t + toS * 1000, before = fx.filter((f) => f.t <= t0), held = fx.filter((f) => f.t > t0 && f.t <= t1); if (!before.length || !held.length) return null;
+    const a = before[before.length - 1], prev = before[before.length - 2];
+    const speed = a.speed != null ? a.speed : prev ? dist([prev.lng, prev.lat], [a.lng, a.lat]) / Math.max(0.5, (a.t - prev.t) / 1000) : 0;
+    const heading = a.heading != null ? a.heading : prev ? brg([prev.lng, prev.lat], [a.lng, a.lat]) : null;
+    const line = opt && opt.line ? { cs: opt.line, kind: opt.kind || 'route' } : opt && opt.lines ? L.roadLine(a.lat, a.lng, heading, opt.lines) : null;
+    const errs = []; let dr = null;
+    for (const f of held) { const r = O.reckon({ lat: a.lat, lng: a.lng, speed, heading, acc: a.acc, age: (f.t - a.t) / 1000, line: line && line.cs, kind: line && line.kind, dr }); if (!r) break; if (r.dr) dr = r.dr; errs.push({ age: Math.round((f.t - a.t) / 1000), err: Math.round(dist([r.lng, r.lat], [f.lng, f.lat])), acc: Math.round(r.acc), conf: r.conf, hold: !!r.hold }); }
+    const es = errs.map((e) => e.err).sort((x, y) => x - y);
+    return { mode: line ? line.kind : 'line', speed: +speed.toFixed(1), n: errs.length, median: es[Math.floor(es.length / 2)], worst: es[es.length - 1], inside: errs.filter((e) => e.err <= e.acc).length, errs };
+  };
+
+  DG.on = diagOn();
+  setInterval(() => { if (d.visibilityState !== 'visible') return; try { C.collect(); } catch (_) {} try { watch(); } catch (_) {} try { pullFixes(); paintDiag(); } catch (_) {} }, 2000);
+})();
