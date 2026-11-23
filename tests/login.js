@@ -34,6 +34,8 @@ const path = require('path');
   await pg.screenshot({ path: path.join(__dirname, 'shots') + '/login-welcome.png' });
   await pg.click('#btn-login'); await pg.waitForTimeout(400);
   check('empty form: asks for the email, no request sent', /email/i.test(await txt('#li-err')), await txt('#li-err'));
+  // the server's answer to a wrong password, mocked: nothing is sent to the real sign-in service (which now also asks for the bot check)
+  await ctx.route('**/auth/v1/token**', (r) => r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }) }));
   await pg.fill('#li-email', 'nobody-test@example.com'); await pg.fill('#li-pass', 'wrong-password-123');
   await pg.keyboard.press('Enter'); await pg.waitForTimeout(4000);
   const wrong = await txt('#li-err');
