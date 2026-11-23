@@ -39,13 +39,13 @@
   const first = (id) => { try { return String(V.nameOf(id) || 'Rider').split(' ')[0]; } catch (_) { return 'Rider'; } };
 
   /* ---------- the pack ---------- */
-  const LANGS = { filipino: 'FILIPINO', spanish: 'ESPAÑOL', english: 'ENGLISH' };
+  const LANGS = { spanish: 'ESPAÑOL', english: 'ENGLISH' };   // (Filipino was taken out 2026-11-23; a phone that had it goes to English)
   const STATIC = ['sos', 'medical', 'rider_down', 'traffic', 'hazard', 'roll_call', 'in_vicinity', 'new_rider', 'rider_left', 'spearhead', 'gatekeeper', 'following',
     'ride_started', 'ride_paused', 'ride_resumed', 'battery_50', 'battery_low', 'battery_20', 'battery_10', 'ride_complete_1', 'ride_complete_2', 'ride_complete_3'];
   const TEMPLATES = ['turn_left', 'turn_right', 'continue_straight', 'lead_distance', 'group_radius', 'drifting'];
   const FT = [100, 250, 300, 500, 1000, 1500, 2500];
   const KEYS = STATIC.concat(...TEMPLATES.map((b) => FT.map((d) => b + '_' + d + 'ft')));
-  const CACHE = 'viciniti-audio-v3';
+  const CACHE = 'viciniti-audio-v4';
   // 4 = SOS / medical / rider down (cuts everything off, the crash countdown too), 3 = crash countdown (js/safety.js),
   // 2 = alert, 1 = everything else, 0 = can wait. 3 and up are emergencies: always heard, MUTE cannot stop them.
   const PRIO = { sos: 4, medical: 4, rider_down: 4, hazard: 2, traffic: 2, roll_call: 2, rider_left: 2, battery_20: 2, battery_10: 2, drifting: 2, out_of_formation: 2, wave_hold: 2, ride_complete_1: 0, ride_complete_2: 0, ride_complete_3: 0 };
@@ -56,14 +56,15 @@
   const url = (k, l) => new URL((P.PACKS && P.PACKS[l] && l !== 'standard' ? 'audio/' + l + '/' + k : 'audio/' + (l || P.lang) + '/viciniti_' + k) + '.mp3', location.href).href;
   /* WHO SPEAKS. Each voice is one Piper voice model; the speech service makes any line in it.
      model: the name api/tts.py knows it by. Standard has one per language (the voices its recordings were made with). */
-  const STD_MODEL = { filipino: 'newstts', spanish: 'sharvard', english: 'lessac' };
+  const STD_MODEL = { spanish: 'sharvard', english: 'lessac' };
   const TTS_AT = { norman: 'api/tts', kusal: 'api/tts', lessac: 'api/tts2', newstts: 'api/tts2', sharvard: 'api/tts3', carrie: 'api/tts3', luanne: 'api/tts4', yelena: 'api/tts4', ryan: 'api/tts5' };   // five models do not fit in one function
   // levels: a pack's intensities, mildest first (one level: no intensity picker). level: the default.
   // explicit: the pack has 18+ lines (intensity 'explicit', from audio/<id>/explicit.json), off until the rider confirms 18+.
   const PACKS = P.PACKS = {
-    standard: { label: 'STANDARD', name: 'Standard', desc: 'Recorded lines in Filipino, Español or English. The same voice says street and rider names.' },
+    standard: { label: 'STANDARD', name: 'Standard', desc: 'Recorded lines in Español or English. The same voice says street and rider names.' },
     genz: { label: 'GEN Z (ENGLISH)', name: 'Gen Z', levels: ['mild', 'medium', 'brainrot'], level: 'medium', model: 'kusal', desc: 'One voice for everything, street names included.' },   // voice en_US-kusal-medium
     gthang: { label: 'G-THANG (ENGLISH)', name: 'G-Thang', levels: ['hard'], explicit: true, model: 'norman', desc: 'One voice for everything, street names included.' },   // voice en_US-norman-medium
+    gthangf: { label: 'G-THANG · HER (ENGLISH)', name: 'G-Thang Her', levels: ['hard'], explicit: true, model: 'carrie', desc: 'The G-Thang lines in a woman’s voice. One voice for everything, street names included.' },   // voice en_US-hfc_female-medium
     // plain: an English voice with no recordings of its own; every line is made in that voice by the speech service
     carrie: { label: 'CARRIE (ENGLISH)', name: 'Carrie', plain: true, model: 'carrie', desc: 'Female, American: bright and crisp. One voice for everything.' },   // en_US-hfc_female-medium
     luanne: { label: 'LUANNE (ENGLISH)', name: 'Luanne', plain: true, model: 'luanne', desc: 'Female, Scottish: light and gentle. One voice for everything.' },   // en_GB-alba-medium
@@ -597,20 +598,27 @@
   const fits = (r, x) => !r.skip && (!r.dir || r.dir === x.dir) && r.dir !== 'both' &&
     (!r.ft || (x.ft != null && Math.abs(x.ft - r.ft) <= Math.max(75, r.ft * 0.3))) &&
     (r.when !== 'now' || (x.ft != null && x.ft <= 600)) && (r.when !== 'soon' || (x.ft != null && x.ft <= 2640));
-  // the packs' rotation: filter by intensity and fit, never one of the last 3 of the category (the last 5 when it can),
-  // start over when all were heard lately, and the mildest on the first use of a trip (random within the max after that)
+  /* NO REPEATS. A log of the last 4 pack lines said (P.phrases, newest last), whatever their kind. A line is never
+     picked while it is in the log, nor one that shares a sentence with a line in the log ("Keep it clean." twice in a
+     row is a repeat too). When every fitting line is ruled out, the plain instruction is said instead (null).
+     Among the lines left: one not heard lately in its own category first, and the mildest on the first use of a trip. */
+  P.phrases = [];
+  const sents = (t) => String(t || '').toLowerCase().replace(/[’']/g, '').split(/[.!?…]+/).map((x) => x.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
   P.packPick = (cat, x = {}, id = P.pack) => {
     const st = ps(id), rows = st.man && st.man.categories[cat]; if (!rows) return null;
     // explicit lines: only with the 18+ switch on, and never the first line of its kind on a trip
     const L = levels(id), xo = P.explicitOn(id), lv = (r) => (r.explicit || r.intensity === 'explicit' ? L.length : r.intensity ? L.indexOf(r.intensity) : 0), max = L.indexOf(P.levelOf(id));
     const c = rows.filter((r) => ((r.explicit || r.intensity === 'explicit') ? xo : lv(r) >= 0 && lv(r) <= max) && fits(r, x)); if (!c.length) return null;
+    const said = new Set(P.phrases.map((q) => q.text.toLowerCase())), saidS = new Set([].concat(...P.phrases.map((q) => sents(q.text))));
+    let free = c.filter((r) => !said.has(String(r.text).toLowerCase()) && !sents(r.text).some((t) => saidS.has(t)));
+    if (!free.length) free = c.filter((r) => !said.has(String(r.text).toLowerCase()));
+    if (!free.length) return null;   // all of them were among the last 4: the plain line, in the same voice
     const h = st.hist[cat] || (st.hist[cat] = []);
-    let free = c.filter((r) => !h.slice(-3).includes(r.file));
-    if (!free.length) { const last = h[h.length - 1]; h.length = 0; free = c.length > 1 ? c.filter((r) => r.file !== last) : c; }
     const fresh = free.filter((r) => !h.includes(r.file)); if (fresh.length) free = fresh;
     if (!st.used[cat]) { const lo = Math.min(...free.map(lv)); free = free.filter((r) => lv(r) === lo); }
     const r = free[Math.floor(Math.random() * free.length)];
     st.used[cat] = 1; h.push(r.file); if (h.length > 5) h.shift();
+    P.phrases.push({ text: r.text, file: r.file, pack: id, cat, at: Date.now() }); if (P.phrases.length > 4) P.phrases.shift();
     return r;
   };
   // would the pack have a line of its own for this? (asks without touching the rotation)

@@ -112,7 +112,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   await pg.waitForFunction(() => __said.some((s) => /en formación/.test(s)), null, { timeout: 10000 }).catch(() => {});
   const back = await pg.evaluate(() => __said.slice());
   check('back inside the leader’s radius: "Estás en formación. Buen ritmo."', back.includes('Estás en formación. Buen ritmo.'), back);
-  check('English and Filipino lines too', await pg.evaluate(() => { const out = []; for (const l of ['english', 'filipino']) { Piper.setLang(l); out.push(Piper.line('in_formation'), Piper.line('out_of_formation')); } Piper.setLang('spanish'); return out.join('|') === 'You’re in formation. Good pace.|You’re out of formation. Close the gap.|Nasa formation ka. Maganda ang takbo mo.|Wala ka sa formation. Habulin mo ang grupo.'; }));
+  check('English lines too', await pg.evaluate(() => { const out = []; for (const l of ['english']) { Piper.setLang(l); out.push(Piper.line('in_formation'), Piper.line('out_of_formation')); } Piper.setLang('spanish'); return out.join('|') === 'You’re in formation. Good pace.|You’re out of formation. Close the gap.'; }));
   check('no page errors (rider)', errs.length === 0, errs); await ctx.close();
 
   /* ================= 4. a small ride rolls out together, as before ================= */

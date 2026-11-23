@@ -12,7 +12,7 @@ const ROOT = path.join(__dirname, '..');
 const pick = (pack, lang = 'english') => async (ctx) => { await ctx.addInitScript(([p, l]) => { try { if (!localStorage.getItem('t-set')) { localStorage.setItem('t-set', '1'); if (p) localStorage.setItem('voicePack', p); if (l) localStorage.setItem('voiceLang', l); localStorage.setItem('crashDetect', '0'); } } catch (_) {} }, [pack, lang]); };
 // record who says what: a recording (which voice), a line made in the chosen voice, the phone's own voice (must never happen), a chime
 const EARS = () => { window.__h = []; window.__c = [];
-  const lp = Piper.log.push.bind(Piper.log); Piper.log.push = (k) => { window.__h.push((/^(genz|gthang)\//.test(k) ? 'pack:' : /^standard:/.test(k) ? 'lastresort:' : 'standard:') + k.replace(/^standard:/, '')); return lp(k); };
+  const lp = Piper.log.push.bind(Piper.log); Piper.log.push = (k) => { window.__h.push((/^(genz|gthangf?)\//.test(k) ? 'pack:' : /^standard:/.test(k) ? 'lastresort:' : 'standard:') + k.replace(/^standard:/, '')); return lp(k); };
   const sp = Piper.said.push.bind(Piper.said); Piper.said.push = (k) => { window.__h.push('made:' + k); return sp(k); };
   if (window.speechSynthesis) { try { speechSynthesis.speak = (u) => { window.__h.push('phone:' + (u && u.text)); }; } catch (_) {} try { Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: function (t) { window.__h.push('phone:' + t); this.text = t; } }); } catch (_) {} }
   const sf = Voice.sfx; Voice.sfx = (n) => { window.__c.push(n); return sf(n); }; };
@@ -49,7 +49,7 @@ const noPhone = (h) => !h.some((x) => /^phone:/.test(x));
   const drive = (seq, step, next) => E(DRIVE, [seq, step, next]);
   await E(EARS); await E(RIDE); await pg.waitForTimeout(3500);
   const ui = await E(() => ({ packs: Object.keys(Piper.PACKS), btns: [...document.querySelectorAll('#st-vpack button')].map((x) => x.dataset.p), style: !!document.querySelector('#st-vstyle'), wc: !!document.querySelector('#st-wcv'), speakIsPiper: typeof Voice.speak === 'function' && !('style' in Voice) }));
-  check('Settings offers Piper voices only: STANDARD, GEN Z, G-THANG, CARRIE, LUANNE, PATHFINDER, YELENA. No PHONE VOICE, no voice styles', ui.packs.join() === 'standard,genz,gthang,carrie,luanne,pathfinder,yelena' && ui.btns.join() === 'standard,genz,gthang,carrie,luanne,pathfinder,yelena' && !ui.style && !ui.wc && ui.speakIsPiper, ui);
+  check('Settings offers Piper voices only: STANDARD, GEN Z, G-THANG, G-THANG HER, CARRIE, LUANNE, PATHFINDER, YELENA. No PHONE VOICE, no voice styles', ui.packs.join() === 'standard,genz,gthang,gthangf,carrie,luanne,pathfinder,yelena' && ui.btns.join() === 'standard,genz,gthang,gthangf,carrie,luanne,pathfinder,yelena' && !ui.style && !ui.wc && ui.speakIsPiper, ui);
   const m0 = await E(() => ({ pack: Piper.pack, model: Piper.model() }));
   check('G-Thang is the voice model "norman", so it can say anything', m0.pack === 'gthang' && m0.model === 'norman', m0);
   await pg.waitForFunction(() => true, null, { timeout: 1000 }); for (let i = 0; i < 40 && db.tts.length < 60; i++) await pg.waitForTimeout(300);
@@ -115,24 +115,21 @@ const noPhone = (h) => !h.some((x) => /^phone:/.test(x));
   await clear(); await E(() => __V.cue('sos', 'S O S from Rico', { then: 'Rico' })); h = await until(/made:standard: Rico/, 9000);
   check('an SOS: the recorded emergency line at once, then the name in the same voice', h.join() === 'standard:sos,made:standard: Rico', h);
 
-  // Filipino: its own voice model, recorded turn calls plus the street, translations where there is one, silence (never English in another voice) where there is none
-  await clear(); db.tts.length = 0; await E(() => Piper.setLang('filipino')); await pg.waitForTimeout(2500);
-  const fil = await E(() => ({ model: Piper.model(), core: Piper.coreLines() }));
-  check('Standard Filipino is the voice model its recordings were made with ("newstts"); what it keeps ready is in Filipino', fil.model === 'newstts' && db.tts.length > 0 && db.tts.every((x) => x.v === 'newstts' && x.at === '/api/tts2') && fil.core.includes('Tatlo.') && fil.core.includes('Nakarating ka na sa iyong destinasyon.') && !fil.core.some((t) => /Left turn|arrived/.test(t)), fil.core.length + ' lines');
-  await clear(); await E(() => __V.say('Target cleared.')); h = await until(/destinasyon/);
-  check('a line with a known translation is said in Filipino, in the same voice', h.join() === 'made:standard: Inalis ang destinasyon.', h);
-  await clear(); await E(() => { __V.say('3'); __V.say('Go'); }); await pg.waitForTimeout(2500); h = await heard();
-  check('the countdown is in Filipino words (the voice would read digits in its own language)', h.join() === 'made:standard: Tatlo.,made:standard: Larga!', h);
+  // Filipino was taken out (2026-11-23): it cannot be chosen, and there is no button for it
+  await E(() => Piper.setLang('filipino')); await pg.waitForTimeout(300);
+  check('Filipino is gone: it cannot be chosen, Settings offers ESPAÑOL and ENGLISH only', await E(() => Piper.lang === 'english' && !Piper.LANGS.filipino && Array.from(document.querySelectorAll('#st-vlang button')).map((b) => b.dataset.l).join() === 'spanish,english'));
+  // Español: its own voice model, recorded turn calls plus the street, translations where there is one, silence (never English in another voice) where there is none
+  await clear(); db.tts.length = 0; await E(() => Piper.setLang('spanish')); await pg.waitForTimeout(2500);
+  await clear(); await E(() => __V.say('Target cleared.')); h = await until(/Destino/);
+  check('a line with a known translation is said in Español, in the same voice', h.join() === 'made:standard: Destino eliminado.', h);
   await clear(); await E(() => __V.say('Kai left behind')); await pg.waitForTimeout(2500); h = await heard();
   check('an English sentence with no translation is not spoken at all: no other voice reads it', h.length === 0, h);
   await clear(); await drive2([{ prompt: 'x', phase: 'prepare', toNext: 150 }, { prompt: 'x', phase: 'now', toNext: 35 }], left); await fixes(1); h = await until(/Olympic/, 9000);
-  check('a turn: the recorded Filipino call for that distance, then the street in the same voice', h.join() === 'standard:turn_left_500ft,made:standard: Olympic Parkway', h);
+  check('a turn: the recorded Español call for that distance, then the street in the same voice', h.join() === 'standard:turn_left_500ft,made:standard: Olympic Parkway', h);
   await clear(); await fixes(1); h = await until(/turn_left_100ft/, 9000); await pg.waitForTimeout(1500); h = await heard();
   check('at the turn: the shortest recorded call, then the street', h[0] === 'standard:turn_left_100ft' && h.every((x) => /^standard:turn_left_100ft$|^made:standard: Olympic Parkway$/.test(x)), h);
   await clear(); await drive2([{ prompt: 'x', phase: 'prepare', toNext: 150 }], { type: 'off ramp', mod: 'slight right', name: 'Birch Rd' }); await fixes(1); h = await until(/Birch/, 9000);
   check('an exit to the right uses the recorded "right" call (there is no recorded exit line), then the street', h.join() === 'standard:turn_right_500ft,made:standard: Birch Road', h);
-  await clear(); await drive2([{ prompt: 'x', phase: 'now', toNext: 30 }], { type: 'turn', mod: 'uturn', name: '' }); await fixes(1); h = await until(/U-turn/, 9000);
-  check('a U-turn (no recording) is said from its translation', h.join() === 'made:standard: Mag-U-turn.', h);
   await E(() => __V.setTarget(null)); await pg.waitForTimeout(300);
   await clear(); db.tts.length = 0; await E(() => Piper.setLang('spanish')); await pg.waitForTimeout(2000); await clear();
   await E(() => { __V.say('Route recalculated.'); __V.cue('new_rider', 'Kai joined the ride', { then: 'Kai' }); }); h = await until(/made:standard: Kai/, 9000);
@@ -142,7 +139,7 @@ const noPhone = (h) => !h.some((x) => /^phone:/.test(x));
     check('PATHFINDER rewords lines as tactical radio calls (movement first, rider units kept); unknown lines are said as written', t.join(' | ') === 'Pathfinder to all elements. Roll call. Sound off. | 400 feet. Turn right, Olympic Parkway. | Kai is falling back. Check your six. | All elements, Oscar Mike. | Unlisted line', t); }
   // the menu key steps through every voice
   const cyc = []; for (let i = 0; i < 9; i++) { await E(() => document.getElementById('mn-vlang').click()); await pg.waitForTimeout(250); cyc.push(await E(() => Piper.voiceName() + '/' + Piper.model() + '/' + document.getElementById('mn-vlang').textContent)); }
-  check('the voice key in the menu steps through all nine voices and shows which one is on', cyc.join() === 'ENGLISH/lessac/ENGLISH,GEN Z/kusal/GEN Z,G-THANG/norman/G-THANG,CARRIE/carrie/CARRIE,LUANNE/luanne/LUANNE,PATHFINDER/ryan/PATHFINDER,YELENA/yelena/YELENA,FILIPINO/newstts/FILIPINO,ESPAÑOL/sharvard/ESPAÑOL', cyc);
+  check('the voice key in the menu steps through all nine voices and shows which one is on', cyc.join() === 'ENGLISH/lessac/ENGLISH,GEN Z/kusal/GEN Z,G-THANG/norman/G-THANG,G-THANG HER/carrie/G-THANG HER,CARRIE/carrie/CARRIE,LUANNE/luanne/LUANNE,PATHFINDER/ryan/PATHFINDER,YELENA/yelena/YELENA,ESPAÑOL/sharvard/ESPAÑOL', cyc);
   const rows = await E(() => { Piper.setPack('gthang'); const r = (id) => { const e = document.getElementById(id), x = e && (e.closest('label') || e); return !!x && !x.hidden; }; const g = { lang: r('st-vlang'), all: !document.getElementById('st-vsave-all').hidden }; Piper.setPack('standard'); return { g, s: { lang: r('st-vlang'), all: !document.getElementById('st-vsave-all').hidden } }; });
   check('the language picker belongs to Standard: it shows there and not for Gen Z or G-Thang', !rows.g.lang && !rows.g.all && rows.s.lang && rows.s.all, rows);
   check('nothing was said by the phone’s own voice, and no page errors (Standard)', noPhone(await heard()) && errs.length === 0, errs); await b.close();

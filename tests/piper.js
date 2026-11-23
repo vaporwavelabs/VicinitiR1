@@ -2,13 +2,13 @@
    `node tests/piper.js --check` only checks that every key in audio/manifest.json has a file in all three folders.
    It also checks the Gen Z pack: audio/genz/manifest.json matches pack.json and every clip is there.
    The browser test always plays short beep clips made with ffmpeg in a temp folder (not the real clips in audio/), so the
-   timing is the same on every machine: Filipino and Spanish have every clip, English has none (to test the fallback),
+   timing is the same on every machine: Spanish and Spanish have every clip, English has none (to test the fallback),
    and the Gen Z pack has every clip from audio/genz/manifest.json (keep_straight ones are 3 s long). */
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..'), M = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio/manifest.json'), 'utf8'));
 const GZ = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio/genz/manifest.json'), 'utf8')), GZP = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio/genz/pack.json'), 'utf8')).navigation_voice;
 const GZF = [].concat(...Object.values(GZ.categories).map((r) => r.map((x) => x.file)));
-const PK = {}; for (const id of ['genz', 'gthang']) { const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio', id, 'manifest.json'), 'utf8')); PK[id] = { man, rows: [].concat(...Object.values(man.categories)), pack: JSON.parse(fs.readFileSync(path.join(ROOT, 'audio', id, 'pack.json'), 'utf8')).navigation_voice }; }
+const PK = {}; for (const id of ['genz', 'gthang', 'gthangf']) { const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio', id, 'manifest.json'), 'utf8')); PK[id] = { man, rows: [].concat(...Object.values(man.categories)), pack: JSON.parse(fs.readFileSync(path.join(ROOT, 'audio', id, 'pack.json'), 'utf8')).navigation_voice }; }
 const GTN = PK.gthang.rows.filter((r) => !r.skip && !r.explicit).length, GTX = PK.gthang.rows.filter((r) => !r.skip && r.explicit).length, GZN = PK.genz.rows.filter((r) => !r.skip).length;
 const results = []; const ok = (name, pass, info) => { results.push(!!pass); console.log((pass ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); };
 
@@ -28,16 +28,16 @@ if (process.argv.includes('--check')) {
 
 const { chromium } = require('playwright');
 (async () => {
-  // fixture clips: Filipino and Spanish get beeps (turn_left_500ft is 3 s long, the rest 0.4 s); English has none, to test the fallback
+  // fixture clips: Spanish and Spanish get beeps (turn_left_500ft is 3 s long, the rest 0.4 s); English has none, to test the fallback
   const FIX = fs.mkdtempSync(path.join(os.tmpdir(), 'piper-'));
-  for (const l of ['filipino', 'spanish']) {
+  for (const l of ['spanish']) {
     fs.mkdirSync(path.join(FIX, l));
     const short = path.join(FIX, l, '_short.mp3'), long = path.join(FIX, l, '_long.mp3');
-    execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=' + (l === 'filipino' ? 660 : 880) + ':duration=0.4', '-q:a', '9', short]);
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=' + (l === 'spanish' ? 660 : 880) + ':duration=0.4', '-q:a', '9', short]);
     execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-q:a', '9', long]);
     for (const k of M.keys) fs.copyFileSync(k === 'turn_left_500ft' ? long : short, path.join(FIX, l, 'viciniti_' + k + '.mp3'));
   }
-  for (const id of Object.keys(PK)) { fs.mkdirSync(path.join(FIX, id)); for (const r of PK[id].rows) fs.copyFileSync(path.join(FIX, 'filipino', /^keep_straight/.test(r.file) ? '_long.mp3' : '_short.mp3'), path.join(FIX, id, r.file)); }
+  for (const id of Object.keys(PK)) { fs.mkdirSync(path.join(FIX, id)); for (const r of PK[id].rows) fs.copyFileSync(path.join(FIX, 'spanish', /^keep_straight/.test(r.file) ? '_long.mp3' : '_short.mp3'), path.join(FIX, id, r.file)); }
   const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', json: 'application/json', webmanifest: 'application/manifest+json', bin: 'application/octet-stream', mp3: 'audio/mpeg' };
   const srv = http.createServer((q, r) => {
     const p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
@@ -63,9 +63,9 @@ const { chromium } = require('playwright');
   const until = (f, ms = 10000, a) => pg.waitForFunction(f, a, { timeout: ms, polling: 100 }).then(() => true, () => false);   // poll until true (real clips run 1 to 5 s)
 
   ok('default language is English', await E(() => Piper.lang) === 'english');
-  await E(() => Piper.setLang('filipino'));   // the checks below were written for Filipino recordings
+  await E(() => Piper.setLang('spanish'));   // the checks below were written for Spanish recordings
   ok('64 keys, same as audio/manifest.json', await E((k) => Piper.KEYS.length === 64 && JSON.stringify(Piper.KEYS) === JSON.stringify(k), M.keys));
-  ok('settings: language buttons and mute', await E(() => document.querySelectorAll('#st-vlang button').length === 3 && !!document.querySelector('#st-vmute') && !!document.querySelector('#mn-mute') && !!document.querySelector('#mn-vlang')));
+  ok('settings: language buttons and mute', await E(() => document.querySelectorAll('#st-vlang button').length === 2 && !!document.querySelector('#st-vmute') && !!document.querySelector('#mn-mute') && !!document.querySelector('#mn-vlang')));
   ok('distance snaps to the nearest recording', await E(() => [Piper.keyFt('drifting', 90), Piper.keyFt('drifting', 280), Piper.keyFt('drifting', 760), Piper.keyFt('drifting', 2900), Piper.keyFt('drifting', 4000), Piper.key('lead_distance', 100)].join()) === 'drifting_100ft,drifting_300ft,drifting_1000ft,drifting_2500ft,,lead_distance_300ft');
   ok('nav steps map to turn clips', await E(() => [Piper.navKey({ type: 'turn', mod: 'left' }, 150), Piper.navKey({ type: 'turn', mod: 'slight right' }, 30), Piper.navKey({ type: 'continue', mod: 'straight' }, 450), Piper.navKey({ type: 'roundabout', mod: 'right' }, 100), Piper.navKey({ type: 'turn', mod: 'uturn' }, 100)].join()) === 'turn_left_500ft,turn_right_100ft,continue_straight_1500ft,,');
 
@@ -105,13 +105,13 @@ const { chromium } = require('playwright');
   await E(() => { const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); Piper.setLang('spanish'); });
   await until(() => !Piper.busy(), 10000); await E(() => Piper.setMuted(true));
   await E(() => document.querySelector('#mn-mute').click()); ok('menu MUTE key unmutes', await E(() => !Piper.muted && document.querySelector('#st-vmute').checked === false));
-  await E(() => document.querySelector('#st-vlang [data-l="filipino"]').click()); ok('settings language button', await E(() => Piper.lang === 'filipino'));
+  await E(() => document.querySelector('#st-vlang [data-l="spanish"]').click()); ok('settings language button', await E(() => Piper.lang === 'spanish'));
   // tapping through the languages: each tap plays that language's sample at once, even the same clip a moment ago
   await until(() => !Piper.busy(), 10000);
   await E(() => { window.__srcs = []; Piper.log.length = 0; const o = Piper.el.play.bind(Piper.el); Piper.el.play = () => { __srcs.push(Piper.lang); return o(); }; document.querySelector('#st-vlang [data-l="spanish"]').click(); });
   await until(() => __srcs.includes('spanish'), 5000); await sleep(300);
-  await E(() => document.querySelector('#st-vlang [data-l="filipino"]').click());
-  const tl = await until(() => __srcs.includes('filipino'), 5000);
+  await E(() => document.querySelector('#st-vlang [data-l="spanish"]').click());
+  const tl = await until(() => __srcs.includes('spanish'), 5000);
   ok('language samples: switching language plays the new sample straight away, the old one is cut', tl && await E(() => Piper.queue().length <= 1 && Piper.log.filter((k) => k === 'roll_call').length === 2), await E(() => [__srcs, Piper.log, Piper.queue()]));
   await E(() => { delete Piper.el.play; }); await until(() => !Piper.busy(), 10000);
 
@@ -171,11 +171,11 @@ const { chromium } = require('playwright');
     ok('without js/piper.js: no errors, and the phone’s own voice does not step in', !r2.piper && r2.said.length === 0 && !e2.length, { r2, e2 });
     await c2.close(); }
   /* ---------- Gen Z English pack ---------- */
-  await E(() => { Piper.stop(); Piper.setMuted(false); Piper.setLang('filipino'); const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); });
+  await E(() => { Piper.stop(); Piper.setMuted(false); Piper.setLang('spanish'); const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); });
   ok('genz: default pack is standard, intensity medium, its settings hidden until picked', await E(() => Piper.pack === 'standard' && Piper.levelOf('genz') === 'medium' && document.querySelectorAll('#st-vpack button').length === Object.keys(Piper.PACKS).length && document.querySelector('#st-vlevel-row').hidden && document.querySelector('#st-vprev-row').hidden));
   await E(() => document.querySelector('#st-vpack [data-p="genz"]').click());
   await pg.waitForFunction(() => Piper.ps('genz').man, null, { timeout: 8000 }).catch(() => {});
-  ok('genz: picking it loads the manifest (' + GZF.length + ' lines), shows its 3 intensities, keeps the language', await E((n) => Piper.pack === 'genz' && document.querySelectorAll('#st-vlevel button').length === 3 && localStorage.getItem('voicePack') === 'genz' && !document.querySelector('#st-vlevel-row').hidden && Piper.lang === 'filipino' &&
+  ok('genz: picking it loads the manifest (' + GZF.length + ' lines), shows its 3 intensities, keeps the language', await E((n) => Piper.pack === 'genz' && document.querySelectorAll('#st-vlevel button').length === 3 && localStorage.getItem('voicePack') === 'genz' && !document.querySelector('#st-vlevel-row').hidden && Piper.lang === 'spanish' &&
     [].concat(...Object.values(Piper.ps().man.categories)).length === n, GZF.length));
   await E(() => document.querySelector('#st-vlevel [data-g="brainrot"]').click());
   ok('genz: intensity kept on the phone', await E(() => Piper.level === 'brainrot' && localStorage.getItem('voiceLevel.genz') === 'brainrot' && document.querySelector('#st-vlevel [data-g="brainrot"]').classList.contains('on')));
@@ -231,9 +231,9 @@ const { chromium } = require('playwright');
   r1 = await gzPlay(() => __V.cue(null, 'Target acquired. 2 miles. Arrival in 4 minutes.', { cat: 'start_trip', catThen: '2 miles. Arrival in 4 minutes.' }), '^genz/start_trip_');
   await sleep(1500); ok('genz: nav start -> start_trip line (mild first), then the distance and arrival time in the SAME voice (not the phone voice)', Array.isArray(r1) && await E(() => Piper.said.includes('genz: 2 miles. Arrival in 4 minutes.') && !__said.includes('2 miles. Arrival in 4 minutes.') && /^(start_trip_0[127])$/.test(Piper.log.find((k) => /^genz/.test(k)).slice(5))), await E(() => [Piper.log, Piper.said, __said]));
   // ONE VOICE: an event the pack has no line for is said in the pack's own voice (made by api/tts.py). No standard recording
-  // (English or Filipino) is even asked for, and the phone voice stays quiet.
+  // (English or Spanish) is even asked for, and the phone voice stays quiet.
   await E(() => { Piper.stop(); __said.length = 0; Piper.said.length = 0; Piper.log.length = 0; Piper.missing.clear(); __V.cue('rider_left', 'Kai left the ride'); }); await sleep(1800);
-  ok('genz: an event with no pack line is said in the same voice (no standard recording, no phone voice)', await E(() => Piper.said.includes('genz: Kai left the ride') && !Piper.missing.has('english/rider_left') && !Piper.missing.has('filipino/rider_left') && !Piper.log.includes('rider_left') && !__said.length), await E(() => [Piper.said, [...Piper.missing], Piper.log, __said]));
+  ok('genz: an event with no pack line is said in the same voice (no standard recording, no phone voice)', await E(() => Piper.said.includes('genz: Kai left the ride') && !Piper.missing.has('english/rider_left') && !Piper.missing.has('spanish/rider_left') && !Piper.log.includes('rider_left') && !__said.length), await E(() => [Piper.said, [...Piper.missing], Piper.log, __said]));
   // a pack clip that is missing: the app's line in the same voice (not the standard English clip, not the phone voice)
   await E(() => { for (const r of Piper.ps().man.categories.turn_left) Piper.missing.add('genz/' + r.file.replace('.mp3', '')); Piper.stop(); __said.length = 0; Piper.said.length = 0; __V.cue(Piper.navKey({ type: 'turn', mod: 'left' }, 20), 'Turn left.', { cat: Piper.packNav({ type: 'turn', mod: 'left' }, 20) }); }); await sleep(1800);
   ok('genz: missing pack clip -> the line in the same voice', await E(() => Piper.said.includes('genz: Turn left.') && !Piper.missing.has('english/turn_left_100ft') && !__said.includes('Turn left.')), await E(() => [Piper.said, __said]));
@@ -249,17 +249,17 @@ const { chromium } = require('playwright');
   await E(() => { Piper.stop(); Piper.said.length = 0; __V.say('Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.', { prio: 3 }); }); await sleep(600);
   ok('genz SAFETY: crash countdown still said with MUTE on and VOICE off', await E(() => __made().includes('Crash detected. Sending S O S in 8 seconds. Tap I am OK to cancel.')), await E(() => Piper.said));
   ok('genz SAFETY: emergencies are never in the pack, and the language setting is untouched', await E(() => !['sos', 'medical', 'rider_down', 'crash'].some((c) => Piper.ps().man.categories[c]) && Piper.lang === 'spanish' && Piper.pack === 'genz'));
-  await E(() => { Piper.stop(); Piper.setMuted(false); const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); Piper.setLang('filipino'); });
+  await E(() => { Piper.stop(); Piper.setMuted(false); const v = document.querySelector('#st-voice'); v.checked = true; v.dispatchEvent(new Event('change')); Piper.setLang('spanish'); });
   r1 = await gzPlay(() => document.querySelector('#st-vprev').click(), '^genz/start_trip_'); ok('genz: PREVIEW GEN Z plays a start_trip line', Array.isArray(r1), r1);
   const pv = await E(() => { const s = new Set(); for (let i = 0; i < 30; i++) { Piper.packTrip(); Piper.ps().used.start_trip = 1; s.add(Piper.packPick('start_trip').file); } return s.size; });
   ok('genz: the preview is a random line, not always the same one', pv > 3, pv);
   await E(() => { Piper.stop(); Piper.setPack('standard'); });
   r1 = await gzPlay(() => __V.cue(null, 'Route recalculated.', { cat: 'reroute' }), '^genz/', 1500);
-  ok('standard pack: pack categories are ignored (the line is said in Filipino, in the Standard voice)', !Array.isArray(r1) && await E(() => __made().includes('Binago ang ruta.') && Piper.model() === 'newstts'), await E(() => Piper.said));
+  ok('standard pack: pack categories are ignored (the line is said in Spanish, in the Standard voice)', !Array.isArray(r1) && await E(() => __made().includes('Ruta recalculada.') && Piper.model() === 'sharvard'), await E(() => Piper.said));
   ok('standard pack: nav prompt plays the standard clip in the rider language', Array.isArray(await gzPlay(() => __V.cue(Piper.navKey({ type: 'turn', mod: 'left' }, 150), 'In 500 feet, turn left.', { cat: Piper.packNav({ type: 'turn', mod: 'left' }, 150) }), '^turn_left_500ft$')));
   await E(() => { Piper.stop(); Piper.setPack('genz'); });
   /* ---------- G-Thang pack and its EXPLICIT LYRICS (18+) add-on ---------- */
-  await E(() => { Piper.stop(); Piper.setMuted(false); Piper.setLang('filipino'); localStorage.removeItem('voiceExplicit.gthang'); });
+  await E(() => { Piper.stop(); Piper.setMuted(false); Piper.setLang('spanish'); localStorage.removeItem('voiceExplicit.gthang'); });
   await E(() => document.querySelector('#st-vpack [data-p="gthang"]').click());
   await pg.waitForFunction(() => Piper.ps('gthang').man, null, { timeout: 8000 }).catch(() => {});
   ok('gthang: one level, so no intensity picker; the 18+ switch is shown, off', await E(() => Piper.pack === 'gthang' && Piper.level === 'hard' && document.querySelector('#st-vlevel-row').hidden && !document.querySelector('#st-vexplicit-row').hidden && !document.querySelector('#st-vexplicit').checked && !Piper.explicitOn() && !document.querySelector('#st-vpack .vx-badge')));
@@ -300,20 +300,20 @@ const { chromium } = require('playwright');
   await E(() => { Piper.setExplicit(false); Piper.stop(); Piper.setPack('genz'); });
   // memory: decoded clips are capped, emergency clips are kept
   ok('memory: decoded clips are capped at 48, SOS / medical / rider down kept', await E(async () => { const ks = Piper.ps('genz').man.categories; const all = [].concat(...Object.values(ks).map((r) => r.map((x) => x.file.replace('.mp3', ''))));
-    for (const k of all.slice(0, 90)) await Piper.has(k, 'genz'); return Piper.clips.size <= 48 && Piper.clips.has('filipino/sos') && Piper.clips.has('filipino/medical'); }), await E(() => Piper.clips.size));
-  ok('a11y: pack, intensity and language buttons say which one is on (aria-pressed)', await E(() => document.querySelector('#st-vpack [data-p="genz"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#st-vpack [data-p="gthang"]').getAttribute('aria-pressed') === 'false' && document.querySelector('#st-vlang [data-l="filipino"]').getAttribute('aria-pressed') === 'true'));
+    for (const k of all.slice(0, 90)) await Piper.has(k, 'genz'); return Piper.clips.size <= 48 && Piper.clips.has('spanish/sos') && Piper.clips.has('spanish/medical'); }), await E(() => Piper.clips.size));
+  ok('a11y: pack, intensity and language buttons say which one is on (aria-pressed)', await E(() => document.querySelector('#st-vpack [data-p="genz"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#st-vpack [data-p="gthang"]').getAttribute('aria-pressed') === 'false' && document.querySelector('#st-vlang [data-l="spanish"]').getAttribute('aria-pressed') === 'true'));
   // offline: the service worker serves saved clips with no network
   const ctl = await pg.evaluate(async () => { await navigator.serviceWorker.ready; return !!navigator.serviceWorker.controller; });
   if (!ctl) { await pg.reload(); await pg.waitForFunction(() => window.Piper && navigator.serviceWorker.controller, null, { timeout: 20000 }); }
-  const pre = await E(() => Piper.precache(['filipino', 'english']));
-  ok('save offline: Filipino saved, English skipped after one probe', pre.ok === 64 && pre.miss === 64, pre);
+  const pre = await E(() => Piper.precache(['spanish', 'english']));
+  ok('save offline: Spanish saved, English skipped after one probe', pre.ok === 64 && pre.miss === 64, pre);
   const pz = await E(() => Piper.precache(['genz']));
   ok('save offline: every Gen Z clip it can play saved (' + GZN + ', not the never-played ones)', pz.ok === GZN && !pz.miss, pz);
   // no signal: the site itself goes away (Playwright's offline switch does not reach service-worker fetches)
   await new Promise((r) => { srv.close(r); socks.forEach((c) => c.destroy()); });
-  const off = await E(async () => { const r = await fetch('audio/filipino/viciniti_ride_paused.mp3'); const r2 = await fetch('audio/english/viciniti_sos.mp3'); const r3 = await fetch('audio/genz/arrival_03.mp3'); window.__gzOff = [r3.status, r3.headers.get('content-type')]; Piper.clips.clear(); Piper.missing.clear(); Piper.setLang('filipino'); return [r.status, r.headers.get('content-type'), r2.status, await Piper.has('rider_left')]; });
+  const off = await E(async () => { const r = await fetch('audio/spanish/viciniti_ride_paused.mp3'); const r2 = await fetch('audio/english/viciniti_sos.mp3'); const r3 = await fetch('audio/genz/arrival_03.mp3'); window.__gzOff = [r3.status, r3.headers.get('content-type')]; Piper.clips.clear(); Piper.missing.clear(); Piper.setLang('spanish'); return [r.status, r.headers.get('content-type'), r2.status, await Piper.has('rider_left')]; });
   ok('offline: saved clip served, unsaved one is not a stand-in page', off[0] === 200 && /audio/.test(off[1]) && off[2] === 504 && off[3] === true, off);
-  const rg = await E(async () => { const u = 'audio/filipino/viciniti_ride_paused.mp3', full = (await (await fetch(u)).arrayBuffer()).byteLength;
+  const rg = await E(async () => { const u = 'audio/spanish/viciniti_ride_paused.mp3', full = (await (await fetch(u)).arrayBuffer()).byteLength;
     const a = await fetch(u, { headers: { Range: 'bytes=0-1' } }), z = await fetch(u, { headers: { Range: 'bytes=' + (full + 5) + '-' } });
     const au = new Audio(u); const played = await au.play().then(() => new Promise((r) => { au.onended = () => r(true); setTimeout(() => r(false), 4000); }), () => false);
     return { s: a.status, cr: a.headers.get('content-range'), n: (await a.arrayBuffer()).byteLength, full, bad: z.status, played }; });

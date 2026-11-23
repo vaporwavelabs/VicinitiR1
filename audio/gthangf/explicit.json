@@ -1,0 +1,101 @@
+{
+ "_comment": "EXPLICIT LYRICS (18+) add-on: strong language only. Played only when the rider turns on EXPLICIT LYRICS (18+). Never used for SOS, medical, rider down or the crash countdown.",
+ "categories": {
+  "start_trip": {
+   "variations": [
+    {
+     "text": "Let's ride, damn it. Route is locked.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Get your ass in gear. We out.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "turn_left": {
+   "variations": [
+    {
+     "text": "Hit that damn left.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Left, and don't screw it up.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "turn_right": {
+   "variations": [
+    {
+     "text": "Hit that damn right.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Right turn. Move your ass.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "highway_exit": {
+   "variations": [
+    {
+     "text": "Take this damn exit.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Exit on the right. Get your ass over.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "keep_straight": {
+   "variations": [
+    {
+     "text": "Keep your ass straight.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Straight ahead. Don't do a damn thing.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "traffic_alert": {
+   "variations": [
+    {
+     "text": "Traffic ahead. This is some bullshit.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Jammed as hell up there. Chill.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "reroute": {
+   "variations": [
+    {
+     "text": "New route. Forget that old shit.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Rerouted. Hell yeah, better way.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "arrival": {
+   "variations": [
+    {
+     "text": "You made it. Hell yeah.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "We here. Damn good ride.",
+     "intensity": "explicit"
+    }
+   ]
+  }
+ }
+}

@@ -1,53 +1,101 @@
 {
-  "_comment": "G-Thang EXPLICIT LYRICS (18+) add-on. Written by the assistant (not the user) per the user's message t511u: 'Add them but add explicit warning and a 18+ toggle version to activate', working in the phrases from the G-Thang brief: Bust a cap, Bust a nut, Smoke that ass, Bust on these fools (Pass that and Sticky icky... o weeee are already in pack.json). Each line still says the real instruction. Only played when the rider turns on EXPLICIT LYRICS (18+) under the G-Thang pack. Never used for SOS, medical, rider down or the crash countdown. Review the wording before release.",
-  "categories": {
-    "start_trip": {
-      "variations": [
-        {"text": "Navigation on. Let's bust on these fools and ride.", "intensity": "explicit"},
-        {"text": "Route locked. Smoke that ass, dawg. We rollin'.", "intensity": "explicit"}
-      ]
+ "_comment": "EXPLICIT LYRICS (18+) add-on: strong language only. Played only when the rider turns on EXPLICIT LYRICS (18+). Never used for SOS, medical, rider down or the crash countdown.",
+ "categories": {
+  "start_trip": {
+   "variations": [
+    {
+     "text": "Let's ride, damn it. Route is locked.",
+     "intensity": "explicit"
     },
-    "turn_left": {
-      "variations": [
-        {"text": "Turn left. Bust that left like you bust a cap, dawg.", "intensity": "explicit"},
-        {"text": "Make the left and smoke that ass. Left, dawg.", "intensity": "explicit"}
-      ]
-    },
-    "turn_right": {
-      "variations": [
-        {"text": "Turn right. Bust on these fools, homie.", "intensity": "explicit"},
-        {"text": "Hang that right so clean you bust a nut. Turn right.", "intensity": "explicit"}
-      ]
-    },
-    "keep_straight": {
-      "variations": [
-        {"text": "Stay straight and smoke that ass. Keep rollin'.", "intensity": "explicit"},
-        {"text": "Keep it straight, dawg. Bust on these fools in the slow lane.", "intensity": "explicit"}
-      ]
-    },
-    "traffic_alert": {
-      "variations": [
-        {"text": "Traffic ahead, dawg. Can't bust on these fools in this jam.", "intensity": "explicit"},
-        {"text": "Slow traffic ahead. Pass that patience, homie. Sticky icky, o weeee.", "intensity": "explicit"}
-      ]
-    },
-    "reroute": {
-      "variations": [
-        {"text": "New route locked. Bust a cap in the old one.", "intensity": "explicit"},
-        {"text": "Recalculated. We finna smoke that ass on this new route.", "intensity": "explicit"}
-      ]
-    },
-    "arrival": {
-      "variations": [
-        {"text": "You've arrived. Rode so smooth I almost bust a nut. O weeee.", "intensity": "explicit"},
-        {"text": "Destination reached. You smoked that ass, dawg.", "intensity": "explicit"}
-      ]
-    },
-    "highway_exit": {
-      "variations": [
-        {"text": "Take the exit on the right. Bust on these fools and dip off.", "intensity": "explicit"},
-        {"text": "Take this exit, dawg. Bust a cap outta this freeway.", "intensity": "explicit"}
-      ]
+    {
+     "text": "Get your ass in gear. We out.",
+     "intensity": "explicit"
     }
+   ]
+  },
+  "turn_left": {
+   "variations": [
+    {
+     "text": "Hit that damn left.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Left, and don't screw it up.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "turn_right": {
+   "variations": [
+    {
+     "text": "Hit that damn right.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Right turn. Move your ass.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "highway_exit": {
+   "variations": [
+    {
+     "text": "Take this damn exit.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Exit on the right. Get your ass over.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "keep_straight": {
+   "variations": [
+    {
+     "text": "Keep your ass straight.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Straight ahead. Don't do a damn thing.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "traffic_alert": {
+   "variations": [
+    {
+     "text": "Traffic ahead. This is some bullshit.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Jammed as hell up there. Chill.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "reroute": {
+   "variations": [
+    {
+     "text": "New route. Forget that old shit.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "Rerouted. Hell yeah, better way.",
+     "intensity": "explicit"
+    }
+   ]
+  },
+  "arrival": {
+   "variations": [
+    {
+     "text": "You made it. Hell yeah.",
+     "intensity": "explicit"
+    },
+    {
+     "text": "We here. Damn good ride.",
+     "intensity": "explicit"
+    }
+   ]
   }
+ }
 }
