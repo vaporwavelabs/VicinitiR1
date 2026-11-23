@@ -142,12 +142,13 @@
     return ok;
   };
   // ask when the app is not sure: nothing to follow, or it has stopped guessing. Not while confirming, and at most once a minute.
-  let askedAt = 0;
+  let askedAt = 0, lostSince = 0;
   function watch() {
     ui();
     const g = O.gps, e = g.est, lost = g.state === 'lost', inUse = !!(S.ride || S.solo || S.nav) && !S.demo && !S.sim;
     if (!lost && mode) L.ask(false);
-    const want = lost && inUse && !mode && (!e || e.conf === 'low' || e.hold);
+    if (!lost) lostSince = 0; else if (!lostSince) lostSince = Date.now();
+    const want = lost && Date.now() - lostSince >= 4000 && inUse && !mode && (!e || e.conf === 'low' || e.hold);   // not in the first seconds: a phone that has just woken up answers within a moment
     if (want && pill.hidden && Date.now() - askedAt > 60000) { askedAt = Date.now(); pill.hidden = false; note('ask', { conf: e ? e.conf : 'none' }); }
     if (!want && !pill.hidden) pill.hidden = true;
   }
@@ -168,7 +169,7 @@
   let lastTrace = 0;
   function pullFixes() {   // the raw fixes, as the phone gave them (js/overwatch.js keeps the latest 30)
     if (!DG.on) return; const tr = O.trace || [], f = O.lastFix && O.lastFix();
-    for (const x of tr) if (x.t > lastTrace) { lastTrace = x.t; const cur = f && Math.abs(f.coords.latitude - x.lat) < 1e-4 ? f.coords : null; DG.log.push(['f', x.t, x.lat, x.lng, x.acc, cur ? r1(cur.speed) : null, cur ? r1(cur.heading) : null, x.src + (x.used ? '' : ':dropped')]); }
+    for (const x of tr) if (x.t > lastTrace) { lastTrace = x.t; const cur = f && Math.abs(f.coords.latitude - x.lat) < 1e-4 ? f.coords : null; DG.log.push(['f', x.t, x.lat, x.lng, x.acc, x.speed !== undefined ? x.speed : cur ? r1(cur.speed) : null, x.heading !== undefined ? x.heading : cur ? r1(cur.heading) : null, x.src + (x.used ? '' : ':dropped')]); }
     if (DG.log.length > DG.MAX) DG.log.splice(0, DG.log.length - DG.MAX);
   }
   DG.file = () => ({ app: 'ridanza', kind: 'position-diagnostics', v: 1, made: new Date().toISOString(), ua: navigator.userAgent, note: 'f = GPS fix [t, lat, lng, accuracy m, speed m/s, heading, source]; e = estimate [t, lat, lng, accuracy, mode, confidence, held]; c = position given by the rider while GPS was lost; a = asked; m = comparison every 5 s [t, gps lat, gps lng, map lat, map lng, map-gps m, database-gps m, database age s, confirmed 0/1]; d = database read [t, gps lat, gps lng, db lat, db lng, m apart, age s, ride|nav]; k = rider pressed CONFIRM [t, gps lat, gps lng, map lat, map lng, map-gps m, db lat, db lng, db-gps m, db age s]', log: DG.log.slice() });
@@ -193,11 +194,12 @@
     const a = before[before.length - 1], prev = before[before.length - 2];
     const speed = a.speed != null ? a.speed : prev ? dist([prev.lng, prev.lat], [a.lng, a.lat]) / Math.max(0.5, (a.t - prev.t) / 1000) : 0;
     const heading = a.heading != null ? a.heading : prev ? brg([prev.lng, prev.lat], [a.lng, a.lat]) : null;
+    const vh = before.filter((f) => f.speed != null && a.t - f.t <= 6000).map((f) => [f.t, f.speed]), accel = opt && opt.steady ? 0 : O.accelOf(vh);
     const line = opt && opt.line ? { cs: opt.line, kind: opt.kind || 'route' } : opt && opt.lines ? L.roadLine(a.lat, a.lng, heading, opt.lines) : null;
     const errs = []; let dr = null;
-    for (const f of held) { const r = O.reckon({ lat: a.lat, lng: a.lng, speed, heading, acc: a.acc, age: (f.t - a.t) / 1000, line: line && line.cs, kind: line && line.kind, dr }); if (!r) break; if (r.dr) dr = r.dr; errs.push({ age: Math.round((f.t - a.t) / 1000), err: Math.round(dist([r.lng, r.lat], [f.lng, f.lat])), acc: Math.round(r.acc), conf: r.conf, hold: !!r.hold }); }
+    for (const f of held) { const r = O.reckon({ lat: a.lat, lng: a.lng, speed, heading, acc: a.acc, age: (f.t - a.t) / 1000, line: line && line.cs, kind: line && line.kind, accel, dr }); if (!r) break; if (r.dr) dr = r.dr; errs.push({ age: Math.round((f.t - a.t) / 1000), err: Math.round(dist([r.lng, r.lat], [f.lng, f.lat])), acc: Math.round(r.acc), conf: r.conf, hold: !!r.hold }); }
     const es = errs.map((e) => e.err).sort((x, y) => x - y);
-    return { mode: line ? line.kind : 'line', speed: +speed.toFixed(1), n: errs.length, median: es[Math.floor(es.length / 2)], worst: es[es.length - 1], inside: errs.filter((e) => e.err <= e.acc).length, errs };
+    return { mode: line ? line.kind : 'line', speed: +speed.toFixed(1), accel: +accel.toFixed(2), n: errs.length, median: es[Math.floor(es.length / 2)], worst: es[es.length - 1], inside: errs.filter((e) => e.err <= e.acc).length, errs };
   };
 
   /* ---------------- the diagnostics panel (menu › DIAGNOSTICS) ----------------

@@ -342,6 +342,18 @@ to what a web app on a phone can do. `js/locate.js`, with the estimator in `js/o
   trusts an estimate along a road or route half as long again, and says so once on the way in. The panel's AREA line
   shows the totals. The rows cannot be read by anyone; only the totals, and only when signed in.
 
+- **What the first real recording showed (2026-11-23, iPhone, 300 fixes).** GPS itself was excellent (median accuracy
+  2 m, 91% of fixes 10 m or better) and was never lost. The one 83 s gap was the app being stopped (screen locked or
+  in the background), with nothing recorded and no estimate drawn; on waking, the app asked "not sure where you are"
+  0.2 s before the GPS answered. Replaying stretches of the ride with their fixes withheld: riding steadily, following
+  the map's road was 63 m out (median) after 65 s where straight-on was 241 m; but lost while pulling away from a stop
+  the estimate was 320 m out in 30 s whatever it followed, with the truth outside the circle 28 times in 30. Changes
+  made from it: the screen is kept on (js/awake.js); a phone that has just woken is given 8 s before GPS is called
+  lost, and the question waits 4 s; the estimate now knows when speed was changing (`O.accelOf`): the circle grows by
+  10 m/s, confidence drops a step, and hard braking is taken as stopping. On the same stretch the truth is now inside
+  the circle 25 times in 30. An unexpected stop after the GPS goes cannot be foreseen; the circle is what covers it.
+  Recordings are the rider's and are not kept in this repository.
+
 Not built, on purpose: wheel-speed and gyro-bias filters, a routing graph on the phone, particle filters. They need
 the bike's own sensors or a native app. Test: `node tests/locate.js`.
 

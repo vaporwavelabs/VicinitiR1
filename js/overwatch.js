@@ -86,7 +86,9 @@
     const subs = new Map(); let sid = 0, realId = null, last = null, lastSrc = '', probing = false;
     function deliver(p, src) {
       const f = smooth(p);
-      O.trace.push({ t: now(), src, lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5), acc: Math.round(p.coords.accuracy || 0), used: !!f }); if (O.trace.length > 30) O.trace.shift();
+      { const sp = p.coords.speed, hd = p.coords.heading; O.trace.push({ t: now(), src, lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5), acc: Math.round(p.coords.accuracy || 0), speed: sp == null || isNaN(sp) ? null : +sp.toFixed(1), heading: hd == null || isNaN(hd) ? null : +hd.toFixed(1), used: !!f }); if (O.trace.length > 30) O.trace.shift();
+        // how the speed has been changing (for the estimate, should the GPS go): the last 6 s of speeds
+        if (f && sp != null && !isNaN(sp)) { const vh = G.vh || (G.vh = []); vh.push([now(), sp]); while (vh.length && now() - vh[0][0] > 6000) vh.shift(); } }
       if (!f) return;
       last = f; lastSrc = src; G.fixT = now(); G.acc = Math.round(f.coords.accuracy); G.src = src; G.est = null; G.dr = null; G.anchor = null; G.lineFor = null; G.misses = 0; compass(false); try { delete document.body.dataset.owConf; } catch (_) {}
       document.body && document.body.classList.remove('ow-est');
@@ -133,21 +135,26 @@
     function quiet() {
       const s = S(), fake = !!(s && (s.demo || s.sim)), sp = last && last.coords && last.coords.speed, moving = (sp != null && sp > 2) || (!fake && !!(s && s.me && s.me.speed > 2 && now() - (s.me.t || 0) < 60000));   // a simulation's speed says nothing about the real GPS
       G.checkT = now();
+      // the app has only just come back to the screen (it was asleep, not the GPS): give the phone a few seconds to answer before calling it lost
+      if (now() - (G.resumeAt || 0) < 8000) return;
       if (moving) lost(); else { G.quiet = true; if (G.state === 'idle') setGps('ok'); paint(); }
     }
     function lost() {
       G.misses = (G.misses || 0) + 1;
-      if (G.state !== 'lost') { setGps('lost'); incident('gps', 'lost', 'No position from the phone'); }
+      if (G.state !== 'lost') { G.lostAccel = O.accelOf(G.vh); setGps('lost'); incident('gps', 'lost', 'No position from the phone'); }
       O.restartGps(); G.lastAction = 'GPS stream restarted';
     }
+    let tickT = now();
     setInterval(() => {
+      if (now() - tickT > 5000) { G.resumeAt = now(); G.sleeps = (G.sleeps || 0) + 1; }   // the app itself was stopped for a while (screen locked, another app): not a GPS fault
+      tickT = now();
       if (!subs.size || G.state === 'denied') return;
       const age = now() - Math.max(G.fixT, G.checkT || 0);
       if (age > (O.zoneWeak ? Math.min(O.tune.probeMs, 6000) : O.tune.probeMs)) probe();   // sooner where riders are known to lose GPS
       if (G.state === 'lost') estimate();
     }, 1000);
     // the phone was asleep or in another app: browsers often stop the GPS stream; start it again and ask for a fix
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && subs.size) { stopReal(); startReal(); setTimeout(probe, 400); } });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') G.resumeAt = now(); if (document.visibilityState === 'visible' && subs.size) { stopReal(); startReal(); setTimeout(probe, 400); } });
     O.subs = () => subs.size;
     O.lastFix = () => last;
 
@@ -218,23 +225,36 @@
      or a route estimate getting old; low = straight on with nothing to follow, or past the time limit. Low asks the
      rider to confirm (js/locate.js).
      A CONFIRMED POSITION (the rider said "I am here", O.confirm) replaces the last GPS fix as the starting point. */
+  /* SPEED IS THE WEAK POINT (learned from the first real ride recording, 2026-11-23): the road can be followed, but the
+     estimate assumes the rider keeps the speed they had. Riding steadily that held to about 60 m after a minute; lost
+     while pulling away from a stop or braking, it was 300 m out in 30 s, with a circle far too small. So:
+       steady    as before
+       unsteady  (speed changing by 0.7 m/s² or more over the last seconds, or under 18 mph): the circle grows by
+                 10 m for every second, and the app is one step less sure
+       braking hard (1.2 m/s² or more): the rider is taken to be stopping; the estimate slows to a stop at that rate */
+  O.accelOf = (vh) => { if (!vh || vh.length < 2) return 0; const a = vh[0], b = vh[vh.length - 1], dt = (b[0] - a[0]) / 1000; return dt >= 1.5 ? (b[1] - a[1]) / dt : 0; };
   O.reckon = (c) => {   // pure: the same inputs always give the same answer (used live, and by the replay tool)
-    const sp = c.speed || 0, hd0 = c.heading, age = c.age, base = c.acc || 10;
+    const sp = c.speed || 0, hd0 = c.heading, base = c.acc || 10, ac = c.accel || 0;
     if (sp < 2 || hd0 == null || isNaN(hd0)) return null;
+    const unsteady = Math.abs(ac) >= 0.7 || sp < 8, braking = ac <= -1.2, tStop = braking ? sp / -ac : Infinity;
+    // the distance covered after `t` seconds: at the last speed, or slowing to a stop
+    const gone = (t) => (braking ? (t >= tStop ? (sp * tStop) / 2 : sp * t + (ac * t * t) / 2) : sp * t);
+    const wide = (t, k) => base + (unsteady ? Math.max(10, k * sp) : k * sp) * t, less = (cf) => (unsteady ? (cf === 'high' ? 'med' : cf === 'med' && c.age > 20 ? 'low' : cf) : cf);
+    const age = c.age;
     const cs = c.line, at = cs && O.onLine(cs, c.lat, c.lng);
     const off = at ? Math.abs(((hd0 - at.brg + 540) % 360) - 180) : 999, dir = off < 60 ? 1 : off > 120 ? -1 : 0;
     if (at && at.d < 60 && dir) {
       const kind = c.kind || 'route', max = (kind === 'road' ? EST.roadMax : EST.routeMax) * (c.zone ? 1.5 : 1);   // where riders are known to lose GPS (js/locate.js), a loss is expected: trusted half as long again
-      const p = O.along(cs, at, sp * Math.min(age, max), dir);
-      const acc = base + (kind === 'road' ? 0.35 : 0.25) * sp * Math.min(age, max) + (p.end ? 40 : 0);
-      const conf = kind === 'road' ? 'med' : age <= 60 ? 'high' : 'med';
-      return { lat: p.lat, lng: p.lng, heading: p.brg, acc, mode: kind, conf: age > max || p.end ? 'low' : conf, hold: age > max || p.end };
+      const p = O.along(cs, at, gone(Math.min(age, max)), dir);
+      const acc = wide(Math.min(age, max), kind === 'road' ? 0.35 : 0.25) + (p.end ? 40 : 0);
+      const conf = less(kind === 'road' ? 'med' : age <= 60 ? 'high' : 'med');
+      return { lat: p.lat, lng: p.lng, heading: p.brg, acc, mode: kind, conf: age > max || p.end ? 'low' : conf, hold: age > max || p.end, unsteady, braking };
     }
     const turning = c.turn != null, max = turning ? EST.compassMax : EST.lineMax, hd = turning ? (hd0 + c.turn + 720) % 360 : hd0;
     // step by step from the last estimate (c.dr), so a turn the compass feels bends the path from there on
-    const d = c.dr || { lat: c.lat, lng: c.lng, age: 0 }, step = sp * Math.max(0, Math.min(age, max) - d.age);
+    const d = c.dr || { lat: c.lat, lng: c.lng, age: 0 }, step = Math.max(0, gone(Math.min(age, max)) - gone(d.age));
     const lat = d.lat + (step * Math.cos(hd * D2R)) / 110540, lng = d.lng + (step * Math.sin(hd * D2R)) / (111320 * Math.cos(d.lat * D2R));
-    return { lat, lng, heading: hd, acc: base + (turning ? 4 : 6) * Math.min(age, max), mode: turning ? 'compass' : 'line', conf: age > max || age > 15 ? 'low' : 'med', hold: age > max, dr: { lat, lng, age: Math.min(age, max) } };
+    return { lat, lng, heading: hd, acc: base + Math.max(turning ? 4 : 6, unsteady ? 10 : 0) * Math.min(age, max), mode: turning ? 'compass' : 'line', conf: age > max || age > 15 ? 'low' : less('med'), hold: age > max, unsteady, braking, dr: { lat, lng, age: Math.min(age, max) } };
   };
   EST.roadMax = 90;
   function estimate() {
@@ -252,7 +272,7 @@
     const L = G.lineFor;
     if (!L.cs) compass(true);
     const dr = G.dr && G.dr.t0 === t0 ? G.dr : null;
-    const r = O.reckon({ lat: lat0, lng: lng0, speed: sp, heading: hd0, acc: an ? 20 : c.accuracy || 10, age, line: L.cs, kind: L.kind, zone: !!O.zoneWeak, turn: !L.cs && CMP.h != null && CMP.h0 != null ? CMP.h - CMP.h0 : null, dr });
+    const r = O.reckon({ lat: lat0, lng: lng0, speed: sp, heading: hd0, acc: an ? 20 : c.accuracy || 10, age, line: L.cs, kind: L.kind, zone: !!O.zoneWeak, accel: G.lostAccel || 0, turn: !L.cs && CMP.h != null && CMP.h0 != null ? CMP.h - CMP.h0 : null, dr });
     if (!r) return;
     if (r.dr) G.dr = Object.assign(r.dr, { t0 });
     const was = G.est;
