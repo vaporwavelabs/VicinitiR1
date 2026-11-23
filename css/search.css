@@ -200,3 +200,4 @@ body.ui2 #sr-pan.sr-has{max-height:min(calc(var(--app-h,100vh) - var(--safe-t) -
 /* map view: the list folds away; only the place tapped stays (with GO) */
 #sr-pan.sr-map #sr-res .sr-row,#sr-pan.sr-map #sr-res .sr-src{display:none}
 #sr-pan.sr-map #sr-res .sr-row.on{display:flex}
+#sr-pan #sr-res .sr-near{font-size:13.5px;line-height:1.35;padding:8px 10px;color:#ffd23c;text-align:left}

@@ -103,6 +103,18 @@ const path = require('path');
   check('typed search uses the open geocoder biased to my GPS position, nearest result first', addr.length === 2 && /Balboa Park PARK · 1549 El Prado, San Diego/.test(addr[0]) && /lat=32\.71570&lon=-117\.16110/.test(photonQ[photonQ.length - 1]), { addr, q: photonQ[photonQ.length - 1] });
   await pg.fill('#sr-q', 'fallback el prado'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(1800);
   check('if that geocoder is down the search falls back to the old one', (await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-res .sr-row b')).map((b) => b.textContent))).length === 1);
+  // ---- coordinates typed into search ----
+  await pg.fill('#sr-q', '32.7353, -117.1490'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(1500);
+  const co = await pg.evaluate(() => ({ rows: Array.from(document.querySelectorAll('#sr-res .sr-row')).map((r) => r.querySelector('b').textContent + ' | ' + r.querySelector('small').textContent), it: Search.items[0] && [Search.items[0].lat, Search.items[0].lng], pins: document.querySelectorAll('#map .sr-mk').length }));
+  check('typing coordinates gives that exact point, with GO', co.rows.length === 1 && /32\.73530, -117\.14900/.test(co.rows[0]) && co.it.join() === '32.7353,-117.149' && co.pins === 1, co);
+  check('other ways of writing a point are read too (longitude first, N/W letters, degrees-minutes-seconds, a maps link); an address is not mistaken for one', await pg.evaluate(() => ['-117.1490, 32.7353', '32.7353 N 117.1490 W', `32°44'07.1"N 117°08'56.4"W`, 'https://www.google.com/maps/@32.7353,-117.1490,15z'].every((t) => { const c = Search.parseCoords(t); return c && Math.abs(c.lat - 32.7353) < 1e-3 && Math.abs(c.lng + 117.149) < 1e-3; }) && !Search.parseCoords('2231 Ironwood Circle 92154, San Diego, Ca') && !Search.parseCoords('92154')));
+  // ---- a street address the map does not have: the US address service finds it ----
+  await pg.route('**/api/geocode**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(/ironwood/i.test(r.request().url()) ? [{ name: '2231 Ironwood Cir', sub: 'San Diego, CA, 92154', lat: 32.5712, lng: -117.0401 }] : []) }));
+  await pg.fill('#sr-q', '2231 Ironwood Circle 92154, San Diego, Ca'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500);
+  const ad = await pg.evaluate(() => ({ first: Search.items[0] && [Search.items[0].name, Search.items[0].sub, Search.items[0].exact], note: !!document.querySelector('#sr-res .sr-near') }));
+  check('a street address is also asked of the US address service, and its exact match comes first', ad.first && ad.first[0] === '2231 Ironwood Cir' && /San Diego, CA, 92154/.test(ad.first[1]) && ad.first[2] === true && !ad.note, ad);
+  await pg.fill('#sr-q', '99 Nowhere Lane 92154'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500);
+  check('an address nobody has exactly says so above the closest matches', await pg.evaluate(() => { const n = document.querySelector('#sr-res .sr-near'); return !!n && /exact address isn’t on the map/.test(n.textContent); }) || (await pg.evaluate(() => /No places found/.test(document.getElementById('sr-res').textContent))));
   // ---- keywords: a word anywhere in the name, part of a word, or the kind of place ----
   const rows = () => pg.evaluate(() => Array.from(document.querySelectorAll('#sr-res .sr-row')).map((r) => r.querySelector('b').textContent + ' | ' + r.querySelector('small').textContent));
   await pg.fill('#sr-q', 'elementary'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500);

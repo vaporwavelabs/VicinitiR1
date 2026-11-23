@@ -385,27 +385,68 @@
       const [tk, tv] = Object.entries(t).find(([a]) => KEYS.test(a)) || [], k = kindOf(t), p = { lat: +e.lat, lng: +e.lon }, nm = name.toLowerCase();
       const what = tv && tk !== 'place' && tk !== 'building' && !/^(yes|house|unclassified)$/.test(tv) ? tv.replace(/_/g, ' ') : '';
       const road = tk === 'highway' && ROADS.test(tv || ''), d = o ? dist(o, p) : null, hay = nm + ' ' + what + ' ' + street.toLowerCase();
-      const score = (w.length && w.every((x) => nm.includes(x)) ? 0 : w.length && w.every((x) => hay.includes(x)) ? 1 : 2) + (road ? 0.5 : 0) + (d != null && d > 80000 ? 1.5 : 0);
-      out.push({ lat: p.lat, lng: p.lng, name, cat: k || (tv === 'park' || tv === 'nature_reserve' ? 'greenpark' : tv === 'viewpoint' ? 'view' : tv) || null, icon: k ? KINDS[k].icon : tv === 'fuel' ? '⛽' : '📍', d, dir: o ? dirTo(o, p) : '', score, kind: 'search',
+      const score = (e._exact ? -1 : 0) + (w.length && w.every((x) => nm.includes(x)) ? 0 : w.length && w.every((x) => hay.includes(x)) ? 1 : 2) + (road ? 0.5 : 0) + (d != null && d > 80000 ? 1.5 : 0);
+      out.push({ exact: !!e._exact, lat: p.lat, lng: p.lng, name, cat: k || (tv === 'park' || tv === 'nature_reserve' ? 'greenpark' : tv === 'viewpoint' ? 'view' : tv) || null, icon: k ? KINDS[k].icon : tv === 'fuel' ? '⛽' : '📍', d, dir: o ? dirTo(o, p) : '', score, kind: 'search',
         sub: [what && !road && what !== nm ? what.toUpperCase() : '', [t.name ? street : '', t['addr:city'], t['addr:state']].filter(Boolean).join(', ')].filter(Boolean).join(' · '), open: openNow(t.opening_hours), hours: t.opening_hours || '' });
     }
     // with places near you in the list, same-named ones on the far side of the world only get in the way
     const near = out.filter((x) => x.d != null && x.d < 80000).length >= 3;
     return out.filter((x) => !near || x.d == null || x.d < 500000).sort((a, b) => a.score - b.score || (a.d ?? 0) - (b.d ?? 0)).slice(0, 30);
   }
+  /* COORDINATES typed or pasted into search go straight to that point:
+       32.6401, -116.9716     32.6401 -116.9716     -116.9716, 32.6401 (longitude first, when the first number cannot be a latitude)
+       32.6401 N 116.9716 W   32°38'24.4"N 116°58'17.8"W   geo:32.6401,-116.9716   a Google or Apple Maps link with the point in it */
+  function parseCoords(q) {
+    let t = String(q || '').trim(); if (!t) return null;
+    const url = /[@=](-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/.exec(t) || /^geo:(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)/i.exec(t);
+    const ok = (la, ln) => (Number.isFinite(la) && Number.isFinite(ln) && Math.abs(la) <= 90 && Math.abs(ln) <= 180 ? { lat: +la.toFixed(6), lng: +ln.toFixed(6) } : null);
+    if (url) return ok(+url[1], +url[2]);
+    if (/[a-z]{3,}/i.test(t.replace(/\b(north|south|east|west|lat|lon|lng|long|latitude|longitude)\b/gi, ''))) return null;   // words: an address, not a point
+    // degrees, minutes, seconds (or degrees and decimal minutes), each with its N/S/E/W
+    const dms = [...t.matchAll(/(-?\d{1,3}(?:\.\d+)?)\s*[°d:\s]\s*(\d{1,2}(?:\.\d+)?)?\s*['′m:\s]?\s*(\d{1,2}(?:\.\d+)?)?\s*["″s]?\s*([NSEW])/gi)];
+    if (dms.length === 2) {
+      const v = dms.map((m) => { const d = Math.abs(+m[1]) + (+m[2] || 0) / 60 + (+m[3] || 0) / 3600, h = m[4].toUpperCase(); return { v: /[SW]/.test(h) || +m[1] < 0 ? -d : d, lat: /[NS]/.test(h) }; });
+      const la = v.find((x) => x.lat), ln = v.find((x) => !x.lat); return la && ln ? ok(la.v, ln.v) : null;
+    }
+    const n = t.match(/-?\d{1,3}(?:\.\d+)?/g); if (!n || n.length !== 2 || !/\./.test(t)) return null;
+    let a = +n[0], b = +n[1]; const h = t.toUpperCase().match(/[NSEW]/g) || [];
+    if (h.length === 2) { if (/[SW]/.test(h[0])) a = -Math.abs(a); if (/[SW]/.test(h[1])) b = -Math.abs(b); if (/[EW]/.test(h[0])) [a, b] = [b, a]; }
+    else if (Math.abs(a) > 90 && Math.abs(b) <= 90) [a, b] = [b, a];   // longitude first
+    return ok(a, b);
+  }
+  X.parseCoords = parseCoords;
+  async function pointResult(c, run) {
+    const o = origin(), it = { lat: c.lat, lng: c.lng, name: 'Dropped pin', sub: c.lat.toFixed(5) + ', ' + c.lng.toFixed(5), icon: '📍', cat: 'place', kind: 'search', d: o ? dist(o, c) : null, dir: o ? dirTo(o, c) : '' };
+    setItems([it]); fitAll();
+    // what is there: the nearest road and town, when the reverse lookup answers
+    try { const r = await tfetch('https://photon.komoot.io/reverse?lat=' + c.lat + '&lon=' + c.lng + '&limit=1&lang=en', {}, 6000), f = r.ok ? ((await r.json()).features || [])[0] : null, p = (f && f.properties) || null;
+      if (p && run === X.busy) { const road = [p.housenumber, p.street || (p.osm_key === 'highway' ? p.name : '')].filter(Boolean).join(' '), town = p.city || p.town || p.village || p.county || '';
+        it.name = road ? 'Near ' + road : p.name || it.name; it.sub = [it.sub, [town, p.state].filter(Boolean).join(', ')].filter(Boolean).join(' · '); setItems([it]); } } catch (_) {}
+  }
+  // a street address (starts with a house number): also asked of the US address service (api/geocode.js)
+  const isStreetAddr = (q) => /^\s*\d{1,6}[a-z]?\s+\S+/i.test(q) && /[a-z]{3,}/i.test(q);
+  async function usAddress(q) {
+    const r = await tfetch('api/geocode?q=' + encodeURIComponent(q), {}, 9000); if (!r.ok) return [];
+    return (await r.json()).map((a, i) => Object.assign(anyEl('node', 0, a.lat, a.lng, { name: a.name, 'addr:city': a.sub, place: 'house' }, 'census'), { _exact: true, _k: 'us' + i }));
+  }
   async function address(q, quiet, typing) {
     const run = ++X.busy, live = () => run === X.busy && X.mode === 'addr'; if (!quiet) msg('Searching…');
+    { const c = parseCoords(q); if (c) return pointResult(c, run); }
     const o = origin(), w = words(q), all = new Map(); let shown = '', errs = 0, fitted = false;
     const show = (final) => {
       if (!live()) return;
       const items = ranked([...all.values()], o, w), sig = items.map((x) => x.name + x.lat).join('|');
-      if (items.length) { if (sig !== shown || final) { shown = sig; setItems(items); if (!fitted || final) { fitAll(); fitted = true; } } }
+      if (items.length) { if (sig !== shown || final) { shown = sig; setItems(items); if (!fitted || final) { fitAll(); fitted = true; }
+          // a street address nobody has exactly: say so, above the nearest things found
+          if (final && street && !items.some((x) => x.exact)) RES.insertAdjacentHTML('afterbegin', `<div class='sr-msg sr-near'>That exact address isn’t on the map. These are the closest matches. You can also paste coordinates, like 32.6401, -116.9716.</div>`); } }
       else if (final) { setItems([]); msg(errs >= jobs.length ? 'Search needs a connection. Check your signal and try again.' : 'No places found. Try a street address, a city, a business name or any word in its name.'); }
     };
     const add = (src) => (els) => { if (!live()) return; mergeAny(all, els || [], src); show(false); };
     const miss = () => { errs++; };
     const jobs = [photonAll(q, o).then(add('photon'), miss)];
     if (o) jobs.push(phoNear(q, o, null, 20).then(add('photon'), miss));
+    const street = isStreetAddr(q), zip = (/\b(\d{5})(?:-\d{4})?\b(?!\s+[a-z]{4,}\s+(st|ave|rd|dr|blvd))/i.exec(q.replace(/^\s*\d+\s/, '')) || [])[1];
+    if (street && !typing) jobs.push(usAddress(q).then(add('census'), () => {}));
     if (o && !typing) {
       jobs.push(nomNear({ q }, o, 0.08).then(add('nominatim'), miss), nomNear({ q }, o, 0.3).then(add('nominatim'), miss));   // close by, and the wider area
       const ws = w.filter((x) => x.length >= 3);
@@ -415,6 +456,8 @@
     await Promise.allSettled(jobs);
     if (!live()) return;
     // nothing from any of them: the address search the app used before
+    // the address was not found exactly: its ZIP code area is offered too
+    if (street && zip && ![...all.values()].some((e) => e._exact)) { try { mergeAny(all, (await photonAll(zip + ' USA', o)).filter((e) => (e.tags || {}).place === 'postcode' || /postcode|postal/.test(JSON.stringify(e.tags || {}))).slice(0, 1), 'photon'); } catch (_) {} if (!live()) return; }
     if (!all.size) { try { const res = await window.Nav.search(q, o); if (!live()) return; res.forEach((r, i) => all.set('n' + i, anyEl('node', 0, r.lat, r.lng, { name: r.short, 'addr:city': r.name }, 'nominatim'))); } catch (_) {} }
     show(true);
   }
