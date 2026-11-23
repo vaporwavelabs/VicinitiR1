@@ -1,4 +1,6 @@
 {
+  "buildCommand": "node tools/build.js",
+  "outputDirectory": "dist",
   "headers": [
     {
       "source": "/(.*)",

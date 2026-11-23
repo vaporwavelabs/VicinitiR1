@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 const path = require('path');
 (async () => {
-  const fs = require('fs'), ROOT = path.join(__dirname, '..');
+  const fs = require('fs'), ROOT = process.env.VICINITI_ROOT || path.join(__dirname, '..');
   const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', json: 'application/json', mp3: 'audio/mpeg', webmanifest: 'application/manifest+json', bin: 'application/octet-stream' };
   const VJ = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   const hdrFor = (p) => { const out = {}; for (const h of VJ.headers) { const re = new RegExp('^' + h.source.replace(/\(\.\*\)/g, '.*') + '$'); if (re.test(p)) h.headers.forEach((x) => (out[x.key] = x.value)); } return out; };

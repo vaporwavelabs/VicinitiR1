@@ -1,6 +1,6 @@
 // Shared test harness: a signed-in rider with the backend mocked, on a phone-in-browser screen (390 x 664, touch).
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..');
+const ROOT = process.env.VICINITI_ROOT || path.join(__dirname, '..');
 const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', json: 'application/json', mp3: 'audio/mpeg', webmanifest: 'application/manifest+json', bin: 'application/octet-stream' };
 // the speech service stand-in's answer: a quarter second of quiet tone, as a WAV
 exports.tone = () => { const sr = 22050, n = Math.round(sr * 0.25), b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(600 * Math.sin(i / 8)), 44 + i * 2); return b; };

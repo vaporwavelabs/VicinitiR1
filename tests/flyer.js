@@ -4,7 +4,7 @@ const path = require('path');
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 390, height: 844 }, geolocation: { latitude: 32.7157, longitude: -117.1611 }, permissions: ['geolocation'], serviceWorkers: 'block' });
   // Serve the repo straight from disk so the test needs no web server.
-  const fs = require('fs'), ROOT = path.join(__dirname, '..');
+  const fs = require('fs'), ROOT = process.env.VICINITI_ROOT || path.join(__dirname, '..');
   const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', webmanifest: 'application/manifest+json', bin: 'application/octet-stream' };
   await ctx.route('http://localhost:8080/**', (r) => {
     const p = new URL(r.request().url()).pathname, f = path.join(ROOT, p === '/' ? 'index.html' : p);

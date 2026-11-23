@@ -8,7 +8,7 @@
 // what it was asked to say (tests/_phone.js); the real service is checked against the live site by tests/full.js.
 const H = require('./_phone.js'); const fs = require('fs'), path = require('path');
 const results = []; const check = (name, ok, detail) => { results.push(!!ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  ' + JSON.stringify(detail) : '')); };
-const ROOT = path.join(__dirname, '..');
+const ROOT = process.env.VICINITI_ROOT || path.join(__dirname, '..');
 const pick = (pack, lang = 'english') => async (ctx) => { await ctx.addInitScript(([p, l]) => { try { if (!localStorage.getItem('t-set')) { localStorage.setItem('t-set', '1'); if (p) localStorage.setItem('voicePack', p); if (l) localStorage.setItem('voiceLang', l); localStorage.setItem('crashDetect', '0'); } } catch (_) {} }, [pack, lang]); };
 // record who says what: a recording (which voice), a line made in the chosen voice, the phone's own voice (must never happen), a chime
 const EARS = () => { window.__h = []; window.__c = [];

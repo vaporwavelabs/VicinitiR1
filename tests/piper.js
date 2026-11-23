@@ -5,7 +5,7 @@
    timing is the same on every machine: Filipino and Spanish have every clip, English has none (to test the fallback),
    and the Gen Z pack has every clip from audio/genz/manifest.json (keep_straight ones are 3 s long). */
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), { execFileSync } = require('child_process');
-const ROOT = path.join(__dirname, '..'), M = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio/manifest.json'), 'utf8'));
+const ROOT = process.env.VICINITI_ROOT || path.join(__dirname, '..'), M = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio/manifest.json'), 'utf8'));
 const GZ = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio/genz/manifest.json'), 'utf8')), GZP = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio/genz/pack.json'), 'utf8')).navigation_voice;
 const GZF = [].concat(...Object.values(GZ.categories).map((r) => r.map((x) => x.file)));
 const PK = {}; for (const id of ['genz', 'gthang']) { const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'audio', id, 'manifest.json'), 'utf8')); PK[id] = { man, rows: [].concat(...Object.values(man.categories)), pack: JSON.parse(fs.readFileSync(path.join(ROOT, 'audio', id, 'pack.json'), 'utf8')).navigation_voice }; }

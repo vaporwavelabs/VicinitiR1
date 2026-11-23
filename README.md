@@ -276,6 +276,32 @@ its rules, and the `rider_card` / `rider_follows` functions, which never return 
 notes). **Until that script is run** the card still works: username, bio, affiliation, links and cover are kept with
 the rider's own account (only they see them), and FOLLOW and the counts stay hidden. `tests/profile.js` covers both.
 
+## Tracking through gaps: no signal, no GPS
+
+**No signal (GPS still works).** GPS needs no phone signal, so the rider's own marker keeps moving. What used to be lost
+was the path: only the newest position was sent when the signal came back. Now (`js/overwatch.js`) every position that
+cannot be sent is kept on the phone (one every 30 m or 20 s, 280 at most, the last 2 hours, kept through a reload) and
+goes up with the first position that gets through, in `positions.trail` (`db/2026-11-23-gap-trail.sql`). The rest of
+the group sees it as a dashed amber line (`js/track.js`) for 30 minutes and is told once: "Marcus is back in signal".
+Hiding your position drops a kept path and clears the one on the server. Settings → OVERWATCH shows how many points
+are waiting.
+
+**A silent rider.** The pin already says "3m ago". When that rider was riding the ride's route (within 80 m of it, at
+8 mph or more), a faint second pin shows where they would be by now at the speed they had: `?` · NAME · LIKELY HERE,
+following the route round bends, for up to 10 minutes. It is a guess and is drawn as one; falling behind, roll call
+and alerts never use it.
+
+**No GPS (tunnel, parking structure).** The rider's own marker is estimated:
+- on a route (navigating, or the ride's shared route): along the road, round the bends, at the last speed, up to 2 min;
+- no route: straight on for 30 s; where the phone reports a compass, turns it feels bend the path (up to 60 s).
+
+The marker is dimmed, the circle around it grows with the distance guessed, and the chip says `GPS LOST · ESTIMATING
+ALONG ROUTE (12 s)`, then `LAST ESTIMATE … AGO` when it stops guessing. An estimate is only drawn: it is never sent to
+the group and never counts for check-in, falling behind or crash detection.
+
+Limits (a web app, especially on iPhone): no tracking with the screen locked, no phone-to-phone link, and an estimate
+is only as good as the last speed. Test: `node tests/track.js`.
+
 ## Security (phase 1, applied 2026-11-21)
 - `db/2026-11-21-security-phase1.sql`. Emergency contact and medical notes live in `profile_private` (own row only);
   leaders, and the ride during a rider's SOS, read them through `sos_info(ride, user)`. Old apps writing them to
@@ -357,3 +383,11 @@ Riders choose it under Settings → VOICE.
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name
 (`viciniti-shell-vN`) in `sw.js` so installed copies pick up the update.
+
+Vercel runs `node tools/build.js` on every deploy: it copies the app to `dist/` with `js/`, `css/` and `sw.js`
+minified (about a quarter smaller on the wire). File names stay the same; the source stays readable. `api/` is
+deployed from the repository as before. `VICINITI_ROOT=$PWD/dist node tests/<name>.js` runs a test against the built
+copy.
+
+Measured, for the record (2026-11-23): the app's ~45 repeating timers together take about 2 ms of work per second
+(0.2% of one core), so they were left as they are; the cost on a phone is GPS and drawing the map.
