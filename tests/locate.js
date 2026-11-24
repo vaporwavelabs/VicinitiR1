@@ -209,6 +209,7 @@ const FAKE_GEO = () => {
   await pg.waitForTimeout(6000);
   const lg = await E(pg, () => { const L = Locate.diag.log, m = L.filter((e) => e[0] === 'm'), dd = L.filter((e) => e[0] === 'd'); return { m: m.length, last: m[m.length - 1], d: dd.length, dlast: dd[dd.length - 1], note: Locate.diag.file().note }; });
   check('as it runs, the comparison is collected: GPS, map, the distance between them, the distance to the database copy, its age, confirmed or not', lg.m >= 1 && lg.last.length === 10 && lg.last[9] === 1 && lg.last[7] >= 18 && lg.d >= 1 && lg.dlast[6] >= 18 && /m = comparison every 5 s/.test(lg.note) && /k = rider pressed CONFIRM/.test(lg.note), lg);
+  check('the map’s roads are read seldom, not every second (reading them all is heavy on a phone): 3 times at most in this whole scenario', (await E(pg, () => Locate.roadReads())) <= 3, await E(pg, () => Locate.roadReads()));
   // riding on: 60 m further, the confirmation no longer stands
   for (const x of [-117.1604, -117.1600, -117.1598]) { await E(pg, (x) => __geo.push(32.7157, x, { speed: 10, heading: 90 }), x); await pg.waitForTimeout(1000); } await pg.waitForTimeout(1500);
   const p3 = await E(pg, () => ({ st: document.querySelector('#dg-st').textContent, btn: document.querySelector('#dg-ok').textContent, m: Locate.diag.log.filter((e) => e[0] === 'm').slice(-1)[0] }));

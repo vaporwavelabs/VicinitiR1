@@ -2,7 +2,7 @@
    The speed limit of the road the rider is on, as a road sign on the left of the map above the speed readout: the white
    SPEED LIMIT sign in mph, a red ring in km/h. It turns red when the rider is more than 5 mph (8 km/h) over.
    Where it comes from: OpenStreetMap's signed limits (maxspeed), asked from the Overpass service for the roads within
-   about a mile and kept on the phone (the last 12 areas, for use with no signal). The rider is matched to the road
+   about a mile (the last 12 areas in memory; the last 4 kept on the phone for use with no signal). The rider is matched to the road
    within 30 m that runs the way they are heading. Not every road has its limit recorded: with none, no sign is shown
    (never a guess). The same roads tell the app when the rider is on a numbered highway, so the heading line reads
    "ON I-805 NORTH" with no navigation running. Settings › SHOW SPEED LIMIT (on). */
@@ -30,7 +30,9 @@
         const j = await res.json(), ways = [];
         for (const e of j.elements || []) { const t = e.tags || {}, sp = L.parse(t.maxspeed); if (!sp || !e.geometry || e.geometry.length < 2) continue; ways.push({ k: sp.kmh, m: sp.mph, r: t.ref || '', h: t.highway, g: e.geometry.map((p) => [+p.lon.toFixed(5), +p.lat.toFixed(5)]) }); }
         L.areas.push({ lat, lng, t: Date.now(), ways }); if (L.areas.length > 12) L.areas.shift();
-        try { localStorage.setItem('slAreas', JSON.stringify(L.areas)); } catch (_) { L.areas.splice(0, Math.max(1, L.areas.length - 4)); try { localStorage.setItem('slAreas', JSON.stringify(L.areas)); } catch (__) {} }
+        // kept for no-signal use: the latest 4 areas only (writing more than that stalls the phone for a moment each mile)
+        const save = () => { try { localStorage.setItem('slAreas', JSON.stringify(L.areas.slice(-4))); } catch (_) { try { localStorage.removeItem('slAreas'); } catch (__) {} } };
+        if (window.requestIdleCallback) requestIdleCallback(save, { timeout: 4000 }); else setTimeout(save, 1500);
         ok = true; break;
       } catch (_) {}
     }

@@ -64,24 +64,38 @@
 
   /* ---------------- the road, read from the map ---------------- */
   // every road line the map has loaded near a place, as [lng, lat] lists (a test can put its own in Locate.roads)
-  L.roads = (lat, lng, m) => {
-    const map = S.map && S.map.map, out = []; if (!map || !map.querySourceFeatures) return out;
-    let fs = []; try { fs = map.querySourceFeatures('pm', { sourceLayer: 'transportation' }); } catch (_) { return out; }
-    const dLat = m / 110540, dLng = m / (111320 * Math.cos(lat * D2R));
+  /* Reading the map's roads is the heavy part (thousands of lines in a city), so it is done seldom: the whole set is
+     read once and kept for 30 s or until the rider has moved 400 m, with each line's bounding box, and every question
+     after that ("which roads are within 300 m?") is answered from that copy. */
+  const BB = new WeakMap();
+  const boxOf = (cs) => { let b = BB.get(cs); if (!b) { let x0 = 180, y0 = 90, x1 = -180, y1 = -90; for (const q of cs) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; } b = [x0, y0, x1, y1]; BB.set(cs, b); } return b; };
+  const nearBox = (cs, lat, lng, dLat, dLng) => { const b = boxOf(cs); return lng >= b[0] - dLng && lng <= b[2] + dLng && lat >= b[1] - dLat && lat <= b[3] + dLat; };
+  const RC = { t: 0, lat: 0, lng: 0, lines: [], reads: 0 };
+  function allRoads(lat, lng) {
+    const map = S.map && S.map.map; if (!map || !map.querySourceFeatures) return [];
+    if (RC.lines.length && Date.now() - RC.t < 30000 && Math.abs(lat - RC.lat) < 0.0036 && Math.abs(lng - RC.lng) < 0.0043 && RC.map === map) return RC.lines;
+    let fs = []; try { fs = map.querySourceFeatures('pm', { sourceLayer: 'transportation' }); } catch (_) { return RC.lines; }
+    const out = [];
     for (const f of fs) {
       const pr = f.properties || {}; if (/^(path|track|rail|transit|ferry|pier|aerialway)$/.test(pr.class || '')) continue;
       const g = f.geometry; if (!g) continue;
-      for (const line of g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : []) {
-        if (line.length > 1 && line.some((q) => Math.abs(q[1] - lat) < dLat && Math.abs(q[0] - lng) < dLng)) out.push(line);
-      }
+      for (const line of g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : []) if (line.length > 1) out.push(line);
     }
+    RC.t = Date.now(); RC.lat = lat; RC.lng = lng; RC.lines = out; RC.map = map; RC.reads++;
+    return out;
+  }
+  L.roadReads = () => RC.reads;
+  L.roads = (lat, lng, m) => {
+    const dLat = m / 110540, dLng = m / (111320 * Math.cos(lat * D2R)), out = [];
+    for (const line of allRoads(lat, lng)) if (nearBox(line, lat, lng, dLat, dLng)) out.push(line);
     return out;
   };
   // the road through a place in a direction, followed onward: at the end of each piece, the piece that carries on straightest
   L.roadLine = (lat, lng, hd, lines) => {
     lines = lines || L.roads(lat, lng, 2500); if (!lines.length) return null;
     let cur = null;
-    for (const cs of lines) { const at = O.onLine(cs, lat, lng); if (!at || at.d > 35) continue; const off = turn(hd, at.brg), dir = off < 40 ? 1 : off > 140 ? -1 : 0; if (!dir) continue; if (!cur || at.d < cur.at.d) cur = { cs, at, dir }; }
+    const pLat = 50 / 110540, pLng = 50 / (111320 * Math.cos(lat * D2R));
+    for (const cs of lines) { if (!nearBox(cs, lat, lng, pLat, pLng)) continue; const at = O.onLine(cs, lat, lng); if (!at || at.d > 35) continue; const off = turn(hd, at.brg), dir = off < 40 ? 1 : off > 140 ? -1 : 0; if (!dir) continue; if (!cur || at.d < cur.at.d) cur = { cs, at, dir }; }
     if (!cur) return null;
     const out = [O.along(cur.cs, cur.at, 0, 1)].map((p) => [p.lng, p.lat]); let total = 0;
     const used = new Set();
@@ -93,7 +107,7 @@
       const end = out[out.length - 1], heading = out.length > 1 ? brg(out[out.length - 2], end) : hd;
       // the piece that carries on from here: within 12 m of the end, and the smallest change of direction (60 degrees at most)
       let nx = null;
-      for (const c2 of lines) { if (used.has(c2)) continue; const a2 = O.onLine(c2, end[1], end[0]); if (!a2 || a2.d > 12) continue;
+      for (const c2 of lines) { if (used.has(c2) || !nearBox(c2, end[1], end[0], pLat, pLng)) continue; const a2 = O.onLine(c2, end[1], end[0]); if (!a2 || a2.d > 12) continue;
         for (const dr of [1, -1]) { const room = dr > 0 ? a2.i < c2.length - 1 && !(a2.i === c2.length - 2 && a2.t > 0.98) : a2.i > 0 || a2.t > 0.02; if (!room) continue;
           const b2 = (a2.brg + (dr < 0 ? 180 : 0)) % 360, tn = turn(heading, b2); if (tn <= 60 && (!nx || tn < nx.tn)) nx = { cs: c2, at: a2, dir: dr, tn }; } }
       if (!nx) break; cur = nx;
@@ -108,7 +122,7 @@
     const tryLine = (cs, kind) => { const at = O.onLine(cs, lat, lng); if (at && at.d <= 80 && (!best || at.d < best.d)) { const p = O.along(cs, at, 0, 1); best = { lat: p.lat, lng: p.lng, d: at.d, kind, brg: at.brg }; } };
     for (const p of C.paths.values()) if (p.length > 1) tryLine(p, 'group');
     const rt = S.nav && S.nav.rt && S.nav.rt.geometry && S.nav.rt.geometry.coordinates; if (rt && rt.length > 1) tryLine(rt, 'route');
-    for (const cs of L.roads(lat, lng, 300)) tryLine(cs, 'road');
+    for (const cs of L.roads(lat, lng, 120)) tryLine(cs, 'road');
     return best;
   };
 
@@ -226,7 +240,7 @@
     let map = null;
     if (lost && g.est) map = { lat: g.est.lat, lng: g.est.lng, how: 'ESTIMATE · ' + String(g.est.mode).toUpperCase() };
     else if (S.me && S.me.lat != null) map = { lat: S.me.lat, lng: S.me.lng, how: S.me.snapped != null ? 'ON ROUTE' : 'AS GPS' };
-    if (map && gps && map.how === 'AS GPS') { let sn = null; try { sn = L.snap(gps.lat, gps.lng); } catch (_) {} if (sn && sn.d <= 30) map = { lat: sn.lat, lng: sn.lng, how: 'ON ' + (sn.kind === 'group' ? 'GROUP PATH' : sn.kind.toUpperCase()) }; }
+    if (map && gps && map.how === 'AS GPS') { let sn = null; const c = PN.sn; if (c && Date.now() - c.t < 3000 && Math.abs(c.lat - gps.lat) < 0.00014 && Math.abs(c.lng - gps.lng) < 0.00016) sn = c.sn; else { try { sn = L.snap(gps.lat, gps.lng); } catch (_) {} PN.sn = { t: Date.now(), lat: gps.lat, lng: gps.lng, sn }; } if (sn && sn.d <= 30) map = { lat: sn.lat, lng: sn.lng, how: 'ON ' + (sn.kind === 'group' ? 'GROUP PATH' : sn.kind.toUpperCase()) }; }
     const db = PN.db && PN.db.lat != null ? PN.db : null;
     return { gps, map, db, mapOff: mOf(gps, map), dbOff: mOf(gps || map, db), dbAge: db ? Math.max(0, Math.round((Date.now() - db.t) / 1000)) : null, lost };
   };
@@ -409,14 +423,15 @@
     const c = f.coords, sp = c.speed != null && !isNaN(c.speed) ? c.speed : S.me && S.me.speed, hd = c.heading != null && !isNaN(c.heading) ? c.heading : S.me && S.me.heading;
     CAL.hist.push({ t: now, lat: c.latitude, lng: c.longitude, acc: c.accuracy || 10, speed: sp || 0, heading: hd, accel: O.accelOf(g.vh) }); while (CAL.hist.length && now - CAL.hist[0].t > 70000) CAL.hist.shift();
     if (!DG.on || S.demo || S.sim || now - calAt < 10000) return; calAt = now;
-    for (const h of CAL.HZ) {
+    CAL.turn = ((CAL.turn || 0) + 1) % CAL.HZ.length;
+    for (const h of [CAL.HZ[CAL.turn]]) {   // one length a round, in turn: the work is spread out
       const past = CAL.hist.find((q) => Math.abs(now - q.t - h * 1000) <= 1500); if (!past || past.speed < 2 || past.heading == null) continue;
       let line = null; try { const rt = O.routeLine && O.routeLine(); const at = rt && O.onLine(rt, past.lat, past.lng); line = at && at.d < 60 ? { cs: rt, kind: 'route' } : L.lineFor(past.lat, past.lng, past.heading); } catch (_) {}
       const r = O.reckon({ lat: past.lat, lng: past.lng, speed: past.speed, heading: past.heading, acc: past.acc, age: h, line: line && line.cs, kind: line && line.kind, accel: past.accel });
       if (!r || r.hold) continue;
       CAL.sample({ mode: r.mode, unsteady: !!r.unsteady, age: h, err: dist([r.lng, r.lat], [c.longitude, c.latitude]), acc: r.acc, speed: past.speed });
     }
-    if (now - calSave > 30000) { calSave = now; try { localStorage.setItem('locCal', JSON.stringify(CAL.own)); localStorage.setItem('locCalPend', JSON.stringify(CAL.pend)); } catch (_) {} DG.keep(); }
+    if (now - calSave > 60000) { calSave = now; try { localStorage.setItem('locCal', JSON.stringify(CAL.own)); localStorage.setItem('locCalPend', JSON.stringify(CAL.pend)); } catch (_) {} DG.keep(); }
   };
   CAL.flush = async () => {
     const sb = V.sb; if (CAL.busy || !CAL.pend.length || !DG.on || !sb || !S.user || S.demo || navigator.onLine === false) return;
