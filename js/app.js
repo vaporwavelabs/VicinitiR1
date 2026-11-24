@@ -2261,7 +2261,9 @@
     const foc = S.camFocus || S.ovFocus;
     if (foc) { const p = posOf(foc); if (p) m.easeTo({ center: [p.lng, p.lat], zoom: 17, pitch: 0, bearing: 0, padding: PAD0, duration: d, easing: lin }); return; }
     const mode = S.cam;
-    try { if (m.getLayer('buildings-3d')) m.setLayoutProperty('buildings-3d', 'visibility', mode === 'chase' || mode === 'aerial' ? 'visible' : 'none'); } catch (_) {}
+    // 3D buildings: with a tilted camera, but never in the SIMPLE view, over the satellite photo or in battery saver (those hide them;
+    // showing them here on every GPS fix made them flash once a second). Only touched when it changes.
+    try { if (m.getLayer('buildings-3d')) { const flat = (window.MapView && MapView.view !== '3d') || (window.Saver && Saver.save) || (window.Layers && Layers.on && Layers.on.sat), want = (mode === 'chase' || mode === 'aerial') && !flat ? 'visible' : 'none'; if ((m.getLayoutProperty('buildings-3d', 'visibility') || 'visible') !== want) m.setLayoutProperty('buildings-3d', 'visibility', want); } } catch (_) {}
     const me = [S.me.lng, S.me.lat], v = S.me.speed || 0;
     // AERIAL: high above and behind, looking far down the road ahead (the route runs up the screen into the distance)
     if (mode === 'aerial') { try { if (m.getMaxPitch() < 78) m.setMaxPitch(78); } catch (_) {} m.easeTo({ center: me, bearing: aheadBearing(), pitch: 74, zoom: v > 25 ? 15.3 : 15.9, padding: { top: Math.round(h * 0.6), bottom: 0, left: 0, right: 0 }, duration: d, easing: lin }); return; }

@@ -324,7 +324,7 @@
   function setOrbit(on) {
     if (U.orbit === on) return; U.orbit = on; if (!on) return;
     const m = S.map && S.map.map; S.camFocus = null; S.camFree = true; U.ob = null; U.ot = 0; U.oc = S.me ? [S.me.lng, S.me.lat] : null; U.orbitAt = performance.now() + 750;
-    try { if (m && m.getLayer('buildings-3d')) m.setLayoutProperty('buildings-3d', 'visibility', 'visible'); } catch (_) {}
+    try { const flat = (window.MapView && MapView.view !== '3d') || (window.Saver && Saver.save) || (window.Layers && Layers.on && Layers.on.sat); if (m && m.getLayer('buildings-3d') && !flat) m.setLayoutProperty('buildings-3d', 'visibility', 'visible'); } catch (_) {}
     try { if (m && S.me) m.easeTo({ center: [S.me.lng, S.me.lat], pitch: 55, zoom: 16.6, bearing: m.getBearing(), padding: { top: 0, bottom: isSide() ? 0 : Math.round(sh.offsetHeight * 0.9), left: 0, right: 0 }, duration: 700, u2raw: true }); } catch (_) {}
     requestAnimationFrame(orbitLoop);
   }

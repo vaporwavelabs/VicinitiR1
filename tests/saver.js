@@ -47,6 +47,14 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   await E(() => { Saver.charging = true; }); await pg.waitForTimeout(3500);
   const s6 = await st();
   check('…plugged in: the full map is back', !s6.save && s6.dt === s0.dt && s6.hill, s6);
+  // the flashing seen on a phone: SIMPLE view with the tilted camera chosen. Every GPS fix put the 3D buildings back for a moment.
+  await E(() => { __V.go('ride'); MapView.apply('simple'); __V.S.cam = 'chase'; window.__vis = []; window.__sd = 0; const m = __V.S.map.map; m.on('styledata', () => { __sd++; }); });
+  await pg.waitForTimeout(800); await E(() => { window.__sd = 0; });
+  for (let i = 0; i < 6; i++) { await E(() => { __V.applyCam(true); const m = __V.S.map.map; __vis.push(m.getLayoutProperty('buildings-3d', 'visibility')); }); await pg.waitForTimeout(120); await E(() => { __vis.push(__V.S.map.map.getLayoutProperty('buildings-3d', 'visibility')); }); await pg.waitForTimeout(500); }
+  const fl = await E(() => ({ vis: __vis, sd: __sd, view: MapView.view, cam: __V.S.cam }));
+  check('SIMPLE view with the tilted camera: the 3D buildings stay away on every GPS fix (they used to flash once a second), and the map is not restyled each time', fl.vis.every((v) => v === 'none') && fl.sd <= 1 && fl.view === 'simple', fl);
+  await E(() => MapView.apply('3d')); await pg.waitForTimeout(900);
+  check('back in the 3D view they return', (await E(() => __V.S.map.map.getLayoutProperty('buildings-3d', 'visibility') || 'visible')) === 'visible');
   check('no page errors', errs.length === 0, errs); await b.close();
   const ok = results.filter(Boolean).length; console.log(ok + '/' + results.length + ' passed'); process.exit(ok === results.length ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

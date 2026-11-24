@@ -46,7 +46,7 @@
     if (M.view === 'sat' || (window.Layers && Layers.on && Layers.on.sat)) return;   // js/layers.js hides them under the photo and puts them back after
     const vis = M.view === 'simple' ? 'none' : 'visible';
     for (const id of BLD) try { if (m.getLayer(id) && m.getLayoutProperty(id, 'visibility') !== vis) m.setLayoutProperty(id, 'visibility', vis); } catch (_) {}
-    if (M.view === 'simple') try { if (m.getLayer('buildings-3d')) m.setLayoutProperty('buildings-3d', 'visibility', 'none'); } catch (_) {}
+    if (M.view === 'simple') try { if (m.getLayer('buildings-3d') && m.getLayoutProperty('buildings-3d', 'visibility') !== 'none') m.setLayoutProperty('buildings-3d', 'visibility', 'none'); } catch (_) {}
   }
   M.apply = (v, announce, init) => {
     if (!VIEWS.includes(v)) v = '3d';
