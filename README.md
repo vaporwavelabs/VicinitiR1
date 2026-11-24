@@ -365,6 +365,15 @@ to what a web app on a phone can do. `js/locate.js`, with the estimator in `js/o
 Not built, on purpose: wheel-speed and gyro-bias filters, a routing graph on the phone, particle filters. They need
 the bike's own sensors or a native app. Test: `node tests/locate.js`.
 
+## Live link repairs itself (2026-11-23)
+
+LIVE LINK DOWN was showing for a rider whose ride had been entered by a path that never opened the live subscription
+(the server log showed the phone's socket connecting with "no active subscriptions"), so it could not come back by
+itself. Now, when the link is not joined for 20 s (then every 30 s) the app builds the subscription again from scratch
+with the rider's current sign-in (`__V.resubscribe`, watched in `js/overwatch.js`); against the real service that
+joins in about 4 s. Settings › OVERWATCH shows the link's state, the last error and how often it was rebuilt. The ride
+always kept updating by fetching every 6 s meanwhile. With nobody else in the ride the warning is not shown.
+
 ## Ride roster on ROLL CALL (2026-11-23)
 
 `js/roster.js`: the roll call sheet opens with the roll-out clock (counting down to the ride's time; ROLLING and the
