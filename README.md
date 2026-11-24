@@ -365,6 +365,14 @@ to what a web app on a phone can do. `js/locate.js`, with the estimator in `js/o
 Not built, on purpose: wheel-speed and gyro-bias filters, a routing graph on the phone, particle filters. They need
 the bike's own sensors or a native app. Test: `node tests/locate.js`.
 
+## The app's address (2026-11-24)
+
+The app is at **https://ridanza.vercel.app**. The old address, viciniti.vercel.app, still serves the same app (both are
+domains of the one Vercel project), so links and home-screen icons made before keep working. Invite links, share
+cards and the page's preview image now use the Ridanza address. A browser treats the two addresses as different
+sites: a rider signed in on one is not signed in on the other. In Supabase › Authentication › URL Configuration the
+Site URL and Redirect URLs should list the Ridanza address, or emailed sign-in links go to the old one.
+
 ## Live link repairs itself (2026-11-23)
 
 LIVE LINK DOWN was showing for a rider whose ride had been entered by a path that never opened the live subscription

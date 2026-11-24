@@ -203,12 +203,12 @@
         }
         const stats = [['Distance', fmtDist(r.m || 0)], ['Duration', fmtDur(r.s)], ['Avg speed', fmtSpd(r.v)], ['Elevation', fmtEl(r.g)]];
         stats.forEach(([k2, v], j) => { const x = 70 + (j % 2) * 480, y = 1050 + Math.floor(j / 2) * 120; g.fillStyle = '#7d7d7d'; g.font = '600 32px "Exo 2", sans-serif'; g.fillText(k2, x, y); g.fillStyle = '#0b0b0b'; g.font = '800 52px "Exo 2", sans-serif'; g.fillText(v, x, y + 58); });
-        g.fillStyle = '#9a9a9a'; g.font = '600 30px "Exo 2", sans-serif'; g.fillText('Ridden with Ridanza · viciniti.vercel.app', 70, 1310);
+        g.fillStyle = '#9a9a9a'; g.font = '600 30px "Exo 2", sans-serif'; g.fillText('Ridden with Ridanza · ridanza.vercel.app', 70, 1310);
         cv.toBlob((b) => res(b), 'image/png');
       } catch (_) { res(null); }
     });
   }
-  const APP = 'https://viciniti.vercel.app/';
+  const APP = 'https://ridanza.vercel.app/';
   C.share = async (site, r, c) => {
     const text = 'Rode ' + fmtDist(r.m || 0) + (r.s ? ' in ' + fmtDur(r.s) : '') + (r.name ? ' (' + r.name + ')' : '') + ' with Ridanza.';
     const open = (u) => { const w = window.open(u, '_blank', 'noopener,noreferrer'); if (!w) location.href = u; };

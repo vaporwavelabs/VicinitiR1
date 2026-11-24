@@ -1,7 +1,7 @@
 // Full walk-through against a deployed site. Usage: node tests/full.js [baseUrl]
 const { chromium } = require('playwright');
 const path = require('path');
-const BASE = process.argv[2] || 'https://viciniti.vercel.app/';
+const BASE = process.argv[2] || 'https://ridanza.vercel.app/';
 const SHOTS = path.join(__dirname, 'shots');
 const results = [];
 const H2tap = (pg, sel) => pg.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return false; const r = e.getBoundingClientRect(); if (r.width < 4) return false; const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (t === e || e.contains(t)); }, sel);   // visible and on top at its centre

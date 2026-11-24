@@ -18,7 +18,7 @@ module.exports = async (req, res) => {
   const fl = r && r.flyer && typeof r.flyer === 'object' ? r.flyer : null;
   const photo = fl && typeof fl.photo === 'string' && fl.photo.startsWith(SB + '/storage/v1/object/public/flyers/') ? fl.photo : null;
   const style = fl && ['top', 'steel', 'center'].includes(fl.style) ? fl.style : 'top';
-  const app = '/?join=' + code, img = photo || 'https://viciniti.vercel.app/logo.jpg';
+  const app = '/?join=' + code, img = photo || 'https://ridanza.vercel.app/logo.jpg';
   const custom = photo ? `<a class="f cu ${style}" href="${app}" aria-label="Open and join ${esc(r.name)}"><img src="${esc(photo)}" alt="">
 <div class="tt"><h2>${esc(String(fl.title || r.name || '').toUpperCase())}</h2>${fl.tagline ? `<em>${esc(String(fl.tagline).toUpperCase())}</em>` : ''}</div>
 <div class="bt">${fl.line ? `<b>${esc(fl.line)}</b>` : ''}${fl.notes ? `<span>${esc(fl.notes)}</span>` : ''}<i>RIDE CODE ${esc(code)} · TAP THE FLYER TO JOIN</i></div></a>` : '';
@@ -29,7 +29,7 @@ module.exports = async (req, res) => {
 <meta property="og:type" content="website"><meta property="og:site_name" content="RIDANZA">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(img)}">${photo ? '' : '<meta property="og:image:width" content="720"><meta property="og:image:height" content="720">'}
-<meta property="og:url" content="https://viciniti.vercel.app/i/${code}">
+<meta property="og:url" content="https://ridanza.vercel.app/i/${code}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(img)}">
 <style>body{margin:0;font-family:-apple-system,Helvetica,Arial,sans-serif;background:#0b0b0b;color:#fff;display:grid;place-items:center;min-height:100vh}
 .c{max-width:460px;width:100%;padding:14px;box-sizing:border-box}
