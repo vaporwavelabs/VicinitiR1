@@ -823,7 +823,8 @@
     $('#crw-sum-when').textContent = dtSummary().replace('\n', ' · ');
     const start = $('#cr-meet').value.trim(), end = $('#cr-end').value.trim();
     const R = [`<button type="button" data-to="2"><i class="s">S</i><span>${esc(start || 'Start not set')}</span></button>`,
-      ...crStops.map((s, i) => `<button type="button" data-to="3"><i class="p">${i + 1}</i><span>${kindIcon(s.kind)} ${esc(s.label || 'Stop')}</span></button>`),
+      ...crStops.slice(0, crStops.length > 2 ? 1 : 2).map((s, i) => `<button type="button" data-to="3"><i class="p">${i + 1}</i><span>${kindIcon(s.kind)} ${esc(s.label || 'Stop')}</span></button>`),
+      ...(crStops.length > 2 ? [`<button type="button" data-to="3" class="cw-more"><i class="p">+${crStops.length - 1}</i><span>${crStops.length - 1} more stops</span></button>`] : []),   // a long list is folded so the summary fits the screen
       `<button type="button" data-to="4"><i class="e">E</i><span>${endOpen ? 'End decided later' : esc(end || 'End not set')}</span></button>`];
     $('#crw-sum-route').innerHTML = R.join('');
     $('#crw-sum-teams').innerHTML = crTeams.length ? crTeams.map((t, i) => `<div><i style="background:${t.color}"></i>${esc(teamName(t, i))}</div>`).join('') : '<div class="dim">No teams. Everyone rides together.</div>';
@@ -989,7 +990,7 @@
      (ride_members.hidden_at; the ride and everyone else's history stay). */
   const PAST = ['ended', 'cancelled'];
   const trashSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
-  function rideRow(el, html, open, del, label, cls) {
+  function listRow(el, html, open, del, label, cls) {
     const d = document.createElement('div'); d.className = 'ride-row' + (cls ? ' ' + cls : '');
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ride-item'; b.innerHTML = html; b.onclick = open; d.appendChild(b);
     if (del) { const x = document.createElement('button'); x.type = 'button'; x.className = 'ride-del'; x.innerHTML = trashSvg; x.setAttribute('aria-label', 'Delete ' + label); x.onclick = async (e) => { e.stopPropagation(); if (await del()) d.remove(); }; d.appendChild(x); }
@@ -997,7 +998,7 @@
   }
   function renderDrafts(el) {
     const ds = drafts(); if (!ds.length) return;
-    ds.forEach((d) => rideRow(el, `<span><em class="ride-tag">CONTINUE RIDE SETUP</em><b>${esc((d.name || '').trim() || 'Untitled ride')}</b><small class="dim">${esc(STEP_NAMES[Math.min(STEPS, d.step || 1)] || '')} · saved ${new Date(d.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small></span>`,
+    ds.forEach((d) => listRow(el, `<span><em class="ride-tag">CONTINUE RIDE SETUP</em><b>${esc((d.name || '').trim() || 'Untitled ride')}</b><small class="dim">${esc(STEP_NAMES[Math.min(STEPS, d.step || 1)] || '')} · saved ${new Date(d.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small></span>`,
       () => draftOpen(d.id), () => draftDelete(d.id), 'ride setup ' + ((d.name || '').trim() || 'untitled'), 'ride-draft'));
   }
   async function hideRide(r) {
@@ -1014,7 +1015,7 @@
     const { data } = await sb.from('ride_members').select('role, hidden_at, rides(id,name,status,code,created_at)').eq('user_id', S.user.id).is('hidden_at', null).order('joined_at', { ascending: false }).limit(30);
     const el = $('#rides-list');
     (data || []).forEach((m) => { const r = m.rides; if (!r || m.hidden_at) return; const past = PAST.includes(r.status);
-      rideRow(el, `<span><b>${esc(r.name)}</b><small class="dim">${r.code} · ${m.role}</small></span><span class="dim">${r.status.toUpperCase()}</span>`, () => enterRide(r.id, true), past ? () => hideRide(r) : null, r.name || 'ride'); });
+      listRow(el, `<span><b>${esc(r.name)}</b><small class="dim">${r.code} · ${m.role}</small></span><span class="dim">${r.status.toUpperCase()}</span>`, () => enterRide(r.id, true), past ? () => hideRide(r) : null, r.name || 'ride'); });
     renderSoloRides(el);
     if (!el.children.length) el.innerHTML = '<div class="dim">no rides yet</div>';
   }
@@ -2008,7 +2009,7 @@
     const all = lsJSON('soloRides', []); if (!all.length) return;
     const h = document.createElement('div'); h.className = 'lcd-title'; h.textContent = 'SOLO RIDES'; el.appendChild(h);
     all.forEach((r) => { const day = new Date(r.at).toLocaleDateString([], { month: 'short', day: 'numeric' });
-      rideRow(el, `<span><b>${day}</b><small class="dim">${fmtDist(r.meters)} · ${fmtSecs(r.secs)} · top ${fmtSpeed(r.topMps)} ${unit()}</small></span><span class="dim">SOLO</span>`, () => showSoloStats(r),
+      listRow(el, `<span><b>${day}</b><small class="dim">${fmtDist(r.meters)} · ${fmtSecs(r.secs)} · top ${fmtSpeed(r.topMps)} ${unit()}</small></span><span class="dim">SOLO</span>`, () => showSoloStats(r),
         () => { if (!confirm('Delete your solo ride of ' + day + '?')) return false; localStorage.setItem('soloRides', JSON.stringify(lsJSON('soloRides', []).filter((x) => x.id !== r.id))); toast('Solo ride deleted'); return true; }, 'solo ride of ' + day); });
   }
 

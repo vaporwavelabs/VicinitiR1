@@ -162,3 +162,8 @@ body.ui2 #sheet .cw .crw-tmin{display:flex;align-items:center;gap:6px;padding:4p
 .cw .crw-tedit small{flex:1;min-width:0;color:#8f8f8f;font:600 13px 'Exo 2',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cw .crw-tedit span{color:#8f8f8f;font-size:18px}
 .cw .crw-done{margin-left:auto;margin-right:6px;min-height:42px;padding:0 16px;border-radius:999px;border:0;background:var(--v-green);color:var(--v-green-ink);font:900 13px/1 'Exo 2',sans-serif;letter-spacing:.1em;cursor:pointer}
+/* the summary fits the screen: route lines a little tighter, teams side by side, the practice note left out */
+.cw .cw-route button{padding:9px 12px}
+.cw .cw-route .cw-more span{color:#b8b8b8}
+.cw .crw-tlist{flex-direction:row;flex-wrap:wrap;gap:6px 14px}
+.cw .crw-sim .cw-hint{display:none}

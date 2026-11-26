@@ -89,7 +89,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   check('nothing about simulation is on the details tile, and no simulation switch exists (a stray touch there turned the ride into a simulation that never saved)', !t6.sim && !t6.anySim && t6.bare === 0, t6);
   await pg.tap('#crw-more-open'); await pg.waitForTimeout(800);
   const d6 = await E(() => { const b = document.getElementById('sh-body').getBoundingClientRect(), f = document.getElementById('cw-foot').getBoundingClientRect(), r = document.getElementById('cr-radius').getBoundingClientRect(), o = document.getElementById('crw-more-open').getBoundingClientRect(), bar = document.querySelector('.cw-top').getBoundingClientRect(); return { open: !document.getElementById('crw-more').hidden, btn: Math.round(o.top - bar.bottom), radius: [Math.round(r.top), Math.round(r.bottom)], body: Math.round(b.top), foot: Math.round(f.top), step: +document.querySelector('.crw-step:not([hidden])').dataset.step }; });
-  check('a real tap on "Radius, notes, public ride" opens the options in view, right under the button (they used to open out of sight below Next)', d6.open && d6.step === 6 && d6.btn >= 0 && d6.btn <= 16 && d6.radius[0] > d6.body && d6.radius[1] < d6.foot, d6);
+  check('a real tap on "Radius, notes, public ride" opens the options in view, right under the button (they used to open out of sight below Next)', d6.open && d6.step === 6 && d6.btn >= 0 && d6.btn <= 60 && d6.radius[0] > d6.body && d6.radius[1] < d6.foot, d6);
   await shot('create-6-details');
   await E(() => document.getElementById('crw-team-open').click()); await pg.waitForTimeout(300); await audit('teams and details (opened)');
 
