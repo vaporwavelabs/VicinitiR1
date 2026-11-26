@@ -110,6 +110,7 @@
     const b = el(); clearTimeout(hideT); clearTimeout(dockT);
     b.querySelector('.sg-ic').innerHTML = svg(w.kind); b.querySelector('b').textContent = String(w.title || S.name(w.kind)).toUpperCase(); b.querySelector('small').textContent = w.sub || '';
     b.dataset.kind = w.kind; b.dataset.stay = w.stay ? '1' : ''; b.classList.toggle('sg-center', !!w.stay); b.hidden = false; b.classList.remove('sg-on'); void b.offsetWidth; b.classList.add('sg-on');
+    try { window.__V && __V.popBottom && __V.popBottom(); } catch (_) {}
     S.last = { kind: w.kind, title: b.querySelector('b').textContent, sub: w.sub || '', at: Date.now(), stay: w.stay };
     if (w.stay) dockT = setTimeout(() => { if (cur === w) toDock(w); }, ms || CENTRE_MS); else hideT = setTimeout(S.hide, w.ms);
   }

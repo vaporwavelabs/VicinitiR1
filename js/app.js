@@ -37,7 +37,10 @@
      --pop-b is how far up that is: the top of the menu sheet, measured, so it follows the sheet as it opens and closes. */
   const popBottom = () => { const sh = document.getElementById('sheet'), vh = window.innerHeight; let b = 16;
     if (sh && sh.offsetParent !== null) { const r = sh.getBoundingClientRect(); if (r.height && r.top < vh) b = vh - r.top + 12; }
-    b = Math.max(16, Math.min(b, vh - 200)); document.documentElement.style.setProperty('--pop-b', Math.round(b) + 'px'); };
+    b = Math.max(16, Math.min(b, vh - 200)); document.documentElement.style.setProperty('--pop-b', Math.round(b) + 'px');
+    // a warning sign showing there too: the message sits just above it, never on top of its X
+    const w = document.getElementById('sg-warn'), wh = w && !w.hidden ? w.offsetHeight + 10 : 0;
+    document.documentElement.style.setProperty('--toast-b', Math.round(Math.min(b + wh, vh - 120)) + 'px'); };
   window.addEventListener('resize', popBottom); setInterval(popBottom, 700); setTimeout(popBottom, 0);
   const toast = (m, ms = 2500) => { const t = $('#toast'); popBottom();
     if (!t._x) { t._x = true; t.addEventListener('click', (e) => { if (e.target.closest('.t-x')) { clearTimeout(t._t); t.hidden = true; } }); }
@@ -2675,7 +2678,7 @@
     try { if (S.ride && !S.demo && !S.sim && !S.solo) localStorage.setItem('reloadResume', JSON.stringify({ id: S.ride.id, at: Date.now() })); else localStorage.removeItem('reloadResume'); } catch (_) {}
     return true;
   }
-  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, beforeReload, snapToRoute: g(() => snapToRoute), voiceSaved: () => (S.user && S.user.user_metadata && S.user.user_metadata.voice) || null,
+  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, beforeReload, popBottom, snapToRoute: g(() => snapToRoute), voiceSaved: () => (S.user && S.user.user_metadata && S.user.user_metadata.voice) || null,
       // keep the chosen voice with the account (not for a practice run or signed out; never awaited inside an auth callback)
       saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), resubscribe: () => { try { if (S.ride && !S.demo && !S.solo && sb) subscribe(); } catch (e) { console.warn(e); } }, joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), enterRide: g(() => enterRide), joinCode: g(() => joinCode), renderLobby: g(() => renderLobby), renderRollcall: g(() => renderRollcall), leadsTeam: g(() => leadsTeam), isMainLead: g(() => isMainLead), crTeams: () => crTeams, teamName: g(() => teamName), loadRides: g(() => loadRides), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
   boot();
