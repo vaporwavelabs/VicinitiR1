@@ -365,6 +365,24 @@ to what a web app on a phone can do. `js/locate.js`, with the estimator in `js/o
 Not built, on purpose: wheel-speed and gyro-bias filters, a routing graph on the phone, particle filters. They need
 the bike's own sensors or a native app. Test: `node tests/locate.js`.
 
+## One ride session at a time; issues found in the logs (2026-11-26)
+
+- **One session.** A rider is in one thing at once: a solo ride, or one group ride. Joining (code, link, public ride,
+  invite, MY RIDES) or starting JUST RIDE first ends what is on (`endSessionFor` in `js/app.js`): a solo ride under way
+  is ended and saved after the rider says yes; a rider in a group ride under way is asked and leaves it; the leader of
+  a ride under way is told to end it first; a lobby of a ride not yet started is just closed (still signed up). The
+  server enforces it for rides under way (`join_ride`, `join_public`, `db/2026-11-26-one-ride-session.sql`).
+  Test: `node tests/session.js`.
+- **Positions after leaving.** A phone kept sending its position to a ride the rider had left, which the server refused
+  (35 times in two hours). Leaving now takes the position down first, then marks the rider gone, and nothing is sent
+  to a ride the rider has left.
+- **Flyer could never be saved.** `rides.flyer` and the `flyers` photo bucket did not exist
+  (`db/2026-11-26-ride-flyer.sql`). The invite page still reads the ride through `ride_preview`, which does not return
+  the flyer yet.
+- **Background fetching.** With the live link down, a phone in the background kept fetching the ride about once a
+  minute for over an hour. Fetching now waits until the app is on screen (it catches up at once when it is).
+- **"User already registered"** on sign-up now tells the rider to log in instead of showing the raw message.
+
 ## The app's address (2026-11-24)
 
 The app is at **https://ridanza.vercel.app**. The old address, viciniti.vercel.app, still serves the same app (both are

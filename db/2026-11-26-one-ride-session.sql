@@ -1,0 +1,4 @@
+-- One ride session at a time (applied 2026-11-26). Joining a ride that is under way takes the rider out of any other
+-- ride under way (as a rider); a rider who is leading a ride under way must end it first. Joining a ride planned for
+-- later changes nothing else. join_ride and join_public are replaced in full; see the live definitions in the database.
+-- (The app asks first: js/app.js endSessionFor.)

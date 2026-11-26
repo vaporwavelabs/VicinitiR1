@@ -753,12 +753,14 @@
   // a public ride is joined by its id (its join code is never sent to people browsing)
   async function joinPublic(id) {
     if (!S.user || S.demo) return toast('Sign in to join rides');
+    if (!(await endSessionFor(id, 'join this ride'))) return;
     const { data, error } = await sb.rpc('join_public', { p_ride: id });
     if (error || !data) return toast((error && error.message) || 'Could not join this ride');
     fx('done'); await enterRide(id, true);
   }
   async function joinCode(c) {
     if (!S.user || S.demo) return toast('Sign in to join rides');
+    if (!(await endSessionFor(null, 'join this ride'))) return;
     const { data, error } = await sb.rpc('join_ride', { p_code: c });
     if (error) { $('#jn-err').textContent = error.message; return toast(error.message); }
     const id = typeof data === 'string' ? data : data?.id || data?.ride_id || data?.[0]?.id;
@@ -905,7 +907,36 @@
   }
 
   /* ---------- ride loading & realtime ---------- */
+  /* ONE SESSION AT A TIME. A rider is in one thing at once: a solo ride, or one group ride. Going into another ride
+     (joining by code or link, a public ride, an invite, MY RIDES) or starting JUST RIDE first ends what is on:
+       solo ride under way   asks, then ends it and saves it to the rider's rides (no stats screen in the way)
+       group ride under way  a rider is asked and leaves it; the leader is told to end it first (STOP)
+       a ride's lobby        (not started) just closed here; the rider stays signed up for it
+     The server enforces the same for rides under way (join_ride / join_public, db/2026-11-26-one-ride-session.sql). */
+  const sessionKind = () => (S.demo || S.sim ? null : S.solo && S.startedAt ? 'solo' : S.ride ? (S.ride.status === 'live' && S.startedAt ? 'live' : 'lobby') : null);
+  function endSoloQuiet() {
+    try { if (window.ProfileCard) ProfileCard.logRide({ meters: S.trip, name: 'Solo ride', solo: true, lead: false, track: S.track, secs: S.startedAt ? (Date.now() - S.startedAt) / 1000 : 0, avg: S.speedN ? S.speedSum / S.speedN : 0, gain: S.elev?.gain || 0 }); } catch (_) {}
+    try { const mi = Geo.metersToMiles(S.trip); localStorage.setItem('odo', ((+localStorage.getItem('odo') || 0) + (S.units === 'kmh' ? S.trip / 1000 : mi)).toFixed(1)); } catch (_) {}
+    let r = null; try { r = saveSoloRide(); } catch (_) {}
+    leaveRide(); S.solo = false; document.body.classList.remove('solo');
+    toast('Solo ride ended and saved' + (S.trip ? ' · ' + fmtDist(S.trip) : '') + '.', 3000);
+    return r;
+  }
+  // true when it is fine to go on to `targetId` (null: a solo ride); false when the rider said no, or must end their ride first
+  async function endSessionFor(targetId, what) {
+    const k = sessionKind(); if (!k) return true;
+    if (k !== 'solo' && targetId && S.ride && S.ride.id === targetId) return true;   // the same ride: nothing to end
+    const here = S.ride ? '“' + (S.ride.name || 'this ride') + '”' : '';
+    if (k === 'solo') { if (!confirm('You are on a solo ride.\n\nEnd it (it is saved to your rides) and ' + what + '?')) return false; endSoloQuiet(); return true; }
+    if (k === 'live') {
+      if (S.ride.host_id === S.user?.id) { toast('You are leading ' + here + '. End it first (STOP), then ' + what + '.', 5000); return false; }
+      if (!confirm('You are riding with ' + here + '.\n\nLeave it and ' + what + '?')) return false;
+      await markLeft(); leaveRide(); return true;
+    }
+    leaveRide(); return true;   // a lobby: closed here, still signed up
+  }
   async function enterRide(id, toLobby = false) {
+    if (!(await endSessionFor(id, 'open this ride'))) return;
     const { data: ride, error } = await sb.from('rides').select('*').eq('id', id).single();
     if (error || !ride) return toast('Could not open ride');
     S.ride = ride; S.launch = freshLaunch(); await loadMembers(); { const me = S.members.get(S.user?.id); if (me && me.status !== 'left' && S.leftRideId === id) S.leftRideId = null; } subscribe(); loadFeed();
@@ -1216,7 +1247,8 @@
   }));
   $('#btn-start').onclick = () => { fx('tap'); startRideUI(); };
   // leaving: the position is taken down first, while the server still counts this rider as a member, then the rider is marked as gone
-  const markLeft = async () => { try { await blankMyPos(); } catch (_) {} S.leftRideId = S.ride.id; await sb.from('ride_members').update({ status: 'left', left_at: new Date().toISOString() }).eq('ride_id', S.ride.id).eq('user_id', S.user.id); };
+  const markLeft = async () => { try { await Promise.race([blankMyPos(), new Promise((r) => setTimeout(r, 2500))]); } catch (_) {}   // (never more than a moment's wait on a bad signal)
+    S.leftRideId = S.ride.id; await sb.from('ride_members').update({ status: 'left', left_at: new Date().toISOString() }).eq('ride_id', S.ride.id).eq('user_id', S.user.id); };
   $('#btn-leave-lobby').onclick = async () => { await markLeft(); leaveRide(); go('home'); };
 
   /* ---------- in-ride ---------- */
@@ -1840,7 +1872,7 @@
     const secs = (Date.now() - S.startedAt) / 1000; $('#vf-meet').textContent = Math.floor(secs / 3600) + ':' + String(Math.floor((secs % 3600) / 60)).padStart(2, '0') + ':' + String(Math.floor(secs % 60)).padStart(2, '0');
     S.skinObj && S.skinObj.update(S.skinEl, st);
   }
-  $('#btn-just-ride').onclick = () => { S.solo = true; S.ride = null; S.members.clear(); S.positions.clear(); S.me = null; $('#led-sync').classList.add('blue'); fx('solo'); startRideUI(); toast('Recording — press STOP to finish'); };
+  $('#btn-just-ride').onclick = async () => { if (S.solo && S.startedAt) return startRideUI(); if (!(await endSessionFor(null, 'start a solo ride'))) return; S.solo = true; S.ride = null; S.members.clear(); S.positions.clear(); S.me = null; $('#led-sync').classList.add('blue'); fx('solo'); startRideUI(); toast('Recording — press STOP to finish'); };
   function saveSoloRide() {
     const secs = S.startedAt ? (Date.now() - S.startedAt) / 1000 : 0;
     const r = { id: Date.now(), at: new Date().toISOString(), meters: Math.round(S.trip), secs: Math.round(secs), topMps: S.top, avgMps: S.speedN ? S.speedSum / S.speedN : 0, track: S.track.map((p) => [+p[0].toFixed(5), +p[1].toFixed(5)]) };
@@ -2517,7 +2549,7 @@
   if (qs.get('join') || qs.get('ride') || qs.get('invites')) history.replaceState(null, '', location.pathname + location.hash);
   try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, snapToRoute: g(() => snapToRoute), voiceSaved: () => (S.user && S.user.user_metadata && S.user.user_metadata.voice) || null,
       // keep the chosen voice with the account (not for a practice run or signed out; never awaited inside an auth callback)
-      saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), resubscribe: () => { try { if (S.ride && !S.demo && !S.solo && sb) subscribe(); } catch (e) { console.warn(e); } }, joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), enterRide: g(() => enterRide), renderRollcall: g(() => renderRollcall), leadsTeam: g(() => leadsTeam), isMainLead: g(() => isMainLead), crTeams: () => crTeams, teamName: g(() => teamName), loadRides: g(() => loadRides), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
+      saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), resubscribe: () => { try { if (S.ride && !S.demo && !S.solo && sb) subscribe(); } catch (e) { console.warn(e); } }, joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), enterRide: g(() => enterRide), joinCode: g(() => joinCode), renderRollcall: g(() => renderRollcall), leadsTeam: g(() => leadsTeam), isMainLead: g(() => isMainLead), crTeams: () => crTeams, teamName: g(() => teamName), loadRides: g(() => loadRides), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
   boot();
 })();
 ;
