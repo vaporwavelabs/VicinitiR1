@@ -547,6 +547,23 @@ are spelled out for speech by `NavUI.speakName` (`js/navicon.js`).
 The optional English packs live in `audio/genz/` (124 clips) and `audio/gthang/` (85 clips, 16 of them 18+ only), each with a `manifest.json` made by `viciniti_piper_packs.py`.
 Riders choose it under Settings → VOICE.
 
+## Error management (2026-11-26)
+
+Investigation: a leader went grey on the map in ride V253N3. Their phone made no requests at all after 12:03 AM:
+the app was closed or the phone locked (an iPhone web app cannot run in the background). Before that it was
+retrying, once a minute, a position for a ride it had left, which the server refused (403).
+
+- `js/errors.js` (`AppErrors`): catches script errors, unhandled promise failures and failed Supabase requests;
+  the same problem within 10 minutes is counted, not repeated. Reports go to the `app_errors` table (kind,
+  message, API path, what was done, count, app version, phone type, screen; never a position), at most 20 an hour,
+  queued on the phone when offline. An expired sign-in (401) is refreshed automatically.
+- Settings › OVERWATCH lists PROBLEMS CAUGHT.
+- A refused position is dropped, not retried; nothing more is sent to that ride for 2 minutes.
+- Going to the background sends a last position marked `app_state = background` (keepalive request); others see
+  APP CLOSED OR PHONE LOCKED · N MIN AGO instead of a plain grey pin. Back on screen, an `active` position goes at once.
+- The screen is kept on in the lobby too (from 1 hour before check-in).
+- See reports: Supabase › Table editor › `app_errors`.
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name

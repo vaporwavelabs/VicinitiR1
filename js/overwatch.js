@@ -356,16 +356,21 @@
   O.keep = keepPoint;
   const dropTrail = () => { T.pts = []; T.pi = []; saveTrail(true); };
   O.sendPosition = (row) => new Promise((res) => {
+    if (Q.refusedRide && row && row.ride_id !== Q.refusedRide) Q.refusedRide = null;
     const hide = hiddenRow(row);
     if (Q.pending) { if (!hide && linkDown()) keepPoint(Q.pending.row); Q.pending.res({ error: null, superseded: true }); }   // only the newest position is sent; the ones it replaces while the link is down are kept for the trail
     if (hide) dropTrail();
     Q.pending = { row, res, at: now() }; pump();
   });
+  O.wake = () => { Q.nextAt = 0; Q.fails = 0; pump(); };   // back on screen: the phone's network is fresh, so a back-off left from before it slept is dropped
+  const refused = (e) => { const m = String((e && (e.code + ' ' + e.message)) || ''); return /42501|row-level security|permission denied|PGRST301|403/.test(m); };
   async function pump() {
     if (Q.inflight || !Q.pending) return;
     if (navigator.onLine === false) { netState(); return; }
     const wait = Q.nextAt - now(); if (wait > 0) { clearTimeout(Q.timer); Q.timer = setTimeout(pump, wait); return; }
     const v = V(), db = v && v.sb; if (!db) { clearTimeout(Q.timer); Q.timer = setTimeout(pump, 1000); return; }
+    { const cur = S() && S().ride && S().ride.id, rid = Q.pending.row && Q.pending.row.ride_id;
+      if (rid && ((Q.refusedRide && rid === Q.refusedRide && now() - Q.refusedAt < 120000) || (cur && rid !== cur && !(Q.pending.row.accuracy_m === -1)))) { const j = Q.pending; Q.pending = null; j.res({ error: null, dropped: true }); return; } }   // a position for another ride (the rider has moved on) or one already refused is not sent
     const job = Q.pending; Q.pending = null; Q.inflight = true; Q.inflightN++; Q.maxInflight = Math.max(Q.maxInflight, Q.inflightN);
     const t0 = now(), ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 10000);
     let error = null;
@@ -383,6 +388,13 @@
       if (openInc.sync) resolve('sync', 'sent after ' + Math.round((now() - openInc.sync.start) / 1000) + ' s');
       if (Q.gap && !openInc.slow) incident('slow', 'slow', 'Uploads take ' + (Q.rtt / 1000).toFixed(1) + ' s');
       if (!Q.gap && openInc.slow) resolve('slow', 'link fast again');
+    } else if (refused(error)) {
+      /* REFUSED, not failed: the server says this rider may not write to this ride (they left it, or the ride is not
+         theirs any more). Trying again cannot help and only slows the uploads that can go through, so the position is
+         dropped, nothing more is sent to that ride, and it is reported (js/errors.js). Seen in the logs 2026-11-26: a
+         phone retried a refused position for its old ride once a minute, and its real uploads waited behind it. */
+      Q.refusedRide = job.row && job.row.ride_id; Q.refusedAt = now(); Q.refused = (Q.refused || 0) + 1; job.res({ error, refused: true });
+      // (reported by js/errors.js, which sees the server's answer)
     } else {
       Q.fails++; const back = Math.min(30000, 1000 * 2 ** Math.min(5, Q.fails - 1)); Q.nextAt = now() + back;
       if (withTrail && /trail/i.test(String((error && error.message) || ''))) dropTrail();   // the server would not take the trail: the position itself must still get through
@@ -625,7 +637,8 @@
       + row('SHARING', lv(!!openInc.sync, !!Q.gap || !!Q.pending), inRide ? (Q.lastOk ? 'SENT ' + ago(Q.lastOk).toUpperCase() : 'WAITING') : 'NOT IN A RIDE', inRide ? 'Round trip ' + (Q.rtt != null ? Q.rtt + ' ms' : '—') + ' · ' + (Q.pending ? '1 waiting' : 'nothing waiting') + (Q.fails ? ' · ' + Q.fails + ' failed' : '') + (T.pts.length ? ' · ' + T.pts.length + ' points of your path kept to send' : '') : '')
       + row('LIVE LINK', lv(false, inRide && L.poll), inRide ? (L.poll ? 'DOWN · FETCHING EVERY ' + Math.round(O.tune.pollMs / 1000) + ' S' : String(L.st || 'idle').toUpperCase()) : 'NOT IN A RIDE', inRide ? [L.poll ? 'Status ' + String(L.st || 'none') + (L.err ? ' · ' + L.err : '') + (L.resubs ? ' · rebuilt ' + L.resubs + ' time' + (L.resubs > 1 ? 's' : '') : '') + '. The ride still updates by fetching.' : '', L.lastFetch ? 'Last catch-up ' + ago(L.lastFetch.at) + ' (' + L.lastFetch.why + ')' : ''].filter(Boolean).join(' ') : '')
       + row('MAP', lv(false, M.backup), M.backup ? 'BACKUP MAP' : 'OPENFREEMAP', M.tiles + ' tiles kept on this phone · ' + M.hits + ' served from it')
-      + (inc ? `<div class='ow-inc'><b>RECENT INCIDENTS</b><ul>${inc}</ul></div>` : `<div class='ow-inc'><small>No incidents recorded on this phone.</small></div>`);
+      + (inc ? `<div class='ow-inc'><b>RECENT INCIDENTS</b><ul>${inc}</ul></div>` : `<div class='ow-inc'><small>No incidents recorded on this phone.</small></div>`)
+      + (window.AppErrors && AppErrors.recent.length ? `<div class='ow-inc'><b>PROBLEMS CAUGHT</b><ul>${AppErrors.recent.slice(0, 5).map((x) => `<li><b>${esc(x.kind.replace(/_/g, ' ').toUpperCase())}</b> ${esc(x.message)}${x.n > 1 ? ' ×' + x.n : ''} · ${new Date(x.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${x.handled ? ' · <u>' + esc(x.handled) + '</u>' : ''}</li>`).join('')}</ul><small>${AppErrors.sent} reported to the app’s error log${AppErrors.queue.length ? ' · ' + AppErrors.queue.length + ' waiting' : ''}.</small></div>` : '');
   }
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#ow-gps-retry'); if (!b || !O.retryGps) return; b.textContent = 'ASKING THE PHONE…';
     O.retryGps(true).then((ok) => { try { V() && V().toast(ok ? '📍 Location is back on.' : G.state === 'denied' ? 'Still off. Follow the steps above, then tap TRY AGAIN.' : 'Location is allowed. Waiting for the first position…', 4000); } catch (_) {} paint(); }); });

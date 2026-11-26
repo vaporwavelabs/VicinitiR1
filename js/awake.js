@@ -4,6 +4,7 @@
      - navigating to somewhere
      - a ride is under way (group or solo)
      - the phone is moving (5 mph or more), until it has been still for 2 minutes
+     - waiting in a ride's lobby around its time (checked in, or from an hour before check-in)
    Browsers drop the hold whenever the app leaves the screen, so it is taken again each time the app comes back, and
    again if the phone lets go of it. Needs the Screen Wake Lock feature (Android Chrome; iPhone from iOS 16.4). A phone
    in Low Power Mode may refuse: the app says so once. */
@@ -20,7 +21,11 @@
     if (me && now - (me.t || 0) < 6000 && (me.speed || 0) >= 2.2) movedAt = now;
     const nav = !!(S.nav || S.target || d.body.classList.contains('sr-navon'));
     const riding = !!((S.ride && S.ride.status === 'live' && S.startedAt) || (S.solo && S.startedAt) || d.body.classList.contains('riding'));
-    return nav || riding || now - movedAt < 120000;
+    // waiting in a ride's lobby around its time (checked in, or from an hour before check-in): a phone that locks itself
+    // stops sharing, and the group sees the rider drop off the map
+    const r = S.ride, mem = r && S.user && S.members ? S.members.get(S.user.id) : null, t0 = r && Date.parse(r.checkin_at || r.scheduled_at || '');
+    const lobby = !!(r && !S.demo && r.status === 'scheduled' && mem && mem.status !== 'left' && mem.rsvp !== 'cancelled' && (mem.rsvp === 'checked_in' || (t0 && Date.now() > t0 - 3600000 && Date.now() < t0 + 4 * 3600000)));
+    return nav || riding || lobby || now - movedAt < 120000;
   };
   async function take() {
     if (!A.can || A.lock || A.busy || d.visibilityState !== 'visible') return;
