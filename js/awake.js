@@ -25,6 +25,7 @@
     // stops sharing, and the group sees the rider drop off the map
     const r = S.ride, mem = r && S.user && S.members ? S.members.get(S.user.id) : null, t0 = r && Date.parse(r.checkin_at || r.scheduled_at || '');
     const lobby = !!(r && !S.demo && r.status === 'scheduled' && mem && mem.status !== 'left' && mem.rsvp !== 'cancelled' && (mem.rsvp === 'checked_in' || (t0 && Date.now() > t0 - 3600000 && Date.now() < t0 + 4 * 3600000)));
+    A.lobbyOnly = lobby && !(nav || riding || now - movedAt < 120000);   // only waiting: if the phone says no, nothing is said (it would cover the lobby's own messages)
     return nav || riding || lobby || now - movedAt < 120000;
   };
   async function take() {
@@ -36,7 +37,7 @@
       w.addEventListener('release', () => { if (A.lock === w) { A.lock = null; A.held = false; } });   // the phone let go (app hidden, battery saver): taken again on the next check
     } catch (e) {
       A.refused++; A.err = String((e && e.name) || e);
-      if (A.refused === 1 && d.visibilityState === 'visible') { try { V.toast('Your phone would not keep the screen on (Low Power Mode or battery saver can block it).', 5000); } catch (_) {} }
+      if (!A.told && !A.lobbyOnly && d.visibilityState === 'visible') { A.told = true; try { V.toast('Your phone would not keep the screen on (Low Power Mode or battery saver can block it).', 5000); } catch (_) {} }
     } finally { A.busy = false; }
   }
   function drop() { const w = A.lock; if (!w) return; A.lock = null; A.held = false; try { w.release(); } catch (_) {} }
