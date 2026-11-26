@@ -323,10 +323,10 @@
   function asset(sha) { return M.assets[sha] || {}; }
 
   // ---- render the stage from the model (the same markup as v2t/render.py b_depth_stage)
-  function letters(title, front) {
+  function letters(title, front, hl) {   // RIDANZA v0.5: hl = the index of the scene's lime letter (or -1)
     var fr = {}, i = 0; (front || []).forEach(function (x) { fr[x] = 1; });
     return String(title).split(" ").map(function (w) {
-      var o = w ? '<span class="ds-w">' + w.split("").map(function (ch, j) { return '<span class="ds-l' + (fr[i + j] ? " is-f" : "") + '" data-i="' + (i + j) + '">' + esc(ch) + "</span>"; }).join("") + "</span>" : "";
+      var o = w ? '<span class="ds-w">' + w.split("").map(function (ch, j) { return '<span class="ds-l' + (fr[i + j] ? " is-f" : "") + (i + j === hl ? " is-hl" : "") + '" data-i="' + (i + j) + '">' + esc(ch) + "</span>"; }).join("") + "</span>" : "";
       i += w.length + 1; return o;
     }).join(" ");
   }
@@ -368,6 +368,7 @@
     var a = asset(sha);
     return '<img class="' + cls + '"' + (style || "") + ' src="' + esc(src(sha)) + '" alt="' + (alt ? esc(a.alt || "") : "") + '"' + (a.width ? ' width="' + a.width + '" height="' + a.height + '"' : "") + ' decoding="async"' + (extra || "") + ">";
   }
+  function hlOf(sl) { var t = String(sl && sl.title || ""), i = sl && sl.hl; return typeof i === "number" && i % 1 === 0 && i >= 0 && i < t.length && !/\s/.test(t[i]) ? i : -1; }   // RIDANZA v0.5
   function frontOf(sl) { var b = block(); return b && b.allowFront === true ? cleanFront(sl.title, sl.front) : []; }   // v0.4.7: behind unless the advanced switch is on
   function boxAttrs(sl) {  // v0.4.7: the reference title boxes (v2t/render.py ds_box_attrs)
     var f = function (v) { if (!v || typeof v !== "object") return null; var a = [v.l, v.r, v.t, v.b].map(Number); return a.every(function (x) { return isFinite(x) && x >= 0 && x <= 1; }) && a[0] < a[1] && a[2] < a[3] ? a.map(function (x) { return +x.toPrecision(4); }).join(",") : null; };
@@ -383,12 +384,12 @@
   }
   function titleHtml(sl, k, first, sc, L) {
     var hx = first && k === 0 ? "h1" : "h2", c = lcls(L, "ds-tpos");
-    var t = '<div class="' + c.cls + '"' + c.style + '><div class="ds-tw"' + (sc ? " data-ds-tw" : "") + '><' + hx + ' class="ds-t" aria-label="' + esc(sl.title) + '"><span class="ds-tin"' + (sc ? " data-ds-t" : "") + ">" + letters(sl.title, frontOf(sl)) + "</span></" + hx + "></div></div>";
+    var t = '<div class="' + c.cls + '"' + c.style + '><div class="ds-tw"' + (sc ? " data-ds-tw" : "") + '><' + hx + ' class="ds-t" aria-label="' + esc(sl.title) + '"><span class="ds-tin"' + (sc ? " data-ds-t" : "") + ">" + letters(sl.title, frontOf(sl), hlOf(sl)) + "</span></" + hx + "></div></div>";
     return t;
   }
   function fgHtml(sl, sc, L) {
     var c = lcls(L, "ds-tpos ds-fg");
-    return '<div class="' + c.cls + '"' + c.style + ' aria-hidden="true"><div class="ds-tw"' + (sc ? " data-ds-tw2" : "") + '><div class="ds-t"><span class="ds-tin"' + (sc ? " data-ds-t2" : "") + ">" + letters(sl.title, frontOf(sl)) + "</span></div></div></div>";
+    return '<div class="' + c.cls + '"' + c.style + ' aria-hidden="true"><div class="ds-tw"' + (sc ? " data-ds-tw2" : "") + '><div class="ds-t"><span class="ds-tin"' + (sc ? " data-ds-t2" : "") + ">" + letters(sl.title, frontOf(sl), hlOf(sl)) + "</span></div></div></div>";
   }
   function slideHtml(b, sl, k, first, sc) {
     // v0.4.8: the layers back to front (render.py b_depth_stage)
@@ -824,7 +825,7 @@
     if (sl) {
       var tIn = h("input", { type: "text", id: "v2t-dv-title", maxlength: 40, value: sl.title, on: { change: function () {
         var v = tIn.value.replace(/\s+/g, " ").trim().slice(0, 40); if (!v) { tIn.value = sl.title; return; }
-        if (change(function () { var s = block().slides[sel.k]; s.title = v; s.front = cleanFront(v, s.front); if (!s.front.length) delete s.front; }, "Changed the title.")) { sel.letters = { anchor: null, list: [] }; rebuild(); panel(); }
+        if (change(function () { var s = block().slides[sel.k]; s.title = v; s.front = cleanFront(v, s.front); if (!s.front.length) delete s.front; if (hlOf(s) < 0) delete s.hl; }, "Changed the title.")) { sel.letters = { anchor: null, list: [] }; rebuild(); panel(); }
       } } });
       var fr = {}, adv = b.allowFront === true; frontOf(sl).forEach(function (i) { fr[i] = 1; });
       var lrow = h("div", { class: "v2t-dv-letters", role: "group", "aria-label": "Letters of the title" });
@@ -848,6 +849,11 @@
         h("div", { class: "v2t-dv-row" }, [
           adv ? h("button", { type: "button", on: { click: function () { setSel(true); } } }, ["Foreground"]) : null,
           adv ? h("button", { type: "button", on: { click: function () { setSel(false); } } }, ["Background"]) : null,
+          h("button", { type: "button", title: "Make the selected letter this scene's lime letter (the lime letters spell RIDANZA)", on: { click: function () {
+            var i0 = sel.letters.list.length === 1 ? sel.letters.list[0] : -1;
+            if (i0 < 0) { say("Select one letter first, then press Lime letter."); return; }
+            if (change(function () { var s2 = block().slides[sel.k]; if (s2.hl === i0) delete s2.hl; else s2.hl = i0; }, "Lime letter: " + sl.title[i0] + ".")) { rebuild(); panel(); }
+          } } }, ["Lime letter"]),
           h("button", { type: "button", on: { click: function () { sel.letters = { anchor: null, list: sl.title.split("").map(function (c, i) { return /\s/.test(c) ? -1 : i; }).filter(function (i) { return i >= 0; }) }; panel(); markSel(); } } }, ["All"])]),
         slider("v2t-dv-ts", "Title size (% of the width)", 4, 30, 0.5, num(sl.titleSize, 4, 30, 16), function (v) { return v + ""; },
           function (v) { if (ts == null) ts = JSON.stringify(M); unbox(sel.k); block().slides[sel.k].titleSize = v; var a = secEl().querySelector('.ds-slide[data-k="' + sel.k + '"]'); if (a) a.style.setProperty("--ts", v); },
@@ -1492,7 +1498,7 @@
     el.innerHTML = ed.html0;   // the model decides what shows
     if (ed.c.k === "title") {
       var v = txt.replace(/\s+/g, " ").trim().slice(0, 40), k = ed.k;
-      if (commit && v && v !== ed.before && change(function () { var s = block().slides[k]; s.title = v; s.front = cleanFront(v, s.front); if (!s.front.length) delete s.front; }, "Changed the scene " + (k + 1) + " title.")) { sel.letters = { anchor: null, list: [] }; rebuild(); panel(); }
+      if (commit && v && v !== ed.before && change(function () { var s = block().slides[k]; s.title = v; s.front = cleanFront(v, s.front); if (!s.front.length) delete s.front; if (hlOf(s) < 0) delete s.hl; }, "Changed the scene " + (k + 1) + " title.")) { sel.letters = { anchor: null, list: [] }; rebuild(); panel(); }
       else if (!commit) say("Edit cancelled.");
       return;
     }

@@ -292,7 +292,12 @@
       if (o.exit === "zoom" && k < n - 1) { tw.s = 1 + 1.6 * easeIn(seg(uout, 0, 0.6)); tw.o = 1 - lin(seg(uout, 0.1, 0.6)); }
       else t.y += 104 * sink;
       if (k === n - 1 && reveal && o.T) { tw.x = o.T.dx * re; tw.y = o.T.dy * re; tw.s = 1 + (o.T.s - 1) * re; }
-      out.slides.push({ o: vis ? 1 : 0, pan: { y: 100 * (1 - cov) - 42 * push }, zoom: { s: zs }, tw: tw, t: t,
+      // RIDANZA v0.5 scroll parallax (after ScrollCraft's scroll-scrubbed layers): r runs -1..1 with the raw scroll position
+      // around this scene's hold, even where the scene itself rests, so the title layer and the photo always travel at
+      // different speeds (CSS --ds-r). The last scene's drift fades out as the detail reveal takes the title away.
+      var gap = m > 1 ? H[1] - H[0] : 1, r = Math.max(-1, Math.min(1, (p - H[Math.min(k, m - 1)]) / (gap || 1)));
+      if (k === n - 1 && reveal && r > 0) r *= 1 - re;
+      out.slides.push({ r: r, o: vis ? 1 : 0, pan: { y: 100 * (1 - cov) - 42 * push }, zoom: { s: zs }, tw: tw, t: t,
         cut: { o: k === n - 1 && reveal ? 1 - lin(seg(rv, 0.05, 0.5)) : 1 }, scrim: { o: k === n - 1 ? 0.62 * re : 0 } });
       out.cols.push({ o: k === 0 ? 1 : easeInOut(seg(uin, 0.05, 0.6)) });
     }
@@ -446,6 +451,7 @@
       op(E2.a, v.o);
       if (!v.o) continue;
       pct(E2.pan, 0, v.pan.y, 1);
+      cssv(E2.a, "--ds-r", (v.r || 0).toFixed(4));   // RIDANZA v0.5: scroll parallax (v2t-depth.css)
       pct(E2.plate, 0, 0, v.zoom.s); pct(E2.cut, 0, 0, v.zoom.s);
       for (var li = 0; li < E2.lays.length; li++) pct(E2.lays[li], 0, 0, v.zoom.s);   // v0.4.8: extra image layers move like the photo
       op(E2.cut, v.cut.o); op(E2.scrim, v.scrim.o);

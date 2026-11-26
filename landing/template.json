@@ -290,6 +290,30 @@
       "height": 1785,
       "label": "Canvas texture: topographic map",
       "alt": ""
+    },
+    "04bb536ee57db0c7c151c8889428f15f515f16732872296a7d7b35f839e56c88": {
+      "kind": "image",
+      "ext": "webp",
+      "width": 1500,
+      "height": 2660,
+      "label": "Opening scene: Discover your path (night sky, generated)",
+      "alt": "A starry night sky with the Milky Way over a dark line of pine trees"
+    },
+    "91daa77510e2774bc2848c53ecec6630b2f853fe24125777dc53b71da3bda204": {
+      "kind": "image",
+      "ext": "webp",
+      "width": 1500,
+      "height": 2660,
+      "label": "Opening scene: Discover your path (foreground cut-out)",
+      "alt": ""
+    },
+    "d10775049e9c02cda01405e3022d3e2558ea8c442c5f2e8155eb2fc07f622d06": {
+      "kind": "image",
+      "ext": "webp",
+      "width": 1353,
+      "height": 2400,
+      "label": "Opening scene: Hazards ahead (foreground cut-out)",
+      "alt": ""
     }
   },
   "seo": {
@@ -327,7 +351,7 @@
           "textureStrength": 0.14,
           "slides": [
             {
-              "title": "Ride together",
+              "title": "Journey",
               "image": "d75f4c34b650ab64efecaed6d7a6b347d919371a83fa1374154032003e32c10e",
               "cutout": "082343d58423e90101aa081c5b8aa3d0c7ec759f17bd353c93d65905eddc2b72",
               "focusX": 50,
@@ -349,35 +373,14 @@
               },
               "label": "Get the app",
               "href": "#get-the-app",
-              "canvas": "#8c6b58"
+              "canvas": "#8c6b58",
+              "hl": 3,
+              "front": [
+                3
+              ]
             },
             {
-              "title": "Roll call",
-              "image": "18652d64d01f7d098cce77cbcf25ee0f7eab40628de29896dcdc2e4ae3a904ad",
-              "cutout": "44c738bfc4e91b8331f3c360b0bb552cd42883ec13970d1b3ea3e79a86d39940",
-              "focusX": 50,
-              "focusY": 59,
-              "titleY": 35.5,
-              "titleSize": 17,
-              "titleYMobile": 44,
-              "titleBox": {
-                "l": 0.2933,
-                "r": 0.7127,
-                "t": 0.4806,
-                "b": 0.5738
-              },
-              "titleBoxMobile": {
-                "l": 0.04,
-                "r": 0.96,
-                "t": 0.3745,
-                "b": 0.57
-              },
-              "label": "Get the app",
-              "href": "#get-the-app",
-              "canvas": "#5b606b"
-            },
-            {
-              "title": "Riding solo",
+              "title": "Ride solo",
               "image": "529768170780489176969665f2cdb51125114b28f5080df43999cbcab7960d92",
               "cutout": "2c072086eb9b03c9e96ae5ac3010263e2ae07cc23387ec0efce4e6f159690b22",
               "focusX": 50,
@@ -392,17 +395,38 @@
                 "b": 0.497
               },
               "titleBoxMobile": {
-                "l": 0.04,
-                "r": 0.96,
-                "t": 0.1345,
-                "b": 0.33
+                "l": 0.06,
+                "r": 0.94,
+                "t": 0.085,
+                "b": 0.2
               },
               "label": "Get the app",
               "href": "#get-the-app",
-              "canvas": "#b98257"
+              "canvas": "#b98257",
+              "hl": 1,
+              "front": [
+                1
+              ]
             },
             {
-              "title": "Offline maps",
+              "title": "Discover your path",
+              "image": "04bb536ee57db0c7c151c8889428f15f515f16732872296a7d7b35f839e56c88",
+              "cutout": "91daa77510e2774bc2848c53ecec6630b2f853fe24125777dc53b71da3bda204",
+              "focusX": 50,
+              "focusY": 78,
+              "titleY": 42,
+              "titleSize": 11,
+              "label": "Get the app",
+              "href": "#get-the-app",
+              "hl": 0,
+              "titleYMobile": 52,
+              "canvas": "#1d2b4a",
+              "front": [
+                0
+              ]
+            },
+            {
+              "title": "Discover your path",
               "image": "d696fb520b10346ec13a56e9d30af515a155884d9ef7d45440be4a756dffeaec",
               "cutout": "854b1fe058b74248292cd46a6f81f8e329a95f9834ace5fe8b6ee1e65bc64884",
               "focusX": 50,
@@ -424,7 +448,51 @@
               },
               "label": "Get the app",
               "href": "#get-the-app",
-              "canvas": "#59606b"
+              "canvas": "#59606b",
+              "hl": 15,
+              "front": [
+                15
+              ]
+            },
+            {
+              "title": "No rider left behind",
+              "image": "18652d64d01f7d098cce77cbcf25ee0f7eab40628de29896dcdc2e4ae3a904ad",
+              "cutout": "44c738bfc4e91b8331f3c360b0bb552cd42883ec13970d1b3ea3e79a86d39940",
+              "focusX": 50,
+              "focusY": 59,
+              "titleY": 30,
+              "titleSize": 9,
+              "titleYMobile": 44,
+              "titleBoxMobile": {
+                "l": 0.04,
+                "r": 0.96,
+                "t": 0.3745,
+                "b": 0.57
+              },
+              "label": "Get the app",
+              "href": "#get-the-app",
+              "canvas": "#5b606b",
+              "hl": 0,
+              "front": [
+                0
+              ]
+            },
+            {
+              "title": "Hazards ahead",
+              "image": "1a3df5b9ab4fad12bbc30d427bb4d8d5a5b006a1e03c9b399c70d721f2f91d01",
+              "cutout": "d10775049e9c02cda01405e3022d3e2558ea8c442c5f2e8155eb2fc07f622d06",
+              "focusX": 50,
+              "focusY": 60,
+              "titleY": 30,
+              "titleSize": 12,
+              "label": "Get the app",
+              "href": "#get-the-app",
+              "hl": 2,
+              "titleYMobile": 27,
+              "canvas": "#7a5a48",
+              "front": [
+                2
+              ]
             },
             {
               "title": "Arrive together",
@@ -449,7 +517,11 @@
               },
               "label": "Get the app",
               "href": "#get-the-app",
-              "canvas": "#4d7092"
+              "canvas": "#4d7092",
+              "hl": 0,
+              "front": [
+                0
+              ]
             }
           ],
           "detail": {
@@ -473,7 +545,8 @@
           },
           "scene": {
             "duration": 1.75
-          }
+          },
+          "allowFront": true
         },
         {
           "id": "hero",

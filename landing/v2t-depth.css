@@ -144,3 +144,12 @@ img.ds-lo{filter:opacity(var(--lo,1))}
   .sc-on .ds[data-sc] .ds-card figcaption{font-size:.72rem;padding:2em 10px 8px}
 }
 @media print{.ds-slide{break-inside:avoid}}
+
+/* RIDANZA v0.5: one lime letter per scene (.is-hl); read in order, the scenes' lime letters spell RIDANZA. */
+.ds .ds-l.is-hl{color:var(--accent,#a6d83a)}
+/* RIDANZA v0.5 scroll parallax (after ScrollCraft): v2t-scenes.js sets --ds-r (-1..1) from the scroll position around each
+   scene's rest. Photo and cut-out move together (they must stay registered); the title layer between them travels about
+   three times as far, so it floats between the background and the subject. The 5% scale keeps the photo's edges covered. */
+.sc-on .ds[data-sc] .ds-plate,.sc-on .ds[data-sc] .ds-cut,.sc-on .ds[data-sc] .ds-lay{scale:1.05;translate:0 calc(var(--ds-r,0) * -2.2cqh)}
+.sc-on .ds[data-sc] .ds-tpos{translate:0 calc(var(--ds-r,0) * -7cqh)}
+@media (prefers-reduced-motion:reduce){.sc-on .ds[data-sc] :is(.ds-plate,.ds-cut,.ds-lay,.ds-tpos){translate:none;scale:none}}
