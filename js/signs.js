@@ -87,7 +87,7 @@
     if (box) return box;
     const host = document.getElementById('device') || document.body;
     box = document.createElement('div'); box.id = 'sg-warn'; box.setAttribute('role', 'alert'); box.hidden = true;
-    box.innerHTML = `<i class='sg-stripe l'></i><span class='sg-ic'></span><span class='sg-tx'><b></b><small></small><button type='button' class='sg-x' aria-label='Got it'>GOT IT</button></span><i class='sg-stripe r'></i>`;
+    box.innerHTML = `<i class='sg-stripe l'></i><span class='sg-ic'></span><span class='sg-tx'><b></b><small></small></span><button type='button' class='sg-x' aria-label='Close'></button><i class='sg-stripe r'></i>`;
     dock = document.createElement('div'); dock.id = 'sg-dock'; dock.setAttribute('aria-label', 'Warnings waiting'); dock.hidden = true;
     host.append(box, dock);
     box.querySelector('.sg-x').onclick = () => S.hide();

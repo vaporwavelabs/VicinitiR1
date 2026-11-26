@@ -33,3 +33,9 @@ body.ui2.u2-side #sg-warn{left:var(--mid,50%);top:calc(env(safe-area-inset-top,0
 #sg-dock .sg-chip i{position:absolute;right:-7px;top:-7px;width:22px;height:22px;border-radius:50%;background:#e5322d;color:#fff;font:900 14px/22px 'Exo 2',sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff}
 @keyframes sg-pulse{50%{transform:scale(1.09);box-shadow:0 0 0 6px rgba(255,199,44,.4),0 6px 16px rgba(0,0,0,.4)}}
 @media (prefers-reduced-motion:reduce){#sg-dock .sg-chip{animation:none}}
+
+/* ===== 2026-11-26: every warning pop-up sits just above the menu tab at the bottom, with an X to close it ===== */
+#sg-warn,body.sr-navon #sg-warn,body.ui2.u2-side #sg-warn,#sg-warn.sg-center,body.sr-navon #sg-warn.sg-center,body.ui2.u2-side #sg-warn.sg-center{
+  top:auto;bottom:var(--pop-b,170px);left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));padding-right:58px;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+#sg-warn .sg-x{position:absolute;z-index:2;right:22px;top:8px;margin:0;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;border:3px solid #0f1b3d;background:#0f1b3d;color:#ffc72c;display:flex;align-items:center;justify-content:center}
+#sg-warn .sg-x::before{content:'\2715';font:900 19px/1 system-ui,sans-serif}

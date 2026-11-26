@@ -91,7 +91,7 @@ exports.open = async (o = {}) => {
         for (const [k, arr] of Object.entries(series(v))) { hourly[k + '_best_match'] = arr; hourly[k + '_gfs_hrrr'] = hs ? hs[k] : arr.map(() => null); } }
       return { latitude: la[i], longitude: ln[i], hourly }; };
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(la.length === 1 ? one(0) : la.map((_, i) => one(i))) }); });
-  await ctx.route('https://api.weather.gov/**', (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify({ features: ((o.weather && o.weather.alerts) || []).map((a, i) => ({ properties: Object.assign({ id: 'a' + i, status: 'Actual', severity: 'Severe' }, a) })) }) }));
+  await ctx.route('https://api.weather.gov/**', (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify({ features: ((o.weather && o.weather.alerts) || []).map((a, i) => ({ geometry: a.geometry || null, properties: Object.assign({ id: 'a' + i + ':' + Math.random().toString(36).slice(2, 6), status: 'Actual', severity: 'Severe' }, a, { geometry: undefined }) })) }) }));
   // auto full screen (js/fullscreen.js) is off unless a test asks for it: the test browser cannot turn (resize) a full-screen window
   if (!o.fullscreen) await ctx.addInitScript(() => { try { if (localStorage.getItem('st-fullscreen') == null) localStorage.setItem('st-fullscreen', '0'); } catch (_) {} });
   // 3D terrain (js/terrain.js) is off unless a test asks for it; its elevation tiles are a stand-in: a hill (o.terrain = 'hill') or flat ground

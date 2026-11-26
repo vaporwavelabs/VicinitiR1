@@ -84,11 +84,24 @@
     return pts.map((p, i) => { const h = j[i] && j[i].hourly; if (!h || !h.time) return null; let k = 0, best = Infinity; h.time.forEach((t, n) => { const d = Math.abs(t - p.t); if (d < best) { best = d; k = n; } });
       return { code: val(h, 'weather_code', k), rain: +val(h, 'precipitation', k) || 0, temp: val(h, 'temperature_2m', k), gust: val(h, 'wind_gusts_10m', k), vis: val(h, 'visibility', k) }; });
   }
+  /* Only alerts that are about the ROAD. NWS alerts are by forecast zone, and a coastal zone's alerts (high surf, rip
+     currents, beach hazards, coastal flooding, small craft…) also cover the land along the shore, so a rider on the
+     freeway near the coast was warned about the sea (2026-11-26). Those, and alerts that are not about riding (fire
+     danger for land managers, air quality), are left out. An alert drawn as an area must have the route inside it. */
+  const OFFROAD = /surf|rip current|beach|coastal|marine|small craft|gale|hazardous seas|storm surge|lakeshore|seiche|low water|brisk wind|special marine|hurricane force wind|tsunami (watch|advisory)|red flag|fire weather|air quality|air stagnation|rip|frost advisory|hydrologic outlook|special weather statement/i;
+  W.offRoad = (event) => OFFROAD.test(event || '');
+  const inRing = (pt, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > pt.lat) !== (yj > pt.lat) && pt.lng < ((xj - xi) * (pt.lat - yi)) / (yj - yi) + xi) c = !c; } return c; };
+  const onRoute = (geom, pts) => { if (!geom || !geom.coordinates) return true;   // a zone alert (no shape): the zone holds the point it was asked for
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : []; if (!polys.length) return true;
+    return pts.some((p) => polys.some((poly) => poly[0] && inRing(p, poly[0]))); };
+  W.onRoute = onRoute;
   async function alerts(pts) {
     const us = (p) => p.lat > 17 && p.lat < 72 && p.lng < -60 && p.lng > -180; const pick = [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]].filter((p, i, a) => p && us(p) && a.indexOf(p) === i);
     const seen = new Map();
     await Promise.all(pick.map(async (p) => { try { const r = await fetch('https://api.weather.gov/alerts/active?point=' + p.lat + ',' + p.lng, { headers: { Accept: 'application/geo+json' } }); if (!r.ok) return; const j = await r.json();
-      for (const f of (j.features || []).slice(0, 8)) { const a = f.properties || {}; if (!a.event || /test/i.test(a.status || '')) continue; if (!seen.has(a.id || a.event)) seen.set(a.id || a.event, { id: a.id || a.event, k: alertKind(a.event), event: a.event, head: a.headline || a.event, sev: a.severity, area: a.areaDesc || '', at: p }); } } catch (_) {} }));
+      for (const f of (j.features || []).slice(0, 8)) { const a = f.properties || {}; if (!a.event || /test/i.test(a.status || '') || OFFROAD.test(a.event) || !onRoute(f.geometry, pts)) continue;
+        const key = a.event.toLowerCase();   // the same alert from the zones at the start, middle and end (and its updates, which get new ids) is ONE alert
+        if (!seen.has(key)) seen.set(key, { id: key, k: alertKind(a.event), event: a.event, head: a.headline || a.event, sev: a.severity, area: a.areaDesc || '', at: p }); } } catch (_) {} }));
     return [...seen.values()];
   }
   // build the advisory: stretches of the same condition run together; alerts are added where they apply
@@ -156,22 +169,28 @@
   }
   W.draw = draw;
 
-  /* ---------- while riding: warn ONCE about each stretch, at the start and on nearing it; it stays until GOT IT ----------
-     A stretch is known by its kind and where it begins (an alert by its own id), so a reroute or the half-hourly re-check
-     does not warn about it again; remembered on the phone for 12 hours, so a restart does not either. */
+  /* ---------- while riding: each weather alert pops up ONCE, one at a time ----------
+     - known by its CONDITION (wind, rain, fog…), not by where or which NWS id: the same wind advisory from three zones,
+       an update of it, or the same rain further on is not a new alert. Remembered for the session (and on the phone
+       for 12 hours, so a restart does not repeat it).
+     - only one weather alert is out at a time: the next waits until this one is closed (X).
+     - the first is the worst on the route when navigation starts; later ones when nearing that stretch (2 mi). */
   const SEEN = 'viciniti-wx-seen', DAY = 12 * 3600e3;
   const seen = () => { try { const o = JSON.parse(localStorage.getItem(SEEN) || '{}'), now = Date.now(); for (const k in o) if (now - o[k] > DAY) delete o[k]; return o; } catch (_) { return {}; } };
-  const idOf = (s) => s.k + ':' + (s.src === 'alert' && s.id ? s.id : s.lat.toFixed(2) + ',' + s.lng.toFixed(2));
-  W.seen = (s) => !!seen()[idOf(s)];
+  const idOf = (s) => 'k:' + s.k;
+  W.seen = (s) => W.warned.has(idOf(s)) || !!seen()[idOf(s)];
+  W.open = false;
   function warn(s, title, line, spoken) {
-    const o = seen(); o[idOf(s)] = Date.now(); try { localStorage.setItem(SEEN, JSON.stringify(o)); } catch (_) {}
-    const R = RULE[s.k]; flash(R.sign, title, line + ' ' + R.caution, 0, { stay: true }); say(spoken + ' ' + R.caution);
+    W.warned.add(idOf(s)); const o = seen(); o[idOf(s)] = Date.now(); try { localStorage.setItem(SEEN, JSON.stringify(o)); } catch (_) {}
+    const R = RULE[s.k]; W.open = true; W.count = (W.count || 0) + 1;
+    flash(R.sign, title, line + ' ' + R.caution, 0, { stay: true, wx: true, done: () => { W.open = false; } }); say(spoken + ' ' + R.caution);
   }
-  W.forget = () => { try { localStorage.removeItem(SEEN); } catch (_) {} };
+  W.forget = () => { W.warned.clear(); W.open = false; try { localStorage.removeItem(SEEN); } catch (_) {} };
   async function tick() {
     const rt = S.nav && S.nav.rt; draw();
     if (!rt || rt.direct || !rt.geometry) return;
-    const adv = await W.check(rt); if (!adv || !S.nav || S.nav.rt !== rt) return;
+    if (W.open) return;   // one weather alert at a time
+    const adv = await W.check(rt); if (!adv || !S.nav || S.nav.rt !== rt || W.open) return;
     const me = S.me, here = me && me.lat != null ? [me.lng, me.lat] : null;
     // the worst stretch, when navigation starts (or the first time it is known)
     const top = adv.segs[0];

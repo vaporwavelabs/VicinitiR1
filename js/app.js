@@ -33,7 +33,16 @@
   const STATUS_COLORS = { synced: '#b6d64a', mild_warning: '#ffd23c', at_risk: '#ff9f1a', critical: '#ff4040', lost: '#ff4040', missing: '#ff4040', distress: '#ff0040', left: '#555' };
 
   /* ---------- utils ---------- */
-  const toast = (m, ms = 2500) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => (t.hidden = true), ms); };
+  /* Pop-ups sit just ABOVE the menu tab at the bottom (not over the map's middle) and have an X to close them.
+     --pop-b is how far up that is: the top of the menu sheet, measured, so it follows the sheet as it opens and closes. */
+  const popBottom = () => { const sh = document.getElementById('sheet'), vh = window.innerHeight; let b = 16;
+    if (sh && sh.offsetParent !== null) { const r = sh.getBoundingClientRect(); if (r.height && r.top < vh) b = vh - r.top + 12; }
+    b = Math.max(16, Math.min(b, vh - 200)); document.documentElement.style.setProperty('--pop-b', Math.round(b) + 'px'); };
+  window.addEventListener('resize', popBottom); setInterval(popBottom, 700); setTimeout(popBottom, 0);
+  const toast = (m, ms = 2500) => { const t = $('#toast'); popBottom();
+    if (!t._x) { t._x = true; t.addEventListener('click', (e) => { if (e.target.closest('.t-x')) { clearTimeout(t._t); t.hidden = true; } }); }
+    t.textContent = m; const x = document.createElement('button'); x.type = 'button'; x.className = 't-x'; x.setAttribute('aria-label', 'Close'); t.append(x);
+    t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => (t.hidden = true), ms); };
   /* SOS, medical and rider down are always heard: they skip the VOICE switch and MUTE (js/piper.js does the same for its queue) */
   const crit = (k, o) => (window.Piper ? Piper.critical(k, o) : (o && o.prio >= 3) || /^(sos|medical|rider_down)$/.test(k || ''));
   // Every spoken line is the ONE voice the rider chose (js/piper.js). The phone's own voice is never used: if that file
