@@ -90,5 +90,12 @@
       "includeFiles": "{api/tts.py,api/_tts5/**,api/_tts/espeak-ng-data/**}",
       "excludeFiles": "{api/_tts/*.onnx,api/_tts2/**,api/_tts3/**,api/_tts4/**,audio/**,tests/**,voice-samples/**}"
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/landing",
+      "destination": "/landing/",
+      "permanent": true
+    }
+  ]
 }
