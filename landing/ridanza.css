@@ -1,0 +1,39 @@
+/* RIDANZA v0.5.1 page extras (see ridanza.js). Loaded after the generator's stylesheets. */
+
+/* ---- docked call to action: a slim header bar that carries "Click here to be part of the ride" */
+.rz-dock{position:fixed;z-index:60;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));
+  background:rgba(12,13,15,.78);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
+  border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 10px 30px -18px rgba(0,0,0,.7);
+  transform:translate3d(0,-110%,0);opacity:0;visibility:hidden;
+  transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease,visibility 0s linear .45s}
+.rz-docked .rz-dock{transform:none;opacity:1;visibility:visible;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease,visibility 0s}
+.rz-logo{font-family:'Anton',var(--font-heading),sans-serif;font-style:italic;font-size:1.15rem;letter-spacing:.02em;color:#fff;text-decoration:none;white-space:nowrap}
+.rz-cta{display:inline-flex;align-items:center;gap:.5em;padding:.62em 1.15em;border-radius:999px;background:var(--accent,#a6d83a);color:var(--accent-text,#10140a);
+  font:700 .9rem/1.1 var(--font-body),system-ui,sans-serif;text-decoration:none;white-space:nowrap;box-shadow:0 6px 22px -8px rgba(166,216,58,.7)}
+.rz-cta::after{content:"\2192";transition:transform .2s ease}
+.rz-cta:hover::after{transform:translateX(3px)}
+.rz-cta:focus-visible,.rz-logo:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.rz-short{display:none}
+@media (max-width:359px){.rz-long{display:none}.rz-short{display:inline}}
+@media (max-width:640px){.rz-cta{font-size:.82rem;padding:.6em 1em}}
+/* the section counter pill would sit under the bar: it steps aside while the bar is there */
+.rz-docked .sc-pill{opacity:0!important;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.rz-dock,.rz-docked .rz-dock{transition:opacity .2s ease,visibility 0s}.rz-cta::after{transition:none}}
+
+/* ---- tile parallax: the tiles move with the CSS translate property (ridanza.js), so the generator's pop-in
+   transform still works; a little more room between tiles keeps them clear of each other */
+#features .tg-tile{will-change:translate}
+#features .tw-icon{display:inline-flex}
+@media (max-width:640px){#features .tg-grid{row-gap:18px}}
+
+/* ---- phones: the opening's closing text reads on a solid-enough backdrop and at a readable size */
+@media (max-width:640px){
+  .ds-slide:last-child .ds-scrim{background:linear-gradient(180deg,rgba(6,9,14,.9) 0%,rgba(6,9,14,.72) 55%,rgba(6,9,14,.55) 100%)}
+  .sc-on .ds[data-sc] .ds-copy p{font-size:.92rem;line-height:1.55}
+  .sc-on .ds[data-sc] .ds-copy p:first-child{font-size:1.04rem;line-height:1.4}
+}
+
+/* ---- the tour slides up over the opening with a soft, feathered top edge instead of a hard line. The mask is on
+   the section's own top, so it only shows while that edge is on screen (once pinned, the edge is above the view). */
+.sc-on .pt[data-sc][data-sc-follow]{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 32vh);mask-image:linear-gradient(to bottom,transparent 0,#000 32vh)}

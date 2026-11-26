@@ -24,8 +24,15 @@ dpl_7qVGVCo6Q3mc8aq7owEkvgmkW6vK (ridanza-preview.vercel.app), generator commit 
   cut-out (`front`, with `allowFront` on), so it is never hidden.
 - Scroll parallax (v2t-scenes.js sets `--ds-r`, v2t-depth.css uses it): the title layer drifts about 3x as far as
   the photo while you scroll; photo and cut-out move together so they stay lined up.
-- New images: a generated night sky + treeline cut-out (scene 3, a stand-in for the owner's own photo) and a rider
-  cut-out for the hero photo (scene 6, from its depth layers).
+- Images: the owner's night-forest photo with a tree cut-out made from it (scene 3) and a rider cut-out for the hero
+  photo (scene 6, from its depth layers).
+- v0.5.1 (ridanza.js / ridanza.css, plus small edits in v2t-scenes.js):
+  - scenes blend: the next scene fades in over the old one with a slight zoom and rise (no hard panel edge);
+    the opening dims instead of going black, and the phone tour rises over it with a feathered top edge;
+  - phones: a bigger phone in the tour (POSES_M), darker backdrop and larger type for the opening's closing text;
+  - docked call to action: once "Click here to be part of the ride" scrolls past, it stays in a slim header bar;
+  - tile parallax on the feature tiles (columns drift at their own speeds on desktop; per tile on phones);
+  - "Get the app" links go to https://ridanza.vercel.app/ (the #get-the-app anchor did not exist).
 - Dev mode: select one letter, then "Lime letter" sets that scene's lime letter.
 - If the generator re-exports the site, these edits are lost unless they are made there too.
 

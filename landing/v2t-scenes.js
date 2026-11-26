@@ -130,11 +130,11 @@
   };
   // phones (<= 640 px wide): a smaller range in the top half; the text sits below
   var POSES_M = {
-    "front-right": { x: 60, y: 28, h: 40, rx: 4, ry: -20, rz: -4 },
-    "back-right": { x: 60, y: 28, h: 42, rx: 8, ry: 200, rz: 10 },
-    "side-centre": { x: 50, y: 28, h: 38, rx: 0, ry: 90, rz: 0 },
-    "landscape-top": { x: 50, y: 25, h: 40, rx: 0, ry: 0, rz: 90 },
-    "front-left": { x: 40, y: 28, h: 40, rx: 4, ry: 20, rz: 4 }
+    "front-right": { x: 56, y: 32, h: 50, rx: 4, ry: -14, rz: -3 },   // RIDANZA v0.5.1: bigger on phones
+    "back-right": { x: 56, y: 32, h: 52, rx: 8, ry: 200, rz: 8 },
+    "side-centre": { x: 50, y: 32, h: 48, rx: 0, ry: 90, rz: 0 },
+    "landscape-top": { x: 50, y: 28, h: 46, rx: 0, ry: 0, rz: 90 },
+    "front-left": { x: 44, y: 32, h: 50, rx: 4, ry: 14, rz: 3 }
   };
   var KEYS = ["x", "y", "h", "rx", "ry", "rz"];
   function pose(name, mobile) { var T = mobile ? POSES_M : POSES, b = T[name] || T["front-right"], o = {}; KEYS.forEach(function (k) { o[k] = b[k]; }); return o; }
@@ -216,9 +216,10 @@
     out.phone = { o: po, x: ph.x, y: ph.y, h: ph.h, rx: ph.rx, ry: ph.ry, rz: ph.rz, tf: phoneTf(ph, vw, vh, o.ph || 0.68 * vh) };
     out.spot = { o: po, x: (ph.x - 50) / 100 * vw, y: (ph.y - 50) / 100 * vh };
     // the stage is on as soon as the phone may show; the topo background and the counter fade in behind it
-    var chrome = o.first ? 1 : easeOut(seg(pv, preA + 0.25, Math.max(preA + 0.5, H[0] * span * 0.85)));
+    var chrome = o.first ? 1 : o.from ? easeOut(seg(pv, preA + 0.25, Math.max(preA + 0.5, H[0] * span * 0.85)))
+      : easeOut(seg(pv, -0.9, -0.05));   // RIDANZA v0.5.1: in while it scrolls in, so nothing goes dark between sections
     chrome *= 1 - (o.last ? 0 : seg(p, Hl + (1 - Hl) * 0.15, 0.97));
-    out.stage = { o: pv >= preA || o.first ? 1 : 0 };
+    out.stage = { o: pv >= (o.from ? preA : -1) || o.first ? 1 : 0 };
     out.chrome = { o: chrome };
     out.bg = { y: 70 - 140 * p, s: 1.18 };
     out.glow = { y: 40 - 90 * p, s: 1.12 };
@@ -278,7 +279,7 @@
     if (o.smooth) q = Math.floor(q) + smoother(q - Math.floor(q));   // card steps ease in and out too (same value at every hold)
     // entrance (when the stage is not the page opener) and exit (when a scene follows)
     var ent = o.first ? 1 : easeOut(seg(p, 0, H[0] * 0.85 || 0.0001)), ex = o.last ? 0 : easeInOut(seg(p, H[m - 1] + 0.02, 0.985));
-    out.stage = { o: o.first ? 1 - ex : Math.min(ent, 1 - ex) };
+    out.stage = { o: o.first ? 1 - 0.5 * ex : Math.min(ent, 1 - 0.5 * ex) };   // RIDANZA v0.5.1: dim, never black
     out.box = { s: 1 - 0.05 * ex + (o.first ? 0 : 0.04 * (1 - ent)), y: -24 * ex };
     var intro = o.first ? easeOut(seg(o.intro == null ? 1 : o.intro, 0.12, 1)) : easeOut(seg(p, H[0] * 0.25, H[0] || 0.0001));
     for (k = 0; k < n; k++) {
@@ -297,7 +298,10 @@
       // different speeds (CSS --ds-r). The last scene's drift fades out as the detail reveal takes the title away.
       var gap = m > 1 ? H[1] - H[0] : 1, r = Math.max(-1, Math.min(1, (p - H[Math.min(k, m - 1)]) / (gap || 1)));
       if (k === n - 1 && reveal && r > 0) r *= 1 - re;
-      out.slides.push({ r: r, o: vis ? 1 : 0, pan: { y: 100 * (1 - cov) - 42 * push }, zoom: { s: zs }, tw: tw, t: t,
+      // RIDANZA v0.5.1: scenes blend: the next one fades in over the old one while settling from a slight zoom and a
+      // short rise (no hard panel edge); the old one drifts up a little underneath
+      var fade = k === 0 ? 1 : smoother(seg(uin, 0, 0.62));
+      out.slides.push({ r: r, o: vis ? fade : 0, pan: { y: 16 * (1 - cov) - 12 * push }, zoom: { s: zs }, tw: tw, t: t,
         cut: { o: k === n - 1 && reveal ? 1 - lin(seg(rv, 0.05, 0.5)) : 1 }, scrim: { o: k === n - 1 ? 0.62 * re : 0 } });
       out.cols.push({ o: k === 0 ? 1 : easeInOut(seg(uin, 0.05, 0.6)) });
     }

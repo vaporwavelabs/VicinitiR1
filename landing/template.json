@@ -291,28 +291,28 @@
       "label": "Canvas texture: topographic map",
       "alt": ""
     },
-    "04bb536ee57db0c7c151c8889428f15f515f16732872296a7d7b35f839e56c88": {
-      "kind": "image",
-      "ext": "webp",
-      "width": 1500,
-      "height": 2660,
-      "label": "Opening scene: Discover your path (night sky, generated)",
-      "alt": "A starry night sky with the Milky Way over a dark line of pine trees"
-    },
-    "91daa77510e2774bc2848c53ecec6630b2f853fe24125777dc53b71da3bda204": {
-      "kind": "image",
-      "ext": "webp",
-      "width": 1500,
-      "height": 2660,
-      "label": "Opening scene: Discover your path (foreground cut-out)",
-      "alt": ""
-    },
     "d10775049e9c02cda01405e3022d3e2558ea8c442c5f2e8155eb2fc07f622d06": {
       "kind": "image",
       "ext": "webp",
       "width": 1353,
       "height": 2400,
       "label": "Opening scene: Hazards ahead (foreground cut-out)",
+      "alt": ""
+    },
+    "5002bb1d996fce4c076606bcb1f7d2a27fa8d45c265be4a1e37666eef546c1f7": {
+      "kind": "image",
+      "ext": "webp",
+      "width": 1008,
+      "height": 1792,
+      "label": "Opening scene: Discover your path (night forest photo)",
+      "alt": "A starry night sky with the Milky Way above tall pine trees, seen from the forest floor"
+    },
+    "c85f62a5ab91aeee8c9e8a6d4beb1e8442d67a916db6c98932b59e9101b55dae": {
+      "kind": "image",
+      "ext": "webp",
+      "width": 1008,
+      "height": 1792,
+      "label": "Opening scene: Discover your path (tree cut-out)",
       "alt": ""
     }
   },
@@ -344,7 +344,7 @@
             },
             {
               "label": "Get the app",
-              "href": "#get-the-app"
+              "href": "https://ridanza.vercel.app/"
             }
           ],
           "texture": "2da0ee1be92cb04b803118f4d71d65f56964966dc478e6e8c80c9ad19c3d07e4",
@@ -372,7 +372,7 @@
                 "b": 0.57
               },
               "label": "Get the app",
-              "href": "#get-the-app",
+              "href": "https://ridanza.vercel.app/",
               "canvas": "#8c6b58",
               "hl": 3,
               "front": [
@@ -401,7 +401,7 @@
                 "b": 0.2
               },
               "label": "Get the app",
-              "href": "#get-the-app",
+              "href": "https://ridanza.vercel.app/",
               "canvas": "#b98257",
               "hl": 1,
               "front": [
@@ -410,17 +410,17 @@
             },
             {
               "title": "Discover your path",
-              "image": "04bb536ee57db0c7c151c8889428f15f515f16732872296a7d7b35f839e56c88",
-              "cutout": "91daa77510e2774bc2848c53ecec6630b2f853fe24125777dc53b71da3bda204",
+              "image": "5002bb1d996fce4c076606bcb1f7d2a27fa8d45c265be4a1e37666eef546c1f7",
+              "cutout": "c85f62a5ab91aeee8c9e8a6d4beb1e8442d67a916db6c98932b59e9101b55dae",
               "focusX": 50,
-              "focusY": 78,
-              "titleY": 42,
+              "focusY": 24,
+              "titleY": 38,
               "titleSize": 11,
               "label": "Get the app",
-              "href": "#get-the-app",
+              "href": "https://ridanza.vercel.app/",
               "hl": 0,
-              "titleYMobile": 52,
-              "canvas": "#1d2b4a",
+              "titleYMobile": 22,
+              "canvas": "#1b2440",
               "front": [
                 0
               ]
@@ -447,7 +447,7 @@
                 "b": 0.7
               },
               "label": "Get the app",
-              "href": "#get-the-app",
+              "href": "https://ridanza.vercel.app/",
               "canvas": "#59606b",
               "hl": 15,
               "front": [
@@ -470,7 +470,7 @@
                 "b": 0.57
               },
               "label": "Get the app",
-              "href": "#get-the-app",
+              "href": "https://ridanza.vercel.app/",
               "canvas": "#5b606b",
               "hl": 0,
               "front": [
@@ -486,7 +486,7 @@
               "titleY": 30,
               "titleSize": 12,
               "label": "Get the app",
-              "href": "#get-the-app",
+              "href": "https://ridanza.vercel.app/",
               "hl": 2,
               "titleYMobile": 27,
               "canvas": "#7a5a48",
@@ -516,7 +516,7 @@
                 "b": 0.41
               },
               "label": "Get the app",
-              "href": "#get-the-app",
+              "href": "https://ridanza.vercel.app/",
               "canvas": "#4d7092",
               "hl": 0,
               "front": [
@@ -773,7 +773,7 @@
           "cta": {
             "title": "Ready to roll?",
             "label": "Click here to be part of the ride",
-            "href": "#get-the-app",
+            "href": "https://ridanza.vercel.app/",
             "screen": "7194c597bcbe459c2d1100240d12483bc60d3df1a2a900885b5f18c79cba0ac5",
             "pose": "front-right"
           }
