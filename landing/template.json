@@ -299,7 +299,7 @@
       "label": "Opening scene: Hazards ahead (foreground cut-out)",
       "alt": ""
     },
-    "5002bb1d996fce4c076606bcb1f7d2a27fa8d45c265be4a1e37666eef546c1f7": {
+    "1d180ae7adb9dd500523da9a9d6f709d4efcdfd72bee79cf4c7feab61a790cdb": {
       "kind": "image",
       "ext": "webp",
       "width": 1008,
@@ -307,7 +307,7 @@
       "label": "Opening scene: Discover your path (night forest photo)",
       "alt": "A starry night sky with the Milky Way above tall pine trees, seen from the forest floor"
     },
-    "c85f62a5ab91aeee8c9e8a6d4beb1e8442d67a916db6c98932b59e9101b55dae": {
+    "6f4755438b240491f3bdde6578fa43538696535e10b2f8e9c5843cc221844d7b": {
       "kind": "image",
       "ext": "webp",
       "width": 1008,
@@ -410,16 +410,16 @@
             },
             {
               "title": "Discover your path",
-              "image": "5002bb1d996fce4c076606bcb1f7d2a27fa8d45c265be4a1e37666eef546c1f7",
-              "cutout": "c85f62a5ab91aeee8c9e8a6d4beb1e8442d67a916db6c98932b59e9101b55dae",
+              "image": "1d180ae7adb9dd500523da9a9d6f709d4efcdfd72bee79cf4c7feab61a790cdb",
+              "cutout": "6f4755438b240491f3bdde6578fa43538696535e10b2f8e9c5843cc221844d7b",
               "focusX": 50,
-              "focusY": 24,
-              "titleY": 38,
+              "focusY": 10,
+              "titleY": 27,
               "titleSize": 11,
               "label": "Get the app",
               "href": "https://ridanza.vercel.app/",
               "hl": 0,
-              "titleYMobile": 22,
+              "titleYMobile": 15,
               "canvas": "#1b2440",
               "front": [
                 0
