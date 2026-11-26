@@ -234,3 +234,15 @@ body.ui2 .keys.h-short{grid-template-columns:repeat(3,minmax(0,1fr))}
 body.ui2 .keys.h-short>:last-child{grid-column:span 2}   /* MY RIDES MAPS SPEEDO / VOICE SETTINGS */
 /* the panel under the bar (roll call, ride stats…) is hidden while it has nothing in it */
 #vpanel:has(> .vbody:empty):has(> .launch[hidden]){display:none!important}
+
+/* pull to reload (js/ui2.js): the space that opens under the menu when it is pulled up past its top */
+#u2-pull{position:absolute;left:0;right:0;bottom:0;height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .15s;
+  padding-bottom:env(safe-area-inset-bottom,0px);background:#0b0b0b;color:#9a9a9a;font:900 13px/1 'Exo 2',system-ui,sans-serif;letter-spacing:.18em;z-index:5}
+#u2-pull.on{opacity:1}
+#u2-pull i{width:26px;height:26px;display:block}
+#u2-pull svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#u2-pull s{display:block;width:120px;height:4px;border-radius:2px;background:#262626;overflow:hidden}
+#u2-pull u{display:block;height:100%;background:var(--v-green);transform-origin:left center;transform:scaleX(0)}
+#u2-pull.armed{color:var(--v-green)}
+#u2-pull.going i{animation:u2-spin .8s linear infinite}
+@keyframes u2-spin{to{transform:rotate(360deg)}}

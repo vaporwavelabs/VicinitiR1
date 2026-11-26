@@ -167,9 +167,23 @@
   let drag = null;
   const down = (e) => { if (e.target.closest('button,input,a,select,textarea,label')) return; drag = { y: e.clientY, h: sh.offsetHeight, t: Date.now(), moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} };
   // (sideways the tab opens and closes with a tap, so a drag does nothing)
-  const move = (e) => { if (!drag || U.screen === 'create' || isSide()) return; const dy = drag.y - e.clientY; if (Math.abs(dy) > 6) drag.moved = true; if (drag.moved) applyH(Math.min(isPop() ? popH() : fullH(), Math.max(peekH(), drag.h + dy)), false); };
-  const up = (e) => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return toggle(); const v = (d.y - e.clientY) / Math.max(1, Date.now() - d.t), h = sh.offsetHeight; let st; if (v > 0.45) st = 'open'; else if (v < -0.45) st = 'peek'; else st = h > (peekH() + fitH()) / 2 ? 'open' : 'peek'; setState(st); };
-  [G, H].forEach((el) => { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { if (drag) { drag = null; setState(U.state); } }); });
+  /* PULL TO RELOAD: pulling the menu up past its top stretches it a little, and the space that opens under the buttons
+     says PULL TO RELOAD, filling as it is pulled; past the mark it says RELEASE TO RELOAD, and letting go reloads the
+     app (a home-screen app has no reload button). Only from the menu's bar and grip, so scrolling a list never does it. */
+  const PULL_AT = 110, PULL_MAX = 170;
+  const pull = document.createElement('div'); pull.id = 'u2-pull'; pull.setAttribute('aria-hidden', 'true'); pull.innerHTML = '<i><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></i><b>PULL TO RELOAD</b><s><u></u></s>'; sh.appendChild(pull);
+  let pullN = 0;
+  function pullShow(n) { pullN = n; const k = Math.min(1, n / PULL_AT); pull.classList.toggle('on', n > 6); pull.classList.toggle('armed', k >= 1); pull.style.height = Math.round(n) + 'px';
+    pull.querySelector('b').textContent = k >= 1 ? 'RELEASE TO RELOAD' : 'PULL TO RELOAD'; pull.querySelector('u').style.transform = 'scaleX(' + k.toFixed(3) + ')'; pull.querySelector('i').style.transform = 'rotate(' + Math.round(k * 300) + 'deg)';
+    if (k >= 1 && !pull._buzz) { pull._buzz = true; try { navigator.vibrate && navigator.vibrate(15); } catch (_) {} } else if (k < 1) pull._buzz = false; }
+  U.reload = () => { if (V.beforeReload && V.beforeReload() === false) return false; pull.classList.add('on', 'armed', 'going'); pull.querySelector('b').textContent = 'RELOADING…'; setTimeout(() => { try { location.reload(); } catch (_) {} }, 250); return true; };
+  const move = (e) => { if (!drag || U.screen === 'create' || isSide()) return; const dy = drag.y - e.clientY; if (Math.abs(dy) > 6) drag.moved = true; if (!drag.moved) return;
+    const cap = isPop() ? popH() : Math.min(fullH(), fitH()), want = drag.h + dy;   // the top of the menu as it opens: the content's height
+    if (want > cap) { const n = Math.min(PULL_MAX, (want - cap) * 0.6); applyH(cap + n, false); pullShow(n); }   // rubber band, with the reload hint in the space it opens
+    else { if (pullN) pullShow(0); applyH(Math.max(peekH(), want), false); } };
+  const up = (e) => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return toggle();
+    if (pullN) { const go = pullN >= PULL_AT; pullShow(0); if (go && U.reload()) return; setState('open'); return; } const v = (d.y - e.clientY) / Math.max(1, Date.now() - d.t), h = sh.offsetHeight; let st; if (v > 0.45) st = 'open'; else if (v < -0.45) st = 'peek'; else st = h > (peekH() + fitH()) / 2 ? 'open' : 'peek'; setState(st); };
+  [G, H].forEach((el) => { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { if (drag) { drag = null; if (pullN) pullShow(0); setState(U.state); } }); });
   const refit = () => { fit(); typeH(); setState(U.state, false); };
   window.addEventListener('resize', refit); window.addEventListener('orientationchange', () => setTimeout(refit, 250)); window.addEventListener('pageshow', refit);
   // after the keyboard: put the page back at the top, measure again, and again once the browser's bars have settled

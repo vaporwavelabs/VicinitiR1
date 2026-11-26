@@ -434,6 +434,7 @@
     const { data } = await sb.from('ride_members').select('ride_id, rides!inner(id,name,status,code)').eq('user_id', S.user.id).in('rides.status', ['scheduled', 'live']).limit(1);
     const r = data?.[0]?.rides; $('#h-ride').textContent = r ? r.name.toUpperCase() + ' · ' + r.status.toUpperCase() : 'NONE';
     $('#btn-resume').hidden = !r; if (r) $('#btn-resume').onclick = () => enterRide(r.id);
+    { const p = lsJSON('reloadResume', {}); if (p.id) { localStorage.removeItem('reloadResume'); if (r && r.id === p.id && Date.now() - p.at < 120000) enterRide(r.id, r.status !== 'live'); } }   // back into the ride after a pull-to-reload
   }
 
   /* ---------- create ride ----------
@@ -2663,7 +2664,18 @@
   if (qs.get('invites')) S.openInvites = true;
   const pm = location.pathname.match(/^\/i\/([A-Za-z0-9]{3,8})/); if (pm) { localStorage.setItem('pendingJoin', pm[1].toUpperCase()); history.replaceState(null, '', '/'); }
   if (qs.get('join') || qs.get('ride') || qs.get('invites')) history.replaceState(null, '', location.pathname + location.hash);
-  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, snapToRoute: g(() => snapToRoute), voiceSaved: () => (S.user && S.user.user_metadata && S.user.user_metadata.voice) || null,
+  /* PULL TO RELOAD (js/ui2.js): an app on the home screen has no reload button, and a reload is what got a stuck GPS
+     going again. Before reloading: a solo ride is ended and saved; in a group ride the rider is asked, and the ride is
+     opened again by itself after the reload; a ride being set up is kept. */
+  function beforeReload() {
+    const k = sessionKind();
+    if (k === 'solo') { if (!confirm('Reload the app?\n\nYour solo ride ends and is saved to your rides.')) return false; endSoloQuiet(); }
+    else if (k === 'live') { if (!confirm('Reload the app?\n\nYou stay in the ride: it opens again by itself.')) return false; }
+    try { draftSave(); } catch (_) {}
+    try { if (S.ride && !S.demo && !S.sim && !S.solo) localStorage.setItem('reloadResume', JSON.stringify({ id: S.ride.id, at: Date.now() })); else localStorage.removeItem('reloadResume'); } catch (_) {}
+    return true;
+  }
+  try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, beforeReload, snapToRoute: g(() => snapToRoute), voiceSaved: () => (S.user && S.user.user_metadata && S.user.user_metadata.voice) || null,
       // keep the chosen voice with the account (not for a practice run or signed out; never awaited inside an auth callback)
       saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), resubscribe: () => { try { if (S.ride && !S.demo && !S.solo && sb) subscribe(); } catch (e) { console.warn(e); } }, joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), enterRide: g(() => enterRide), joinCode: g(() => joinCode), renderLobby: g(() => renderLobby), renderRollcall: g(() => renderRollcall), leadsTeam: g(() => leadsTeam), isMainLead: g(() => isMainLead), crTeams: () => crTeams, teamName: g(() => teamName), loadRides: g(() => loadRides), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
   boot();

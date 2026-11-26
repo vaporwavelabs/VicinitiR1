@@ -575,6 +575,14 @@ retrying, once a minute, a position for a ride it had left, which the server ref
   rider (`ride_members.hidden_at`, db/2026-11-26-hide-past-rides.sql); the ride and other riders' history stay.
 - The screen stays on whenever the app is open in a ride session (lobby or under way) and the rider has not left it.
 
+## Pull to reload (2026-11-26)
+
+A home-screen app has no reload button, and a reload is what got a stuck GPS going. Pulling the menu up by its bar or
+grip past its top stretches it; the space that opens under the buttons says PULL TO RELOAD and fills as it is pulled;
+past 110 px it says RELEASE TO RELOAD (a short buzz), and letting go reloads (`UI2.reload()`). A solo ride is ended and
+saved first; in a ride under way the rider is asked, and the ride opens again by itself (`reloadResume`); a ride being
+set up is kept. Tested by tests/reload.js.
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name
