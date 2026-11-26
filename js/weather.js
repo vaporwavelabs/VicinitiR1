@@ -99,7 +99,7 @@
     const us = (p) => p.lat > 17 && p.lat < 72 && p.lng < -60 && p.lng > -180; const pick = [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]].filter((p, i, a) => p && us(p) && a.indexOf(p) === i);
     const seen = new Map();
     await Promise.all(pick.map(async (p) => { try { const r = await fetch('https://api.weather.gov/alerts/active?point=' + p.lat + ',' + p.lng, { headers: { Accept: 'application/geo+json' } }); if (!r.ok) return; const j = await r.json();
-      for (const f of (j.features || []).slice(0, 8)) { const a = f.properties || {}; if (!a.event || /test/i.test(a.status || '') || OFFROAD.test(a.event) || !onRoute(f.geometry, pts)) continue;
+      for (const f of (j.features || []).slice(0, 20)) { const a = f.properties || {}; if (!a.event || /test/i.test(a.status || '') || OFFROAD.test(a.event) || !onRoute(f.geometry, pts)) continue;
         const key = a.event.toLowerCase();   // the same alert from the zones at the start, middle and end (and its updates, which get new ids) is ONE alert
         if (!seen.has(key)) seen.set(key, { id: key, k: alertKind(a.event), event: a.event, head: a.headline || a.event, sev: a.severity, area: a.areaDesc || '', at: p }); } } catch (_) {} }));
     return [...seen.values()];
