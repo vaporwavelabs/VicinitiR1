@@ -1,0 +1,88 @@
+/* vid2template v0.4.6 dev mode panel (Arc owned; only in exports with scenes.devMode, shown after ?dev=1 or Shift+D). */
+.v2t-dev{position:fixed;top:12px;right:12px;z-index:2147483000;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;
+  background:rgba(18,20,24,.94);color:#eef0ea;border:1px solid rgba(255,255,255,.14);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.45);
+  font:400 13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.v2t-dev *{box-sizing:border-box}
+.v2t-dv-head{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:rgba(18,20,24,.98);border-bottom:1px solid rgba(255,255,255,.1);z-index:1}
+.v2t-dv-head b{font-weight:700;letter-spacing:.02em;color:#a6d83a}
+.v2t-dev.is-min .v2t-dv-body,.v2t-dev.is-min .v2t-dv-msg{display:none}
+.v2t-dv-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.v2t-dv-body{padding:4px 12px 12px}
+.v2t-dev fieldset{border:0;border-top:1px solid rgba(255,255,255,.1);margin:8px 0 0;padding:8px 0 0}
+.v2t-dev legend{font-weight:700;padding:0;margin-bottom:4px;color:#fff}
+.v2t-dev button{font:inherit;color:#16181c;background:#eef0ea;border:0;border-radius:6px;padding:5px 9px;cursor:pointer}
+.v2t-dev button:hover{background:#fff}
+.v2t-dev button:disabled{opacity:.4;cursor:default}
+.v2t-dev button:focus-visible,.v2t-dev input:focus-visible{outline:2px solid #a6d83a;outline-offset:2px}
+.v2t-dv-f{margin:6px 0}
+.v2t-dv-f label{display:block;margin-bottom:2px;color:#c9cdc4}
+.v2t-dv-f input[type=range]{flex:1;accent-color:#a6d83a}
+.v2t-dv-f output{min-width:3.6em;text-align:right;font-variant-numeric:tabular-nums}
+.v2t-dev input[type=text]{width:100%;font:inherit;padding:5px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:#0d0f12;color:#fff}
+.v2t-dv-msg{margin:0;padding:6px 12px;min-height:1.4em;color:#d8f0a8;font-size:12px}
+.v2t-dv-msg:empty{display:none}
+.v2t-dv-note{margin:6px 0 4px;color:#aeb3a8;font-size:12px}
+.v2t-dv-warn{margin:6px 0 0;color:#ffcf7a;font-size:12px}
+.v2t-dv-list{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px}
+.v2t-dv-list li{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px;border-radius:8px;background:rgba(255,255,255,.05)}
+.v2t-dv-list li.is-sel{background:rgba(166,216,58,.18);outline:1px solid rgba(166,216,58,.6)}
+.v2t-dv-list .v2t-dv-pick{display:flex;align-items:center;gap:6px;background:none;color:#fff;padding:0;text-align:left;flex:1;min-width:0}
+.v2t-dv-list .v2t-dv-pick:hover{background:none;text-decoration:underline}
+.v2t-dv-list img{width:44px;height:28px;object-fit:cover;border-radius:4px;flex:none}
+.v2t-dv-list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v2t-dv-list .v2t-dv-row button{padding:3px 7px}
+.v2t-dv-imgs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}
+.v2t-dv-imgs[hidden]{display:none}
+.v2t-dv-imgs button{padding:0;background:none;border-radius:4px;overflow:hidden}
+.v2t-dv-imgs img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
+.v2t-dv-letters{display:flex;flex-wrap:wrap;gap:3px;margin:2px 0 8px}
+.v2t-dv-letters button{min-width:24px;padding:4px 5px;font-weight:700;background:#3a3d43;color:#fff}
+.v2t-dv-letters button.is-f{background:#a6d83a;color:#16181c}
+.v2t-dv-letters button.is-on{outline:2px solid #fff;outline-offset:1px}
+.v2t-dv-gap{width:10px}
+/* on the page while the panel is open: titles are hit-tested by v2t-dev.js (pointer events stay as they are) */
+.v2t-dev-on .ds .ds-tw{cursor:move}
+.v2t-dev-on .ds .ds-slide.v2t-pick .ds-tpos:not(.ds-fg) .ds-tw{outline:1px dashed rgba(166,216,58,.85);outline-offset:4px}
+.v2t-dev-on .ds .ds-l.v2t-sel{color:#a6d83a}
+.v2t-dev-on .ds .ds-fg .ds-l.is-f{text-decoration:underline;text-decoration-color:rgba(166,216,58,.9);text-underline-offset:.06em;text-decoration-thickness:.04em}
+/* v0.4.8 (t230u): layers, text area, text style, scroll presets */
+.v2t-dev select,.v2t-dev input[type=number]{font:inherit;padding:4px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:#0d0f12;color:#fff;max-width:100%}
+.v2t-dev select:focus-visible{outline:2px solid #a6d83a;outline-offset:2px}
+.v2t-dv-layers{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column-reverse;gap:4px}   /* the front layer on top */
+.v2t-dv-layers li{display:grid;gap:3px;padding:5px 6px;border-radius:8px;background:rgba(255,255,255,.05)}
+.v2t-dv-layers li[data-kind=title]{background:rgba(166,216,58,.12)}
+.v2t-dv-layers .v2t-dv-row input[type=range]{flex:1;min-width:60px;accent-color:#a6d83a}
+.v2t-dv-layers .v2t-dv-row button{padding:2px 7px}
+.v2t-dv-lname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v2t-dv-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.v2t-dv-num input{width:100%}
+.v2t-dev .v2t-dv-reset{padding:2px 6px;font-size:11px;background:#3a3d43;color:#fff}
+.v2t-dv-tbox{position:absolute;z-index:7;border:1.5px dashed #a6d83a;box-shadow:0 0 0 1px rgba(0,0,0,.35);cursor:move;touch-action:none}
+.v2t-dv-tbox.v2t-dv-off{visibility:hidden}
+.v2t-dv-tbox b{position:absolute;left:0;top:-20px;font:600 11px/16px system-ui,sans-serif;color:#16181c;background:#a6d83a;padding:0 5px;border-radius:3px;white-space:nowrap}
+.v2t-dv-h{position:absolute;width:12px;height:12px;background:#a6d83a;border:1px solid #16181c;border-radius:2px}
+.v2t-dv-nw{left:-7px;top:-7px;cursor:nwse-resize}.v2t-dv-se{right:-7px;bottom:-7px;cursor:nwse-resize}
+.v2t-dv-ne{right:-7px;top:-7px;cursor:nesw-resize}.v2t-dv-sw{left:-7px;bottom:-7px;cursor:nesw-resize}
+@media (prefers-reduced-motion:reduce){.v2t-dev{-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* v0.4.9 (t237u): select items on the page (outline + handles + item toolbar), edit text in place */
+.v2t-dev .v2t-dv-head button[aria-pressed=true]{background:#a6d83a;color:#16181c}
+html.v2t-dv-selecting{touch-action:manipulation}   /* no double-tap zoom while selecting; scrolling and pinch stay */
+html.v2t-dv-selecting main{cursor:crosshair}
+.v2t-dv-sel{position:fixed;left:0;top:0;z-index:2147482990;box-sizing:border-box;border:2px solid #a6d83a;background:rgba(166,216,58,.07);
+  box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.35);cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
+.v2t-dv-sel.v2t-dv-off{visibility:hidden}
+.v2t-dv-sel.is-editing{pointer-events:none;background:none;border-style:dashed}
+.v2t-dv-sel.is-editing .v2t-dv-tools{display:none}
+.v2t-dv-sel .v2t-dv-h{width:14px;height:14px;pointer-events:none}
+.v2t-dv-sel .v2t-dv-nw{left:-8px;top:-8px}.v2t-dv-sel .v2t-dv-ne{right:-8px;top:-8px}.v2t-dv-sel .v2t-dv-sw{left:-8px;bottom:-8px}.v2t-dv-sel .v2t-dv-se{right:-8px;bottom:-8px}
+.v2t-dv-tools{position:absolute;left:0;bottom:100%;margin-bottom:8px;display:flex;align-items:center;gap:3px;padding:4px;border-radius:9px;background:rgba(18,20,24,.95);
+  box-shadow:0 8px 24px rgba(0,0,0,.4);cursor:default;white-space:nowrap;font:600 12px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eef0ea}
+.v2t-dv-tools.is-below{bottom:auto;top:100%;margin:8px 0 0}
+.v2t-dv-tools button{font:inherit;min-width:30px;height:30px;padding:0 7px;border:0;border-radius:6px;background:#eef0ea;color:#16181c;cursor:pointer}
+.v2t-dv-tools button:hover{background:#fff}
+.v2t-dv-tools button:focus-visible{outline:2px solid #a6d83a;outline-offset:1px}
+.v2t-dv-tname{max-width:9em;overflow:hidden;text-overflow:ellipsis;padding:0 4px;color:#a6d83a;font-weight:700}
+@media (max-width:640px){.v2t-dv-tname{display:none}.v2t-dv-tools button{min-width:28px;height:32px;padding:0 5px}}
+.v2t-dv-editing{outline:2px dashed #a6d83a!important;outline-offset:3px;caret-color:#a6d83a;cursor:text}
+.v2t-dv-dragging{transition:none!important}
+.v2t-dv-head{padding:8px 10px;gap:6px}.v2t-dv-head b{font-size:12px;white-space:nowrap}.v2t-dv-head .v2t-dv-row{gap:4px;flex-wrap:nowrap}.v2t-dv-head button{padding:5px 7px}

@@ -1,0 +1,94 @@
+/* vid2template v0.4.0 tile grid (Arc owned; ART's site.css is not edited). Explorer style: a dark panel with a giant
+   low-contrast word behind a grid of widget tiles. Tile size: S, M, L, XL = 3, 4, 6, 12 of 12 columns (at 390px every
+   tile is full width, S tiles half). Video tiles are click-to-load facades (nothing is fetched before the click). */
+.v2t-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.tg{--tg-panel:#1d1f25;--tg-tile:#2a2c33;--tg-ink:#f2f3f6;--tg-mute:#b8bcc7;position:relative;overflow:hidden;
+  padding:clamp(48px,9vh,110px) clamp(14px,4vw,48px);background:var(--tg-panel);color:var(--tg-ink)}
+.tg-back{position:absolute;left:0;right:0;top:clamp(20px,6vh,70px);margin:0;text-align:center;white-space:nowrap;pointer-events:none;user-select:none;
+  font-family:var(--font-heading);font-weight:800;text-transform:uppercase;line-height:.9;letter-spacing:.02em;
+  font-size:clamp(4.5rem,20vw,20rem);color:rgba(255,255,255,.05);-webkit-text-stroke:1px rgba(255,255,255,.14)}
+.tg-back::before{content:attr(data-text)}  /* decorative: drawn by CSS */
+.tg-wrap{position:relative;max-width:1180px;margin:0 auto}
+.tg-head{max-width:760px;margin:0 0 clamp(24px,5vh,48px)}
+.tg-head h2{margin:0 0 .3em;font-family:var(--font-heading);font-size:clamp(1.8rem,4vw,3rem);line-height:1.05}
+.tg-head p{margin:0;color:var(--tg-mute);font-size:1.05rem;line-height:1.55}
+.tg-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(12px,1.6vw,20px)}
+.tg-tile{grid-column:span 4;min-width:0;background:var(--tg-tile);border-radius:min(var(--radius,14px),16px);padding:clamp(16px,2vw,24px);
+  box-shadow:0 20px 40px -24px rgba(0,0,0,.7);overflow:hidden}
+.tg-tile[data-size=S]{grid-column:span 3}
+.tg-tile[data-size=L]{grid-column:span 6}
+.tg-tile[data-size=XL]{grid-column:span 12}
+.tg-tile[data-widget=spacer]{background:none;box-shadow:none;padding:0;align-self:center}
+.tg-tile h3{margin:0 0 .5em;font-family:var(--font-heading);font-size:1.25rem;line-height:1.2}
+.tg-tile p{margin:0 0 .8em;color:var(--tg-mute);line-height:1.55}
+.tg-tile a{color:var(--accent)}
+.tg-tile figure{margin:0}
+.tg-tile img{display:block;width:100%;height:auto;border-radius:10px}
+.tg-tile figcaption{margin-top:.6em;color:var(--tg-mute);font-size:.92rem}
+.tw-img{margin:calc(-1 * clamp(16px,2vw,24px)) calc(-1 * clamp(16px,2vw,24px)) 0}
+.tw-img img{border-radius:0;aspect-ratio:4/5;object-fit:cover}
+.tw-img img{object-position:50% var(--tw-fy,50%)}
+.tw-img[data-ratio="3:4"] img{aspect-ratio:3/4}.tw-img[data-ratio="2:3"] img{aspect-ratio:2/3}.tw-img[data-ratio="1:1"] img{aspect-ratio:1}
+.tw-img[data-ratio="16:9"] img{aspect-ratio:16/9}.tw-img[data-ratio=auto] img{aspect-ratio:auto;object-fit:contain}
+.tg-tile[data-rows="2"]{grid-row:span 2}.tg-tile[data-rows="3"]{grid-row:span 3}
+.tw-img figcaption{padding:.8em clamp(16px,2vw,24px) 0}
+.tw-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.tw-gal img{aspect-ratio:1;object-fit:cover}
+.tw-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 22px;border-radius:999px;font-weight:600;text-decoration:none;
+  background:var(--accent);color:var(--accent-text)!important;border:2px solid var(--accent)}
+.tw-btn[data-style=outline]{background:transparent;color:var(--tg-ink)!important}
+.tw-video{position:relative}
+.tw-play{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;border-radius:10px;overflow:hidden;cursor:pointer;background:#000;color:#fff}
+.tw-play img,.tw-play .v2t-grad{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:0}
+.tw-play-icon{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:68px;height:68px;border-radius:50%;
+  background:rgba(0,0,0,.6);font-size:1.6rem}
+.tw-play:focus-visible,.tg-tile a:focus-visible,.tg-tile button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.tw-frame{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;display:block}
+.tw-note{font-size:.82rem!important;margin:.6em 0 0!important}
+.tw-form{display:grid;gap:10px}
+.tw-form label{display:grid;gap:4px;font-size:.9rem;color:var(--tg-mute)}
+.tw-form input,.tw-form textarea{font:inherit;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#15161b;color:var(--tg-ink)}
+.tw-social{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.tw-social a{display:inline-flex;min-height:40px;align-items:center;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.22);color:var(--tg-ink);text-decoration:none}
+.tw-count{font-family:var(--font-heading);font-size:clamp(1.6rem,3vw,2.4rem);font-weight:700;color:var(--tg-ink)!important;font-variant-numeric:tabular-nums}
+.tw-quote blockquote{margin:0 0 1em;font-size:1.15rem;line-height:1.5;color:var(--tg-ink)}
+.tw-quote figcaption{display:flex;align-items:center;gap:12px}
+.tw-quote figcaption img{width:44px;height:44px;border-radius:50%;object-fit:cover}
+.tw-price .tw-amount{font-family:var(--font-heading);font-size:2.4rem;font-weight:800;color:var(--tg-ink);margin:.1em 0 .4em}
+.tw-price ul{margin:0 0 1.2em;padding-left:1.1em;color:var(--tg-mute);line-height:1.7}
+.tg-tile[data-highlight]{outline:2px solid var(--accent)}
+.tw-hr{border:0;height:1px;background:rgba(255,255,255,.2);margin:8px 0}
+.tw-dots{text-align:center;letter-spacing:1em;color:var(--tg-mute)}
+.tw-space{height:clamp(24px,5vh,56px)}
+@media (max-width:760px){
+  .tg-tile,.tg-tile[data-size]{grid-column:span 12}
+  .tg-tile[data-rows]{grid-row:auto}
+  .tg-tile[data-size=S]{grid-column:span 6}
+}
+@media (prefers-reduced-motion:no-preference){
+  .tg-tile{transition:transform .25s ease,box-shadow .25s ease}
+  .tg-tile:hover{transform:translateY(-3px)}
+}
+.v2t-grad{background:linear-gradient(160deg,#7fb2d9,#2b6f8f 55%,#173a4d)}
+.v2t-grad[data-grad=lagoon]{background:radial-gradient(120% 80% at 70% 20%,#cde9ee 0,#71b9c8 30%,#1f6f86 62%,#0d2f3d 100%)}
+.v2t-grad[data-grad=glacier]{background:radial-gradient(120% 90% at 30% 15%,#f2f6fb 0,#b9cfe6 30%,#5f86ad 62%,#1f3550 100%)}
+.v2t-grad[data-grad=dusk]{background:linear-gradient(180deg,#2a2f55 0,#7b5b8f 40%,#e59a7c 72%,#f6d2a2 100%)}
+.v2t-grad[data-grad=ember]{background:radial-gradient(110% 80% at 50% 90%,#ffcf7a 0,#e9783f 30%,#8c2f39 62%,#2c1424 100%)}
+.v2t-grad[data-grad=forest]{background:linear-gradient(170deg,#d9eadc 0,#7fae8d 32%,#2f6b52 64%,#12291f 100%)}
+.v2t-grad[data-grad=aurora]{background:radial-gradient(90% 70% at 30% 30%,#7af0c8 0,transparent 55%),radial-gradient(90% 70% at 75% 25%,#8a7cf0 0,transparent 55%),linear-gradient(180deg,#0d1730,#071021)}
+.tw-pre{white-space:pre-line}
+.tw-until{display:block;margin-top:.35em;font-family:var(--font-body);font-size:.9rem;font-weight:400;color:var(--tg-muted,inherit);opacity:.8}
+.tw-count.is-done .tw-until{display:none}
+/* v0.4.2: image caption on the picture (bottom left, white) */
+.tw-img[data-cap=over]{position:relative}
+.tw-img[data-cap=over] figcaption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:2.4em 16px 14px;color:#fff;font-weight:600;font-size:.92rem;line-height:1.3;
+  background:linear-gradient(to top,rgba(0,0,0,.62),rgba(0,0,0,0));text-shadow:0 1px 6px rgba(0,0,0,.5);pointer-events:none}
+/* v0.4.3: a title and a short line on the picture (caption + body), a stronger scrim so the white text stays legible */
+.tw-cap,.tw-sub{display:block}
+.tw-cap{font-weight:700;font-size:1.02rem;letter-spacing:.01em}
+.tw-sub{margin-top:.35em;font-weight:500;font-size:.86rem;line-height:1.4;opacity:.95;max-width:34ch}
+.tw-img[data-cap=over] figcaption:has(.tw-sub){padding-top:4.2em;background:linear-gradient(to top,rgba(0,0,0,.84) 0%,rgba(0,0,0,.62) 45%,rgba(0,0,0,0) 100%)}
+/* v0.4.3: a small line icon on a text tile */
+.tw-icon{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;margin:0 0 .85em;border-radius:12px;
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent) inset}
+.tw-icon svg{width:24px;height:24px}

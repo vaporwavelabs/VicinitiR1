@@ -1,0 +1,131 @@
+/* vid2template v0.4.3 phone feature tour (Arc owned; ART's site.css is not edited). Markup: render.py b_phone_tour.
+   Default (no JS, reduced motion, or not a scene): a stacked list of steps, each with a still phone screen.
+   As a scene (html.sc-on .pt[data-sc]) the text steps stack in one place and a CSS-3D phone turns beside them; the
+   scroll maths is the "tour" kind in v2t-scenes.js, which only writes transform and opacity. */
+.pt{--pt-glow:.45;--pt-ink:#f2f3ee;--pt-mute:#c3c7bd;position:relative;overflow:hidden;isolation:isolate;background:#060708;color:var(--pt-ink);
+  padding:clamp(64px,11vh,128px) clamp(16px,4vw,48px)}
+.pt-stage{position:relative}
+.pt-bg{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.pt-base,.pt-glow{position:absolute;left:0;right:0;top:-12%;bottom:-12%}
+.pt-bgimg{display:block;width:100%;height:100%;object-fit:cover}
+.pt-base .pt-bgimg{object-position:50% 42%;opacity:.9}
+.pt-glow{opacity:var(--pt-glow);mix-blend-mode:screen}
+.pt-glow .pt-bgimg{object-position:62% 50%}
+/* darker behind the text (left), lighter behind the phone */
+.pt-dim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,5,6,.86) 0%,rgba(4,5,6,.62) 38%,rgba(4,5,6,.12) 72%,rgba(4,5,6,.3) 100%),
+  linear-gradient(180deg,rgba(4,5,6,.55) 0%,transparent 22%,transparent 78%,rgba(4,5,6,.65) 100%)}
+.pt-grid{position:relative;z-index:1;max-width:1180px;margin:0 auto}
+.pt-steps{display:grid;gap:clamp(48px,8vh,96px)}
+.pt-step{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(20px,4vw,64px);align-items:center}
+.pt-txt{max-width:36rem}
+.pt h2,.pt h1{margin:0 0 .35em;font-family:var(--font-heading);font-weight:800;line-height:1.02;letter-spacing:-.01em;font-size:clamp(2.2rem,4.8vw,4.2rem);
+  color:var(--pt-ink);text-wrap:balance;text-shadow:0 2px 24px rgba(0,0,0,.5)}
+.pt-lede{margin:0;font-size:clamp(1.05rem,1.5vw,1.3rem);line-height:1.5;color:var(--pt-mute);max-width:30rem}
+.pt-items{list-style:none;margin:0;padding:0;display:grid;gap:clamp(16px,2.6vh,28px)}
+.pt-items li{position:relative;padding-left:22px}
+.pt-items li::before{content:"";position:absolute;left:0;top:.42em;width:4px;height:1.1em;border-radius:2px;background:var(--accent)}
+.pt h3{margin:0 0 .3em;font-family:var(--font-heading);font-weight:700;font-size:clamp(1.15rem,1.7vw,1.5rem);line-height:1.15;color:var(--pt-ink)}
+.pt-items p{margin:0;font-size:clamp(.95rem,1.15vw,1.06rem);line-height:1.5;color:var(--pt-mute);max-width:30rem}
+.pt-act{margin:clamp(20px,3.4vh,34px) 0 0}
+.pt-cta{display:inline-flex;align-items:center;gap:.6em;padding:1em 1.6em;border-radius:999px;background:var(--accent);color:var(--accent-text,#0b0c0a);
+  font-family:var(--font-body);font-weight:700;font-size:clamp(1rem,1.2vw,1.12rem);text-decoration:none;box-shadow:0 10px 30px color-mix(in srgb,var(--accent) 35%,transparent)}
+.pt-cta::after{content:"\2192";transition:transform .2s ease}
+.pt-cta:hover::after{transform:translateX(4px)}
+.pt-cta:focus-visible{outline:3px solid var(--pt-ink);outline-offset:4px}
+/* the still phones (stacked layout) */
+.pt-still{margin:0}
+.pt-mini{display:block;width:clamp(150px,17vw,210px);aspect-ratio:600/1300;padding:6px;border-radius:30px;background:linear-gradient(150deg,#2b2f2c,#0c0d0d 60%);
+  box-shadow:0 0 0 1px rgba(255,255,255,.12) inset,0 24px 50px rgba(0,0,0,.55);box-sizing:content-box}
+.pt-shot{display:block;width:100%;height:100%;object-fit:cover;border-radius:24px}
+.pt-count,.pt-stage3d{display:none}
+
+/* ---- the 3D phone (an original frame: punch-hole camera on the front; a round two-lens camera disc and the site's initial on the back) */
+.pt-stage3d{--ph:min(68vh,640px);--ph:min(68svh,640px);--pw:calc(var(--ph) * .488);--pd:calc(var(--ph) * .028);--pr:calc(var(--pw) * .15);
+  position:relative;align-items:center;justify-content:center;perspective:1500px;perspective-origin:50% 40%}
+.pt-phone{position:relative;width:var(--pw);height:var(--ph);transform-style:preserve-3d;transform:rotateY(180deg)}
+.pt-face,.pt-face *{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.pt-face{position:absolute;inset:0;border-radius:var(--pr)}
+.pt-front{transform:translateZ(calc(var(--pd) / 2));background:#0b0c0c;padding:calc(var(--pw) * .035);box-sizing:border-box;
+  box-shadow:0 0 0 1.5px #3a3e3b inset,0 0 0 calc(var(--pw) * .012) #1a1c1b inset}
+.pt-screen{position:relative;width:100%;height:100%;overflow:hidden;border-radius:calc(var(--pr) * .8);background:#111}
+.pt-scr{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.pt-cam{position:absolute;left:50%;top:calc(var(--pw) * .06);width:calc(var(--pw) * .045);aspect-ratio:1;border-radius:50%;transform:translateX(-50%);
+  background:radial-gradient(circle at 40% 40%,#2c3440 0 25%,#050607 45%);box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.pt-back{transform:rotateY(180deg) translateZ(calc(var(--pd) / 2));
+  background:radial-gradient(120% 70% at 30% 10%,#3a423c 0%,transparent 60%),linear-gradient(160deg,#252a27 0%,#141716 55%,#0d0f0e 100%);
+  box-shadow:0 0 0 1.5px #3a3e3b inset}
+.pt-lens{position:absolute;left:50%;top:5%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:calc(var(--pw) * .03);
+  width:calc(var(--pw) * .4);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1f2421,#0a0c0b 70%);
+  box-shadow:0 0 0 1px rgba(255,255,255,.1),0 6px 14px rgba(0,0,0,.5)}
+.pt-lens i{display:block;width:calc(var(--pw) * .13);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 38% 36%,#4b5a6a 0 12%,#101418 34%,#040506 64%);
+  box-shadow:0 0 0 2px #262a28}
+.pt-mark{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);font:800 calc(var(--pw) * .22)/1 var(--font-heading);color:var(--accent);opacity:.92;letter-spacing:-.02em}
+.pt-side{top:7%;bottom:7%;left:calc(50% - var(--pd) / 2);right:auto;width:var(--pd);border-radius:calc(var(--pd) / 2);background:linear-gradient(90deg,#2a2e2b,#4a4f4b 50%,#2a2e2b)}
+.pt-l{transform:rotateY(-90deg) translateZ(calc(var(--pw) / 2))}
+.pt-r{transform:rotateY(90deg) translateZ(calc(var(--pw) / 2))}
+.pt-r i{position:absolute;left:15%;right:15%;top:22%;height:11%;border-radius:2px;background:#1a1d1b}
+.pt-r i+i{top:36%;height:6%}
+.pt-cap{left:8%;right:8%;top:calc(50% - var(--pd) / 2);bottom:auto;height:var(--pd);border-radius:calc(var(--pd) / 2);background:#262a27}
+.pt-t{transform:rotateX(90deg) translateZ(calc(var(--ph) / 2))}
+.pt-bm{transform:rotateX(-90deg) translateZ(calc(var(--ph) / 2))}
+.pt-shadow{position:absolute;left:50%;bottom:calc(50% - var(--ph) / 2 - 34px);width:calc(var(--pw) * 1.1);height:28px;border-radius:50%;transform:translateX(-50%);
+  background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent);pointer-events:none}
+
+/* ---- as a scene (v0.4.4): ONE phone moves around the whole stage between per-step poses (v2t-scenes.js "tour");
+   each step's text sits where its pose leaves room: left of a phone on the right, right of a phone on the left, and
+   in a row below a landscape phone at the top. A soft spotlight follows the phone. */
+.sc-on .pt[data-sc]{padding:0!important}
+.sc-on .pt[data-sc] > .sc-stage{display:block;padding:0}
+.sc-on .pt[data-sc] .pt-grid{position:absolute;inset:0;max-width:none;margin:0}
+.sc-on .pt[data-sc] .pt-copy{position:absolute;inset:0;z-index:2;pointer-events:none}
+.sc-on .pt[data-sc] .pt-steps{position:absolute;inset:0;display:block}
+.sc-on .pt[data-sc] .pt-step{position:absolute;top:0;bottom:0;left:clamp(20px,6vw,104px);width:min(36rem,40vw);display:flex;flex-direction:column;justify-content:center;
+  opacity:0;pointer-events:none;padding:clamp(64px,10vh,96px) 0 clamp(56px,9vh,84px);box-sizing:border-box}
+.sc-on .pt[data-sc] .pt-step.is-active{pointer-events:auto}
+.sc-on .pt[data-sc] .pt-step[data-pose=front-left]{left:auto;right:clamp(20px,6vw,104px)}
+.sc-on .pt[data-sc] .pt-step[data-pose=landscape-top]{top:auto;bottom:clamp(40px,8vh,84px);right:clamp(20px,6vw,104px);width:auto;padding:0;justify-content:flex-end}
+.sc-on .pt[data-sc] .pt-step[data-pose=landscape-top] .pt-txt,.sc-on .pt[data-sc] .pt-step[data-pose=landscape-top] .pt-items p{max-width:none}
+.sc-on .pt[data-sc] .pt-step[data-pose=landscape-top] .pt-items{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,48px)}
+.sc-on .pt[data-sc] .pt-still{display:none}
+.sc-on .pt[data-sc] .pt-stage3d{position:absolute;inset:0;display:block;z-index:1;perspective:1600px;perspective-origin:50% 45%;pointer-events:none}
+.sc-on .pt[data-sc] .pt-phone{position:absolute;left:calc(50% - var(--pw) / 2);top:calc(50% - var(--ph) / 2)}
+.sc-on .pt[data-sc] .pt-shadow{display:none}
+.sc-on .pt[data-sc] .pt-scr{opacity:0}
+.sc-on .pt[data-sc] .pt-scr:first-child{opacity:1}
+.pt-spot{display:none}
+.sc-on .pt[data-sc] .pt-spot{display:block;position:absolute;left:calc(50% - 50vmax);top:calc(50% - 50vmax);width:100vmax;height:100vmax;z-index:0;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(150,170,255,.20) 0%,rgba(120,140,220,.08) 42%,transparent 70%)}
+.sc-on .pt[data-sc] .pt-dim{background:radial-gradient(130% 100% at 50% 45%,rgba(4,5,6,.42) 0%,rgba(4,5,6,.62) 55%,rgba(4,5,6,.88) 100%)}
+.sc-on .pt[data-sc].sc-near :is(.pt-step,.pt-stage3d,.pt-base,.pt-glow,.pt-spot,.pt-bg){will-change:transform,opacity}
+.sc-on .pt[data-sc].sc-near .pt-phone{will-change:transform}  /* not opacity: that would flatten the 3D */
+/* the landscape screen: drawn upright inside the portrait screen, turned a quarter back, so the phone's 90 degree turn shows it level */
+.pt-screen{container-type:size}
+.pt-land{left:50%!important;top:50%!important;width:100cqh!important;height:100cqw!important;max-width:none!important;max-height:none!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%) rotate(-90deg)}
+.pt-mini-land{width:clamp(260px,30vw,380px);aspect-ratio:1300/600}
+/* "01 / 05" step counter: the numbers crossfade, the lime mark slides (transform) */
+.sc-on .pt[data-sc] .pt-count{position:absolute;left:clamp(20px,6vw,104px);bottom:clamp(18px,3.4vh,34px);display:flex;align-items:center;gap:.55em;margin:0;font:600 .82rem/1 var(--font-body);letter-spacing:.14em;
+  font-variant-numeric:tabular-nums;color:var(--pt-mute)}
+.pt-nums{display:grid}
+.pt-nums b{grid-area:1/1;color:var(--pt-ink);opacity:0}
+.pt-nums b:first-child{opacity:1}
+.pt-bar{position:relative;display:block;width:calc(var(--pt-n,5) * 22px);height:3px;margin-left:.8em;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}
+.pt-bar i{position:absolute;left:0;top:0;bottom:0;width:calc(100% / var(--pt-n,5));border-radius:2px;background:var(--accent)}
+
+/* phones: text above, a smaller phone below */
+@media (max-width:640px){
+  .pt-step{grid-template-columns:1fr;justify-items:start}
+  .pt-mini{width:150px}
+  .pt-dim{background:linear-gradient(180deg,rgba(4,5,6,.86) 0%,rgba(4,5,6,.62) 40%,rgba(4,5,6,.2) 70%,rgba(4,5,6,.55) 100%)}
+  .pt-base .pt-bgimg{object-position:50% 40%}
+  .pt-glow .pt-bgimg{object-position:58% 50%}
+  .sc-on .pt[data-sc] .pt-step,.sc-on .pt[data-sc] .pt-step[data-pose]{left:20px;right:20px;width:auto;top:auto;bottom:52px;padding:0;justify-content:flex-end}
+  .sc-on .pt[data-sc] .pt-step[data-pose=landscape-top] .pt-items{grid-template-columns:1fr;gap:12px}
+  .sc-on .pt[data-sc] .pt-count{left:20px;bottom:20px}
+  .pt-mini-land{width:min(300px,80vw)}
+  .sc-on .pt[data-sc] .pt h2,.sc-on .pt[data-sc] h2{font-size:clamp(1.8rem,8.4vw,2.4rem)}
+  .sc-on .pt[data-sc] .pt-items{gap:12px}
+  .sc-on .pt[data-sc] .pt-items p{font-size:.9rem;line-height:1.4}
+  .sc-on .pt[data-sc] h3{font-size:1.04rem}
+  .pt-stage3d{--ph:min(44vh,420px);--ph:min(44svh,420px)}
+}
+@media (prefers-reduced-motion:reduce){.pt-cta::after{transition:none}}
