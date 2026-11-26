@@ -42,6 +42,12 @@
     traffic: tri(car(23, 34, 0.68) + car(41, 34, 0.68)),
     disabled: tri(car(32, 32, 1) + `<path d='M44 20 L46 30 M44 34 v1' stroke='${K}' stroke-width='3.4' stroke-linecap='round'/>`),
     hazard: tri(`<path d='M32 18 V38' stroke='${K}' stroke-width='6' stroke-linecap='round'/><circle cx='32' cy='47' r='3.6' fill='${K}'/>`),
+    // bad air: smoke drifting over a road (Open-Meteo air quality, 2026-11-26)
+    smoke: tri(`<path d='M18 46 H46' stroke='${K}' stroke-width='3' stroke-linecap='round'/><path d='M22 42 q-6 -6 0 -11 q6 -5 1 -11 M32 42 q-6 -6 0 -11 q6 -5 1 -11 M42 42 q-6 -6 0 -11 q6 -5 1 -11' fill='none' stroke='${K}' stroke-width='3' stroke-linecap='round'/>`),
+    // cold air at riding speed: a thermometer low, with a snowflake
+    cold: tri(`<rect x='27' y='16' width='8' height='22' rx='4' fill='none' stroke='${K}' stroke-width='2.6'/><circle cx='31' cy='42' r='6' fill='${K}'/><path d='M31 30 V40' stroke='${K}' stroke-width='3.4'/><g stroke='${K}' stroke-width='2' stroke-linecap='round'><path d='M44 22 V36 M38 29 H50 M40 25 L48 33 M48 25 L40 33'/></g>`),
+    // chain controls (Caltrans): a tyre with chains across it
+    chains: tri(`<circle cx='32' cy='33' r='13' fill='${K}'/><circle cx='32' cy='33' r='5' fill='${Y}'/><g stroke='${Y}' stroke-width='2.4' stroke-linecap='round'><path d='M21 26 L43 26 M19 33 L45 33 M21 40 L43 40'/></g>`),
     heat: tri(`<circle cx='32' cy='34' r='8' fill='${K}'/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<path d='M32 18 V22' transform='rotate(${a} 32 34)' stroke='${K}' stroke-width='3' stroke-linecap='round'/>`).join('')}`),
     info: `<circle cx='32' cy='32' r='28' fill='${B}' stroke='${W}' stroke-width='3'/><path d='M32 14 V34' stroke='${W}' stroke-width='7' stroke-linecap='round'/><circle cx='32' cy='44' r='4' fill='${W}'/><path d='M14 52 q4 -3 9 0 t9 0 t9 0 t9 0' fill='none' stroke='${W}' stroke-width='2.6'/>`
   };
@@ -49,7 +55,7 @@
   // the words that go with each sign (badges, toasts and the map pop-up)
   const NAME = { slippery: 'SLIPPERY ROAD', crash: 'CRASH AHEAD', flood: 'FLOOD WARNING', ice: 'ICE AHEAD', snow: 'SNOW', storm: 'STORM WARNING', rain: 'HEAVY RAIN', wind: 'HIGH WIND', fog: 'FOG', rocks: 'FALLING ROCKS',
     closed: 'ROAD CLOSED', noentry: 'NO ENTRY', uneven: 'UNEVEN ROAD', pothole: 'POTHOLE', gravel: 'LOOSE GRAVEL', animal: 'ANIMAL ON THE ROAD', debris: 'DEBRIS AHEAD', oil: 'OIL ON THE ROAD', fire: 'FIRE', roadwork: 'ROAD WORK AHEAD',
-    detour: 'DETOUR', traffic: 'TRAFFIC JAM', disabled: 'STALLED VEHICLE', hazard: 'ROAD HAZARD', heat: 'EXTREME HEAT', info: 'HAZARDOUS CONDITIONS' };
+    detour: 'DETOUR', traffic: 'TRAFFIC JAM', disabled: 'STALLED VEHICLE', hazard: 'ROAD HAZARD', heat: 'EXTREME HEAT', info: 'HAZARDOUS CONDITIONS', smoke: 'SMOKE · BAD AIR', cold: 'COLD AIR', chains: 'CHAIN CONTROLS' };
   const S = window.Signs = { kinds: Object.keys(P), svg, name: (k) => NAME[k] || 'ROAD HAZARD' };
 
   /* ---------- on the map ---------- */
@@ -104,6 +110,7 @@
     const b = el(); clearTimeout(hideT); clearTimeout(dockT);
     b.querySelector('.sg-ic').innerHTML = svg(w.kind); b.querySelector('b').textContent = String(w.title || S.name(w.kind)).toUpperCase(); b.querySelector('small').textContent = w.sub || '';
     b.dataset.kind = w.kind; b.dataset.stay = w.stay ? '1' : ''; b.classList.toggle('sg-center', !!w.stay); b.hidden = false; b.classList.remove('sg-on'); void b.offsetWidth; b.classList.add('sg-on');
+    try { window.__V && __V.popBottom && __V.popBottom(); } catch (_) {}
     S.last = { kind: w.kind, title: b.querySelector('b').textContent, sub: w.sub || '', at: Date.now(), stay: w.stay };
     if (w.stay) dockT = setTimeout(() => { if (cur === w) toDock(w); }, ms || CENTRE_MS); else hideT = setTimeout(S.hide, w.ms);
   }

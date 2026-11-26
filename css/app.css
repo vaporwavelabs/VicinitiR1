@@ -757,7 +757,7 @@ body:has(#sim-bar:not([hidden])) .chat,body:has(#sim-bar:not([hidden])) .chat-bt
 .vn-turn b .nvi{display:block;width:30px;height:30px}.vn-turn span small{display:block;font:800 11px "Exo 2";letter-spacing:.12em;opacity:.75;margin-bottom:1px}
 
 /* pop-ups: above the menu tab, with an X (js/app.js popBottom sets --pop-b) */
-.toast{bottom:var(--pop-b,calc(var(--safe-b) + 24px));padding-right:48px;pointer-events:auto}
+.toast{bottom:var(--toast-b,var(--pop-b,calc(var(--safe-b) + 24px)));padding-right:48px;pointer-events:auto}
 .toast .t-x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:rgba(0,0,0,.14);color:inherit;cursor:pointer;padding:0}
 .toast .t-x::before{content:'\2715';font:900 16px/36px system-ui,sans-serif}
 

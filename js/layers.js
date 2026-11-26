@@ -110,7 +110,7 @@
   /* ================= ROAD CLOSURES, CHP, FIRES ================= */
   L.haz = lsGet('lyHaz', null); if (L.haz && Date.now() - (L.haz.at || 0) > 6 * 3600e3) L.haz = null;   // a stale cache older than 6 h is worse than nothing
   async function hazFetch(force) {
-    const want = [L.on.roads && 'closure', L.on.roads && 'incident', L.on.fire && 'fire'].filter(Boolean);
+    const want = [L.on.roads && 'closure', L.on.roads && 'incident', L.on.roads && 'chain', L.on.fire && 'fire'].filter(Boolean);
     if (!want.length || navigator.onLine === false) return;
     const m = S.map && S.map.map, c = S.me && S.me.lat != null ? S.me : m ? (() => { const x = m.getCenter(); return { lat: x.lat, lng: x.lng }; })() : null; if (!c) return;
     const moved = !L.hazBox || dist(L.hazBox, c) > 15000;
@@ -127,7 +127,7 @@
   }
   const hazOn = (f) => (f.properties.kind === 'fire' ? L.on.fire : L.on.roads);
   // the road sign for a closure, an incident or a fire (js/signs.js draws them; the map shows them as icons)
-  const signOf = (p) => (p.kind === 'fire' ? 'fire' : p.kind === 'closure' ? (p.full ? 'closed' : 'roadwork') : /collision|crash/i.test(p.title || '') ? 'crash' : /fire/i.test(p.title || '') ? 'fire' : /animal/i.test(p.title || '') ? 'animal'
+  const signOf = (p) => (p.kind === 'fire' ? 'fire' : p.kind === 'chain' ? 'chains' : p.kind === 'closure' ? (p.full ? 'closed' : 'roadwork') : /collision|crash/i.test(p.title || '') ? 'crash' : /fire/i.test(p.title || '') ? 'fire' : /animal/i.test(p.title || '') ? 'animal'
     : /debris|object/i.test(p.title || '') ? 'debris' : /disabled|stall|1125|1126/i.test(p.title || '') ? 'disabled' : /closure|sigalert/i.test(p.title || '') ? 'closed' : /flood|water/i.test(p.title || '') ? 'flood' : /rock|slide/i.test(p.title || '') ? 'rocks' : 'hazard');
   L.signOf = signOf;
   function hazData() { return L.haz ? L.haz.features.filter(hazOn).map((f) => Object.assign({}, f, { properties: Object.assign({}, f.properties, { sign: signOf(f.properties) }) })) : []; }
@@ -144,9 +144,9 @@
     if (!riding() || !S.me || S.me.lat == null) return;
     for (const f of hazData()) {
       const p = f.properties; if (p.sev < 2 || (p.kind === 'closure' && !p.active)) continue;
-      const lim = p.kind === 'fire' ? 8000 : 3000, d = nearest(f, S.me); if (d > lim) continue;
+      const lim = p.kind === 'fire' ? 8000 : p.kind === 'chain' ? 15000 : 3000, d = nearest(f, S.me); if (d > lim) continue;
       warnOnce(p.id, null, () => {
-        const what = p.kind === 'fire' ? 'Wildfire ' + spoken(d) + ' away. ' + p.title.replace(/^FIRE · /, '').toLowerCase() + '.' : p.kind === 'closure' ? (p.full ? 'Road closed ' : 'Lane closure ') + spoken(d) + ' away.' : chpSay(p.title) + ' ' + spoken(d) + ' away.';
+        const what = p.kind === 'chain' ? 'Chain controls ' + spoken(d) + ' ahead' + (p.title.split(' · ').pop() ? ' on ' + p.title.split(' · ').pop() : '') + '. Snow or ice: not safe on a motorcycle.' : p.kind === 'fire' ? 'Wildfire ' + spoken(d) + ' away. ' + p.title.replace(/^FIRE · /, '').toLowerCase() + '.' : p.kind === 'closure' ? (p.full ? 'Road closed ' : 'Lane closure ') + spoken(d) + ' away.' : chpSay(p.title) + ' ' + spoken(d) + ' away.';
         // crashes, stalls and closures are traffic; fires, debris and animals are hazards (the toast keeps the detail)
         cue(p.kind === 'fire' ? 'hazard' : p.kind === 'closure' || /collision|crash|disabled|stall|1125|1126|closure|sigalert/i.test(p.title) ? 'traffic' : 'hazard', what); flash(signOf(p), Signs && Signs.name ? Signs.name(signOf(p)) : p.title, p.title + ' · ' + fmt(d));
       });
@@ -258,7 +258,7 @@
       // closures, incidents and the group's hazard pins are road signs on the map (js/signs.js)
       try { window.Signs && Signs.addTo(m); } catch (_) {}
       const signLayer = (id, src, filter) => add({ id, type: 'symbol', source: src, filter, layout: { 'icon-image': ['concat', 'sg-', ['get', 'sign']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.62, 14, 1, 17, 1.15], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'bottom' } });
-      signLayer('ly-haz-pt', 'ly-haz', ['all', ['!=', ['get', 'kind'], 'fire'], ['==', ['geometry-type'], 'Point']]);
+      signLayer('ly-haz-pt', 'ly-haz', ['==', ['geometry-type'], 'Point']);   // closures, CHP, chain controls and new fires (a point until a perimeter is mapped)
       signLayer('ly-pin-pt', 'ly-pin', ['has', 'sign']);
       const lab = (id, src, filter, color, size, minzoom, off = -1.3) => add({ id, type: 'symbol', source: src, filter, minzoom, layout: { 'text-field': ['get', 't'], 'text-font': FONT, 'text-size': size, 'text-offset': [0, off], 'text-allow-overlap': false }, paint: { 'text-color': color, 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
       lab('ly-pin-lab', 'ly-pin', ['has', 't'], '#111111', 12, 12, -3.6);   // above the sign

@@ -583,6 +583,22 @@ past 110 px it says RELEASE TO RELOAD (a short buzz), and letting go reloads (`U
 saved first; in a ride under way the rider is asked, and the ride opens again by itself (`reloadResume`); a ride being
 set up is kept. Tested by tests/reload.js.
 
+## Outside data: acknowledgements, smoke, cold air, chain controls, road on the route (2026-11-26)
+
+- Settings › ACKNOWLEDGEMENTS (js/about.js): every data, software and voice source with the credit its licence asks
+  for (OpenStreetMap ODbL, Open-Meteo CC BY 4.0, CAMS, Esri imagery, NWS, Caltrans, CHP, NIFC, Piper, fonts…).
+- Route forecast (js/weather.js): SMOKE · BAD AIR where the US AQI is 151+ (Open-Meteo air quality, CAMS; no key), and
+  COLD AIR where the air at the route's riding speed feels like 36 °F / 2 °C or colder (NWS wind chill, `Weather.chill`).
+- ROAD ON YOUR ROUTE in the trip summary: active closures, chain controls and fires within about a mile of the planned
+  route (fires 2 mi), from /api/hazards.
+- /api/hazards adds Caltrans chain controls (R-1/R-2/R-3, mountain districts; kind `chain`) and new wildfires not
+  mapped as a perimeter yet (NIFC WFIGS incident points). The map shows them as signs; riders are warned 15 km before
+  chain controls ("not safe on a motorcycle").
+- Live COLD AIR while riding (js/chill.js): air temperature where the rider is (Open-Meteo, every 10 min) and the
+  minute-average riding speed; COLD AIR at feels-like 36 °F, COLD AIR · ICE RISK at 28 °F or air at freezing, once each
+  per session; nothing below 25 km/h.
+- Tests: tests/outside.js, tests/hazards-api.js.
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name
