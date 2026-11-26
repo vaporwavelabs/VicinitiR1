@@ -312,7 +312,7 @@
   const authMsg = (error) => {
     { const cm = window.Captcha && Captcha.msg ? Captcha.msg(error) : null; if (cm) return cm; }
     const m = String(error?.message || error || ''), c = error?.code;
-    if (c === 'invalid_credentials' || /invalid login/i.test(m)) return 'Wrong email or password. Tap “Forgot password?” to reset it, or “Email me a sign-in link” to sign in without one.';
+    if (c === 'invalid_credentials' || /invalid login/i.test(m)) return 'Wrong email or password. If you have not made an account yet, tap “New here? Create an account” below. Already have one? Tap “Forgot password?” to reset it.';
     if (c === 'email_not_confirmed' || /not confirmed/i.test(m)) return 'This email isn’t confirmed yet. Tap “Email me a sign-in link” and open the link we send you.';
     // two different limits: one rider asking twice within a minute, and the app's own email limit (shared by everyone,
     // a few emails an hour until the project has its own email sender), which is not the rider's doing
@@ -344,7 +344,10 @@
     // a dropped connection comes back as an error object, not a throw: throw it so the retry above gets its one try
     if (error && /failed to fetch|network|load failed/i.test(String(error.message || ''))) throw error;
     if (error) setMsg('#li-err', authMsg(error));
+    // a login that failed is most often a first-timer with no account yet: offer sign-up right there, with the email carried over
+    $('#li-new').hidden = !(error && (error.code === 'invalid_credentials' || /invalid login/i.test(String(error.message || ''))));
   });
+  $('#li-new').onclick = () => { const e = $('#li-email').value.trim(); $('#li-new').hidden = true; setMsg('#li-err', ''); go('signup'); try { if (e && $('#su-email')) $('#su-email').value = e; setTimeout(() => { const f = $('#su-name'); if (f && !f.value) f.focus(); }, 120); } catch (_) {} };
   authBtn('#btn-magic', '#li-err', async () => {
     const email = $('#li-email').value.trim(); if (!isEmail(email)) return setMsg('#li-err', 'Enter your email first.'); applyRemember(email);
     const cap = await capToken('li');
@@ -361,7 +364,7 @@
     if (error && /failed to fetch|network|load failed/i.test(String(error.message || ''))) throw error;
     if (error) return setMsg('#fp-err', authMsg(error));
     $('#li-email').value = email;
-    setMsg('#fp-err', 'Check your email. We sent a reset link to ' + email + '. Open it on this phone to set a new password. Check spam if it isn’t there in a minute.', true);
+    setMsg('#fp-err', 'If ' + email + ' has a Ridanza account, a reset link is on its way. Open it on this phone to set a new password, and check spam if it isn’t there in a minute. No email? Then there is no account for that address yet: go back and tap Sign Up.', true);
   });
   // Enter / Go on the keyboard submits the form
   [['#li-email', '#btn-login'], ['#li-pass', '#btn-login'], ['#su-pass', '#btn-signup'], ['#np-pass2', '#btn-newpass'], ['#fp-email', '#btn-forgot']].forEach(([i, b]) => $(i)?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); $(b).click(); } }));

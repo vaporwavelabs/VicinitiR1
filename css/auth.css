@@ -66,3 +66,8 @@ body.ui2 #device>section.screen.active.au-art:not([data-screen=login]){backgroun
 .w-near[hidden]{display:none}.w-near b{display:block;font-weight:800;letter-spacing:.04em}.w-near ul{margin:8px 0;padding-left:18px}.w-near li{margin:3px 0}.w-near i{font-style:normal;color:#ff5a4d;font-weight:800;font-size:12px;letter-spacing:.08em}.w-near small{display:block;opacity:.8;font-size:13px}
 /* the bot check (js/captcha.js): takes room only when it has something to show */
 .cap{min-height:0;margin:2px 0 6px}.cap[hidden]{display:none}
+
+/* a failed log-in offers sign-up right there */
+.au-new{display:block;width:100%;min-height:52px;margin:0 0 12px;border-radius:14px;border:2px solid var(--v-green,#b6d64a);background:rgba(182,214,74,.14);color:#fff;font-weight:800;font-size:17px;line-height:1.2;font-family:inherit;letter-spacing:.02em}
+.au-new[hidden]{display:none}
+.au-hint{margin:14px 0 0;text-align:center;font-size:13.5px;line-height:1.3;color:rgba(255,255,255,.72)}

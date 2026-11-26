@@ -5,7 +5,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
 const FAKE = () => { const W = window.__wl = { asks: 0, live: [], refuse: false };
   Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => ({ request: (kind) => { W.asks++; W.kind = kind; if (W.refuse) return Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })); const s = new EventTarget(); s.released = false; s.release = () => { s.released = true; W.live = W.live.filter((x) => x !== s); s.dispatchEvent(new Event('release')); return Promise.resolve(); }; W.live.push(s); return Promise.resolve(s); } }) }); };
 (async () => {
-  let { b, pg, errs } = await H.open({ h: 844, before: (c) => c.addInitScript(FAKE) }); let E = (f, a) => pg.evaluate(f, a);
+  let { b, pg, errs } = await H.open({ h: 844, wake: true, before: (c) => c.addInitScript(FAKE) }); let E = (f, a) => pg.evaluate(f, a);
   const still = () => E(() => { clearInterval(window.__sp); const S = __V.S; S.me = Object.assign({ lat: 32.7157, lng: -117.1611 }, S.me, { speed: 0, t: Date.now() }); window.__sp = setInterval(() => { S.me = Object.assign({}, S.me, { speed: 0, t: Date.now() }); }, 300); });
   const st = () => E(() => ({ live: __wl.live.length, asks: __wl.asks, held: Awake.held, kind: __wl.kind }));
   await still(); await pg.waitForTimeout(3000);
@@ -36,7 +36,7 @@ const FAKE = () => { const W = window.__wl = { asks: 0, live: [], refuse: false 
   check('no page errors', errs.length === 0, errs); await b.close();
 
   // a phone that refuses (Low Power Mode)
-  ({ b, pg, errs } = await H.open({ h: 844, before: (c) => c.addInitScript(FAKE) })); E = (f, a) => pg.evaluate(f, a);
+  ({ b, pg, errs } = await H.open({ h: 844, wake: true, before: (c) => c.addInitScript(FAKE) })); E = (f, a) => pg.evaluate(f, a);
   const seen = []; await pg.exposeFunction('__ts', (t) => seen.push(t)); await E(() => { const t = document.getElementById('toast'); new MutationObserver(() => { if (!t.hidden) __ts(t.textContent); }).observe(t, { childList: true, attributes: true, subtree: true }); });
   await E(() => { __wl.refuse = true; __V.S.target = { lat: 32.73, lng: -117.15, label: 'Otay', kind: 'place' }; }); await pg.waitForTimeout(7000);
   const said = seen.filter((t) => /would not keep the screen on/.test(t));

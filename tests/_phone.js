@@ -95,6 +95,8 @@ exports.open = async (o = {}) => {
   // auto full screen (js/fullscreen.js) is off unless a test asks for it: the test browser cannot turn (resize) a full-screen window
   if (!o.fullscreen) await ctx.addInitScript(() => { try { if (localStorage.getItem('st-fullscreen') == null) localStorage.setItem('st-fullscreen', '0'); } catch (_) {} });
   // 3D terrain (js/terrain.js) is off unless a test asks for it; its elevation tiles are a stand-in: a hill (o.terrain = 'hill') or flat ground
+  // keeping the screen on (js/awake.js) is off unless a test asks for it: the test browser refuses the request, and the app says so in a pop-up
+  if (!o.wake) await ctx.addInitScript(() => { try { if (localStorage.getItem('st-wake') == null) localStorage.setItem('st-wake', '0'); } catch (_) {} });
   if (!o.terrain) await ctx.addInitScript(() => { try { if (localStorage.getItem('st-terrain') == null) localStorage.setItem('st-terrain', '0'); } catch (_) {} });
   db.dem = 0; await ctx.route('https://s3.amazonaws.com/elevation-tiles-prod/**', (r) => { db.dem++; r.fulfill({ status: 200, contentType: 'image/png', body: exports.demTile(o.terrain === 'hill') }); });
   if (o.before) await o.before(ctx);   // extra routes or init scripts for one test, before the page loads
