@@ -37,3 +37,9 @@
 /* ---- the tour slides up over the opening with a soft, feathered top edge instead of a hard line. The mask is on
    the section's own top, so it only shows while that edge is on screen (once pinned, the edge is above the view). */
 .sc-on .pt[data-sc][data-sc-follow]{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 32vh);mask-image:linear-gradient(to bottom,transparent 0,#000 32vh)}
+
+/* ---- the tour phone on iPhone Safari: a rounded overflow:hidden clip inside a 3D object is drawn by WebKit on its own
+   flat layer, so the screen came loose from the phone's front face (it overlapped the body when the phone turned).
+   No clip at all: each screen image rounds its own corners, which looks the same and keeps every layer in the 3D. */
+.pt-screen{overflow:visible}
+.pt-scr{border-radius:calc(var(--pr) * .8)}

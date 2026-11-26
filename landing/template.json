@@ -351,7 +351,7 @@
           "textureStrength": 0.14,
           "slides": [
             {
-              "title": "Journey",
+              "title": "Journey together",
               "image": "d75f4c34b650ab64efecaed6d7a6b347d919371a83fa1374154032003e32c10e",
               "cutout": "082343d58423e90101aa081c5b8aa3d0c7ec759f17bd353c93d65905eddc2b72",
               "focusX": 50,
@@ -380,7 +380,7 @@
               ]
             },
             {
-              "title": "Ride solo",
+              "title": "or Ride solo",
               "image": "529768170780489176969665f2cdb51125114b28f5080df43999cbcab7960d92",
               "cutout": "2c072086eb9b03c9e96ae5ac3010263e2ae07cc23387ec0efce4e6f159690b22",
               "focusX": 50,
@@ -397,15 +397,17 @@
               "titleBoxMobile": {
                 "l": 0.06,
                 "r": 0.94,
-                "t": 0.085,
-                "b": 0.2
+                "t": 0.07,
+                "b": 0.25
               },
               "label": "Get the app",
               "href": "https://ridanza.vercel.app/",
               "canvas": "#b98257",
-              "hl": 1,
+              "hl": 4,
               "front": [
-                1
+                0,
+                1,
+                4
               ]
             },
             {

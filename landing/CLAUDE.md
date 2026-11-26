@@ -19,7 +19,7 @@ dpl_7qVGVCo6Q3mc8aq7owEkvgmkW6vK (ridanza-preview.vercel.app), generator commit 
 
 ## RIDANZA changes since v0.4.9 (not from the generator)
 - Opening: 7 scenes. Each title has one lime letter (slide `hl` in template.json, class `is-hl`), and in scene
-  order they spell RIDANZA: Journey (R), Ride solo (I), Discover your path (D), Discover your path (A),
+  order they spell RIDANZA: Journey together (R), or Ride solo (I; "OR" also in front of the rider), Discover your path (D), Discover your path (A),
   No rider left behind (N), Hazards ahead (Z), Arrive together (A). The lime letter sits in front of the rider
   cut-out (`front`, with `allowFront` on), so it is never hidden.
 - Scroll parallax (v2t-scenes.js sets `--ds-r`, v2t-depth.css uses it): the title layer drifts about 3x as far as
@@ -32,6 +32,8 @@ dpl_7qVGVCo6Q3mc8aq7owEkvgmkW6vK (ridanza-preview.vercel.app), generator commit 
   - phones: a bigger phone in the tour (POSES_M), darker backdrop and larger type for the opening's closing text;
   - docked call to action: once "Click here to be part of the ride" scrolls past, it stays in a slim header bar;
   - tile parallax on the feature tiles (columns drift at their own speeds on desktop; per tile on phones);
+  - tour phone: the screen has no rounded overflow clip (WebKit drew it on a loose flat layer on iPhone); each
+    screen image rounds its own corners instead;
   - "Get the app" links go to https://ridanza.vercel.app/ (the #get-the-app anchor did not exist).
 - Dev mode: select one letter, then "Lime letter" sets that scene's lime letter.
 - If the generator re-exports the site, these edits are lost unless they are made there too.
