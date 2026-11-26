@@ -35,7 +35,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   await E(() => document.querySelector('#sg-dock .sg-chip').click()); await pg.waitForTimeout(400);
   check('tapping that sign opens it again', await E(() => !document.getElementById('sg-warn').hidden && document.getElementById('sg-warn').dataset.kind === 'flood' && document.querySelectorAll('#sg-dock .sg-chip').length === 0));   /* one weather alert at a time: nothing else is waiting */
   check('the X is a real button, 40 pt or more', (await H.tappable(pg, '#sg-warn .sg-x')).ok && (await E(() => document.querySelector('#sg-warn .sg-x').getBoundingClientRect().height)) >= 40);
-  await pg.tap('#sg-warn .sg-x'); await pg.waitForTimeout(300);
+  await pg.waitForTimeout(600); await pg.tap('#sg-warn .sg-x'); await pg.waitForTimeout(300);   // (let the menu settle first: a tap while it slides can land beside the X)
   { const xs = await E(() => ({ hidden: document.getElementById('sg-warn').hidden, kind: document.getElementById('sg-warn').dataset.kind, chips: [...document.querySelectorAll('#sg-dock .sg-chip')].map((c) => c.getAttribute('aria-label')), toast: !document.getElementById('toast').hidden && document.getElementById('toast').textContent }));
   check('the X closes it: gone, and not waiting on the left edge', xs.hidden && !xs.chips.some((c) => /WEATHER ADVISORY/.test(c)), xs); }
   // nearing the rain: a second badge
