@@ -144,3 +144,21 @@ body.ui2[data-scr=create] #gc-nav,body.ui2[data-scr=create] #rd-chips{display:no
 .cw .cw-ghost{border:2px solid #ef6a1c;border-radius:14px;background:transparent;color:#ffb37a;min-height:50px;padding:12px 14px;font:800 13px/1 'Exo 2',sans-serif;letter-spacing:.12em;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .cw .cw-ghost:active{background:rgba(239,106,28,.18)}
 .cw .crw-sim[hidden]{display:none}
+
+/* ===== 2026-11-26: the ride setup takes the WHOLE screen, and each tile fits it without scrolling ===== */
+@media (max-width:719px){body.ui2[data-scr=create]:not(.u2-side):not(.u2-typing) #sheet{border-radius:0;padding-top:env(safe-area-inset-top,0px);box-shadow:none}}
+body.ui2[data-scr=create] #sh-grip{display:none}
+body.ui2[data-scr=create] #sh-body{padding-top:10px}
+/* tile 6: one thing at a time (a team being edited, or the radius / notes panel), so it fits without scrolling */
+.cw .crw-step.cw-sub-team>#crw-team-open,.cw .crw-step.cw-sub-team>#crw-team-add,.cw .crw-step.cw-sub-team>#cr-staging,.cw .crw-step.cw-sub-team>#crw-more-open,
+.cw .crw-step.cw-sub-team #crw-teams>.crw-tmin{display:none!important}
+.cw .crw-step.cw-sub-more>#crw-team-open,.cw .crw-step.cw-sub-more>#crw-team-add,.cw .crw-step.cw-sub-more>#cr-staging,.cw .crw-step.cw-sub-more>#crw-teams{display:none!important}
+#crw-teams{display:flex;flex-direction:column;gap:8px}
+#crw-teams:empty{display:none}
+body.ui2 #sheet .cw .crw-tmin{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 0}
+.cw .crw-tedit{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 10px;border:0;background:none;color:#fff;text-align:left;cursor:pointer;font-family:'Exo 2',sans-serif}
+.cw .crw-tedit i{flex:none;width:16px;height:16px;border-radius:50%}
+.cw .crw-tedit b{font:800 16px/1.2 'Exo 2',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cw .crw-tedit small{flex:1;min-width:0;color:#8f8f8f;font:600 13px 'Exo 2',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cw .crw-tedit span{color:#8f8f8f;font-size:18px}
+.cw .crw-done{margin-left:auto;margin-right:6px;min-height:42px;padding:0 16px;border-radius:999px;border:0;background:var(--v-green);color:var(--v-green-ink);font:900 13px/1 'Exo 2',sans-serif;letter-spacing:.1em;cursor:pointer}

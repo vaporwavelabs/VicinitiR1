@@ -11,14 +11,15 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   const E = (f, a) => pg.evaluate(f, a);
   const st = () => E(() => { const n = document.getElementById('crw-next'), sh = document.getElementById('sheet').getBoundingClientRect(); return { scr: document.querySelector('.screen.active').dataset.screen, step: +(document.querySelector('.crw-step:not([hidden])') || { dataset: {} }).dataset.step, name: document.getElementById('crw-stepname').textContent, tiles: document.querySelectorAll('.crw-step:not([hidden])').length, next: n.hidden ? null : n.textContent, ready: n.classList.contains('ready'), nextBg: getComputedStyle(n).backgroundColor, sheetTop: Math.round(sh.top), sheetH: Math.round(sh.height), vh: innerHeight }; });
   const next = async () => { await E(() => document.getElementById('crw-next').click()); await pg.waitForTimeout(650); };
-  const audit = async (label) => { const a = await E(TILE_AUDIT); check('every control on the ' + label + ' tile can be tapped', a.bad.length === 0 && a.n >= 3, a); };
+  const audit = async (label) => { const a = await E(TILE_AUDIT); check('every control on the ' + label + ' tile can be tapped', a.bad.length === 0 && a.n >= 3, a);
+    const sc = await E(() => { const bd = document.getElementById('sh-body'); return { over: bd.scrollHeight - bd.clientHeight, step: (document.querySelector('.crw-step:not([hidden])') || { dataset: {} }).dataset.step }; }); check('the ' + label + ' tile fits the screen: nothing to scroll', sc.over <= 1, sc); };
   const pick = async (btn, q) => { await pg.tap(btn); await pg.waitForTimeout(500); await pg.keyboard.type(q); await pg.waitForFunction(() => document.querySelectorAll('#sr-res .sr-row').length > 0, null, { timeout: 6000 }).catch(() => {}); };
   const shot = (n) => pg.screenshot({ path: path.join(SHOTS, n + '.png') });
 
   /* ---------- opening ---------- */
   await pg.evaluate(() => UI2.setState('open')); await pg.waitForTimeout(500); await pg.tap('[data-screen=home] [data-go=create]'); await pg.waitForTimeout(900);
   const s1 = await st();
-  check('CREATE RIDE opens in the bottom half of the screen: the sheet starts halfway up', s1.scr === 'create' && s1.sheetTop === Math.round(s1.vh / 2) && s1.sheetH === Math.round(s1.vh / 2), s1);
+  check('CREATE RIDE takes the whole screen', s1.scr === 'create' && s1.sheetTop === 0 && s1.sheetH === s1.vh, s1);
   check('one tile at a time, 1 of 7, and the Next button is there but dim (not green) while the tile is empty', s1.tiles === 1 && s1.step === 1 && s1.name === '1 OF 7 · NAME' && s1.next === 'Next' && !s1.ready && s1.nextBg !== 'rgb(182, 214, 74)', s1);
   const foot = await E(() => { const f = document.getElementById('cw-foot').getBoundingClientRect(), n = document.getElementById('crw-next').getBoundingClientRect(); return { inSheet: document.getElementById('cw-foot').parentElement.id, bottom: Math.round(n.bottom), vh: innerHeight, h: Math.round(n.height) }; });
   check('the button is fixed at the bottom of the sheet (no scrolling to reach it) and thumb-sized', foot.inSheet === 'sheet' && foot.bottom <= foot.vh && foot.bottom > foot.vh - 40 && foot.h >= 52, foot);
@@ -36,7 +37,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   await shot('create-1-typing');
   await pg.keyboard.press('Enter'); await pg.waitForTimeout(700);
   const s2 = await st(), back = await E(() => ({ typing: document.body.classList.contains('u2-typing'), top: Math.round(document.getElementById('sheet').getBoundingClientRect().top), vh: innerHeight }));
-  check('Enter (or the button) moves to tile 2 · START, and the sheet goes back to the bottom half', s2.step === 2 && s2.name === '2 OF 7 · START' && !s2.ready && !back.typing && back.top === Math.round(back.vh / 2), { s2, back });
+  check('Enter (or the button) moves to tile 2 · START, and the setup is full screen again', s2.step === 2 && s2.name === '2 OF 7 · START' && !s2.ready && !back.typing && back.top === 0, { s2, back });
   await audit('start');
 
   /* ---------- 2 start: the same search panel as the magnifier ---------- */
@@ -47,7 +48,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   await pg.tap('#sr-res .sr-row'); await pg.waitForTimeout(1300);
   const s2b = await st(), m2 = await E(() => ({ panel: !document.getElementById('sr-pan').hidden, txt: document.getElementById('cr-meet-txt').textContent, pins: Array.from(document.querySelectorAll('#map .cw-mk')).map((e) => e.className.replace('cw-mk ', '') + ':' + e.textContent), pinY: (() => { const e = document.querySelector('#map .cw-mk'); return e ? Math.round(e.getBoundingClientRect().bottom) : null; })(), sheetTop: Math.round(document.getElementById('sheet').getBoundingClientRect().top), target: !!__V.S.target }));
   check('tapping a result sets the meeting spot (no directions started), closes the panel, and the button turns green', !m2.panel && /^Otay Ranch Town Center/.test(m2.txt) && s2b.ready && !m2.target, { m2, ready: s2b.ready });
-  check('the place shows as a pin on the map, in the part above the sheet', m2.pins.length === 1 && /^cw-mk-s/.test(m2.pins[0]) && m2.pinY > 60 && m2.pinY < m2.sheetTop, m2);
+  check('the place is pinned on the map (seen with the summary’s route)', m2.pins.length === 1 && /^cw-mk-s/.test(m2.pins[0]), m2);
   await shot('create-2-picked');
 
   /* ---------- 3 pit stops (optional) ---------- */
@@ -68,7 +69,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   check('DECIDE LATER or BACK AT THE START each complete the tile', later.ready && /^Otay Ranch Town Center/.test(same) && (await st()).ready, { later: later.ready, same });
   await pick('#cr-end-pick', 'Coronado'); await pg.tap('#sr-res .sr-row'); await pg.waitForTimeout(2500);
   const m4 = await E(() => { const m = __V.S.map.map, s = m.getSource('cw-route'), sh = document.getElementById('sheet').getBoundingClientRect().top; const pins = Array.from(document.querySelectorAll('#map .cw-mk')).map((e) => { const r = e.getBoundingClientRect(); return { k: (e.className.match(/cw-mk-(\w)/) || [])[1], x: Math.round(r.left + r.width / 2), y: Math.round(r.bottom) }; }); return { pins, sheetTop: Math.round(sh), line: s && s._data && s._data.geometry ? s._data.geometry.coordinates.length : 0, lineW: m.getPaintProperty('cw-route', 'line-width'), pad: m.getPadding() }; });
-  check('with start, stop and end picked the map shows all three pins above the sheet and the road route between them', m4.pins.length === 3 && m4.pins.map((p) => p.k).join() === 's,p,e' && m4.pins.every((p) => p.y > 40 && p.y < m4.sheetTop && p.x > 0 && p.x < 390) && m4.line > 10, m4);
+  check('with start, stop and end picked the map has all three pins and the road route between them', m4.pins.length === 3 && m4.pins.map((p) => p.k).join() === 's,p,e' && m4.line > 10, m4);
   await shot('create-4-route');
 
   /* ---------- 5 when ---------- */
@@ -96,7 +97,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   await next(); await pg.waitForTimeout(1800);
   const sum = await E(() => { const m = __V.S.map.map, s = m.getSource('cw-route'), sv = document.getElementById('btn-create'), q = (i) => document.getElementById(i); return { title: q('crw-sum-title').textContent, dist: q('crw-sum-dist').textContent, when: q('crw-sum-when').textContent, route: Array.from(document.querySelectorAll('#crw-sum-route button span')).map((x) => x.textContent.trim()), line: s && s._data && s._data.geometry ? s._data.geometry.coordinates.length : 0, pins: document.querySelectorAll('#map .cw-mk').length, canvas: !!document.querySelector('#map canvas'), fake: !!document.getElementById('crw-map'), save: sv.hidden ? null : sv.textContent, saveBg: getComputedStyle(sv).backgroundColor, next: q('crw-next').hidden }; });
   check('tile 7 · SUMMARY lists name, distance and time, schedule, start, stop and end', sum.title === 'Kanto Boys Run' && /^10\.4 MI · 16 MIN$/.test(sum.dist) && /Meet 8:30 AM · Roll 9:00 AM/.test(sum.when) && sum.route.length === 3 && /^Otay Ranch Town Center/.test(sum.route[0]) && /Balboa Park/.test(sum.route[1]) && /^Coronado Beach/.test(sum.route[2]), sum);
-  check('the summary shows the route on the real map above it (pins and road line), not a blank drawing', sum.line > 10 && sum.pins === 3 && sum.canvas && !sum.fake, { line: sum.line, pins: sum.pins });
+  check('the route is worked out on the real map (pins and road line), for the distance and time', sum.line > 10 && sum.pins === 3 && sum.canvas && !sum.fake, { line: sum.line, pins: sum.pins });
   check('the button is now a green Save ride', sum.save === 'Save ride' && sum.saveBg === 'rgb(182, 214, 74)' && sum.next, sum.save);
   const pr = await E(() => { const p = document.getElementById('crw-practice'), g = document.getElementById('cr-sim-go'); return { shown: !!p && !p.hidden, tag: g && g.tagName, inLabel: !!(g && g.closest('label')), txt: g && g.textContent, onTile: +p.closest('.crw-step').dataset.step }; });
   check('a practice run is its own outlined button at the end of the summary, not a switch', pr.shown && pr.tag === 'BUTTON' && !pr.inLabel && /PRACTICE RUN/.test(pr.txt) && pr.onTile === 7, pr);
@@ -128,6 +129,42 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   await pg.tap('#btn-create'); await pg.waitForTimeout(2500);
   const fail = await E(() => ({ err: document.getElementById('cr-err').textContent, btn: document.getElementById('btn-create').textContent, disabled: document.getElementById('btn-create').disabled, step: +document.querySelector('.crw-step:not([hidden])').dataset.step }));
   check('if the save cannot reach the server the rider is told the ride is NOT saved, and the button is ready to try again', /not saved|Couldn’t save/i.test(fail.err) && fail.btn === 'Save ride' && !fail.disabled && fail.step === 7, fail);
+
+  /* ---------- auto-save: a setup not saved is kept, and waits in MY RIDES as CONTINUE RIDE SETUP ---------- */
+  const keptOne = await E(() => JSON.parse(localStorage.getItem('rideDrafts') || '[]'));
+  check('the ride saved for real is not kept as a setup; the one that could not be saved is (auto-save as it was filled in)', keptOne.length === 1 && keptOne[0].name === 'Second' && keptOne[0].meet && keptOne[0].endOpen === true, keptOne.map((d) => d.name));
+  await pg.tap('#crw-close'); await pg.waitForTimeout(500);
+  const cl = await E(() => ({ scr: document.querySelector('.screen.active').dataset.screen, toast: document.getElementById('toast').textContent }));
+  check('closing the setup without saving keeps it and says where it is', cl.scr === 'home' && /saved\. Continue it from MY RIDES/.test(cl.toast), cl);
+  await E(() => __V.go('rides')); await pg.waitForTimeout(900);
+  const mr = await E(() => { const d = document.querySelector('#rides-list .ride-draft'), t = d && d.querySelector('.ride-tag'); return d && { tag: t.textContent, color: getComputedStyle(t).color, name: d.querySelector('b').textContent, first: document.querySelector('#rides-list > *') === d, del: !!d.querySelector('.ride-del') }; });
+  check('MY RIDES lists it first, labelled CONTINUE RIDE SETUP in red, with a delete button', mr && mr.tag === 'CONTINUE RIDE SETUP' && mr.color === 'rgb(255, 59, 48)' && mr.name === 'Second' && mr.first && mr.del, mr);
+  await pg.tap('#rides-list .ride-draft .ride-item'); await pg.waitForTimeout(900);
+  const rs = await E(() => ({ scr: document.querySelector('.screen.active').dataset.screen, name: document.getElementById('cr-name').value, meet: document.getElementById('cr-meet-txt').textContent, step: +document.querySelector('.crw-step:not([hidden])').dataset.step }));
+  check('tapping it opens the setup where it was left, with everything filled in', rs.scr === 'create' && rs.name === 'Second' && /Birch Road|My location/.test(rs.meet) && rs.step === 7, rs);
+  await pg.tap('#crw-close'); await pg.waitForTimeout(500);
+  check('…and it is still one setup, not a copy', (await E(() => JSON.parse(localStorage.getItem('rideDrafts') || '[]').length)) === 1);
+  await E(() => __V.go('rides')); await pg.waitForTimeout(900);
+  dlg.accept = true; dlg.seen.length = 0; await pg.tap('#rides-list .ride-draft .ride-del'); await pg.waitForTimeout(500);
+  check('delete asks first, then removes it', dlg.seen.length === 1 && /Delete this ride setup/.test(dlg.seen[0]) && !(await E(() => !!document.querySelector('#rides-list .ride-draft'))) && (await E(() => JSON.parse(localStorage.getItem('rideDrafts') || '[]').length)) === 0, dlg.seen);
+  // a setup is kept when the app goes to the background, too
+  await E(() => __V.go('create')); await pg.waitForTimeout(600); await pg.tap('#cr-name'); await pg.keyboard.type('Locked'); await pg.waitForTimeout(100);
+  await E(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); });
+  check('a setup is kept at once when the phone locks or the app is closed', (await E(() => JSON.parse(localStorage.getItem('rideDrafts') || '[]').map((d) => d.name))).includes('Locked'));
+
+  /* ---------- MY RIDES: past rides can be deleted (from this rider's list only) ---------- */
+  const hid = [];
+  await pg.context().route('**/rest/v1/ride_members**', (rt) => { const q = rt.request();
+    if (q.method() === 'GET' && /rides%28|rides\(/.test(q.url())) return rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ role: 'host', hidden_at: null, rides: { id: 'r-past', name: 'Old Run', status: 'ended', code: 'OLD111', created_at: '2026-11-01' } }, { role: 'rider', hidden_at: null, rides: { id: 'r-next', name: 'Next Run', status: 'scheduled', code: 'NXT111', created_at: '2026-11-20' } }]) });
+    if (q.method() === 'PATCH') { hid.push({ url: q.url(), body: q.postData() }); return rt.fulfill({ status: 204, body: '' }); }
+    return rt.fallback(); });
+  await E(() => { localStorage.setItem('soloRides', JSON.stringify([{ id: 5, at: new Date().toISOString(), meters: 8000, secs: 900, topMps: 20, avgMps: 9, track: [] }])); __V.go('rides'); }); await pg.waitForTimeout(1200);
+  const rows = await E(() => [...document.querySelectorAll('#rides-list .ride-row')].map((r) => (r.querySelector('b') || {}).textContent + ':' + !!r.querySelector('.ride-del')));
+  check('past (ended) rides and solo rides have a delete button; upcoming rides do not', rows.includes('Old Run:true') && rows.includes('Next Run:false') && rows.some((r) => /:true$/.test(r) && !/Old Run|Locked/.test(r)), rows);
+  dlg.seen.length = 0; await E(() => [...document.querySelectorAll('#rides-list .ride-row')].find((r) => /Old Run/.test(r.textContent)).querySelector('.ride-del').click()); await pg.waitForTimeout(800);
+  check('deleting a past ride asks, says the other riders keep it, and hides it only from this rider (their own membership row)', dlg.seen.length === 1 && /Other riders keep it/.test(dlg.seen[0]) && hid.length === 1 && /ride_id=eq\.r-past/.test(hid[0].url) && /user_id=eq\./.test(hid[0].url) && /hidden_at/.test(hid[0].body) && !(await E(() => /Old Run/.test(document.getElementById('rides-list').textContent))), { asked: dlg.seen, hid });
+  dlg.seen.length = 0; await E(() => [...document.querySelectorAll('#rides-list .ride-row')].find((r) => /SOLO/.test(r.textContent)).querySelector('.ride-del').click()); await pg.waitForTimeout(500);
+  check('deleting a solo ride removes it from the phone', dlg.seen.length === 1 && (await E(() => JSON.parse(localStorage.getItem('soloRides') || '[]').length)) === 0);
   check('no page errors (create)', errs.length === 0, errs); await b.close();
 
   /* ================= navigation layout (simulated ride, amber look, as in the owner's screenshots) ================= */
@@ -179,7 +216,7 @@ const TILE_AUDIT = () => { const bad = []; const els = Array.from(document.query
   const f1 = await fitInfo();
   await pg.keyboard.press('Enter'); await pg.waitForTimeout(2200);
   const f2 = await fitInfo(), nextOk = await H.tappable(pg, '#crw-next');
-  check('while typing, and after the keyboard closes, a browser that suddenly claims a taller screen is not believed: the sheet and the Next button stay where they were', f1.appH === '664px' && f2.win === 778 && f2.appH === '664px' && f2.body[1] === 664 && f2.sheet[1] === 664 && f2.sheet[0] === 332 && f2.next[1] <= 664 && nextOk.ok && f2.uvh === 664, { typing: f1.appH, after: f2, nextOk });
+  check('while typing, and after the keyboard closes, a browser that suddenly claims a taller screen is not believed: the sheet and the Next button stay where they were', f1.appH === '664px' && f2.win === 778 && f2.appH === '664px' && f2.body[1] === 664 && f2.sheet[1] === 664 && f2.sheet[0] === 0 && f2.next[1] <= 664 && nextOk.ok && f2.uvh === 664, { typing: f1.appH, after: f2, nextOk });
   await pg.setViewportSize({ width: 390, height: 620 }); await pg.waitForTimeout(700);
   const f3 = await fitInfo();
   check('a shorter screen is always believed (the app shrinks so nothing is cut off)', f3.appH === '620px' && f3.sheet[1] === 620 && f3.next[1] <= 620, f3);

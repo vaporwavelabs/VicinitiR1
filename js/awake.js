@@ -23,8 +23,10 @@
     const riding = !!((S.ride && S.ride.status === 'live' && S.startedAt) || (S.solo && S.startedAt) || d.body.classList.contains('riding'));
     // waiting in a ride's lobby around its time (checked in, or from an hour before check-in): a phone that locks itself
     // stops sharing, and the group sees the rider drop off the map
-    const r = S.ride, mem = r && S.user && S.members ? S.members.get(S.user.id) : null, t0 = r && Date.parse(r.checkin_at || r.scheduled_at || '');
-    const lobby = !!(r && !S.demo && r.status === 'scheduled' && mem && mem.status !== 'left' && mem.rsvp !== 'cancelled' && (mem.rsvp === 'checked_in' || (t0 && Date.now() > t0 - 3600000 && Date.now() < t0 + 4 * 3600000)));
+    const r = S.ride, mem = r && S.user && S.members ? S.members.get(S.user.id) : null, t0 = 0;
+    // IN A RIDE SESSION (2026-11-26): while the app is open in a ride (its lobby, or under way) and the rider has not
+    // left it, the screen stays on, whatever the time. An ended or cancelled ride lets it go.
+    const lobby = !!(r && !S.demo && (r.status === 'scheduled' || r.status === 'live') && mem && mem.status !== 'left' && S.leftRideId !== r.id && mem.rsvp !== 'cancelled');
     A.lobbyOnly = lobby && !(nav || riding || now - movedAt < 120000);   // only waiting: if the phone says no, nothing is said (it would cover the lobby's own messages)
     return nav || riding || lobby || now - movedAt < 120000;
   };

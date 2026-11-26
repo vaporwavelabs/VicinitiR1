@@ -564,6 +564,17 @@ retrying, once a minute, a position for a ride it had left, which the server ref
 - The screen is kept on in the lobby too (from 1 hour before check-in).
 - See reports: Supabase › Table editor › `app_errors`.
 
+## Ride setup: full screen, auto-save, MY RIDES delete (2026-11-26)
+
+- CREATE RIDE takes the whole screen; every tile fits without scrolling. On TEAMS & DETAILS one thing is open at a
+  time (a team being edited, or the radius / notes panel, with DONE / −); other teams are one line each.
+- Auto-save: the setup is kept on the phone (localStorage `rideDrafts`, up to 10) as it is filled in, when the app goes
+  to the background and when the wizard is closed. MY RIDES lists it first as CONTINUE RIDE SETUP (red); tapping it
+  reopens it at the first tile still missing something; the bin deletes it. Saving the ride removes it.
+- MY RIDES: past (ended or cancelled) rides and solo rides have a delete button. A group ride is only hidden from this
+  rider (`ride_members.hidden_at`, db/2026-11-26-hide-past-rides.sql); the ride and other riders' history stay.
+- The screen stays on whenever the app is open in a ride session (lobby or under way) and the rider has not left it.
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name

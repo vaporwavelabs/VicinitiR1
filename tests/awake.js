@@ -10,6 +10,16 @@ const FAKE = () => { const W = window.__wl = { asks: 0, live: [], refuse: false 
   const st = () => E(() => ({ live: __wl.live.length, asks: __wl.asks, held: Awake.held, kind: __wl.kind }));
   await still(); await pg.waitForTimeout(3000);
   check('standing still on the home map, not navigating: the screen is left to the phone', (await st()).live === 0, await st());
+  // IN A RIDE SESSION: held on while the app is open in a ride, whatever the time; given back when the rider leaves or the ride ends
+  await E(() => { const S = __V.S, me = S.user.id; S.ride = { id: 'rz', name: 'Far Off', status: 'scheduled', host_id: 'x', scheduled_at: new Date(Date.now() + 3 * 86400e3).toISOString() }; S.members.set(me, { user_id: me, status: 'synced', rsvp: 'going' }); }); await pg.waitForTimeout(2600);
+  check('in a ride session (its lobby, even days before it): the screen is held on', (await st()).live === 1, await st());
+  await E(() => { __V.S.ride = Object.assign({}, __V.S.ride, { status: 'live' }); }); await pg.waitForTimeout(2200);
+  check('…and while it is under way', (await st()).live === 1);
+  await E(() => { __V.S.members.get(__V.S.user.id).status = 'left'; }); await pg.waitForTimeout(2600);
+  check('left the ride: given back', (await st()).live === 0);
+  await E(() => { __V.S.members.get(__V.S.user.id).status = 'synced'; __V.S.ride = Object.assign({}, __V.S.ride, { status: 'ended' }); }); await pg.waitForTimeout(2600);
+  check('the ride ended: given back', (await st()).live === 0);
+  await E(() => { __V.S.ride = null; });
   check('Settings says what it does: KEEP SCREEN ON WHILE RIDING, MOVING OR NAVIGATING (on)', await E(() => { const c = document.getElementById('st-wake'); return c && c.checked && /KEEP SCREEN ON WHILE RIDING, MOVING OR NAVIGATING/.test(c.closest('label').textContent) && /does not dim or lock while you navigate/.test(c.closest('label').nextElementSibling.textContent); }));
   // navigating to somewhere
   await E(() => { __V.S.target = { lat: 32.73, lng: -117.15, label: 'Otay', kind: 'place' }; }); await pg.waitForTimeout(2600);

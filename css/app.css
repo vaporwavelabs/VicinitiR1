@@ -760,3 +760,14 @@ body:has(#sim-bar:not([hidden])) .chat,body:has(#sim-bar:not([hidden])) .chat-bt
 .toast{bottom:var(--pop-b,calc(var(--safe-b) + 24px));padding-right:48px;pointer-events:auto}
 .toast .t-x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:rgba(0,0,0,.14);color:inherit;cursor:pointer;padding:0}
 .toast .t-x::before{content:'\2715';font:900 16px/36px system-ui,sans-serif}
+
+/* MY RIDES rows: the ride (tap to open) and a delete button beside it; a ride setup not finished is marked in red */
+.ride-row{display:flex;align-items:stretch;gap:8px;margin:0 0 10px}
+.ride-row>.ride-item{flex:1;min-width:0;text-align:left;width:auto;cursor:pointer;align-items:center;gap:10px}
+.ride-row>.ride-item>span:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ride-row>.ride-item b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ride-del{flex:none;width:52px;min-height:52px;border-radius:12px;border:1px solid #3a2222;background:#1a1212;color:#ff6b62;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ride-del svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ride-del:active{background:#2a1515}
+.ride-tag{font:900 11.5px/1 'Exo 2',sans-serif;font-style:normal;letter-spacing:.14em;color:#ff3b30;text-transform:uppercase}
+.ride-draft>.ride-item{box-shadow:inset 0 0 0 2px #e5322d!important}

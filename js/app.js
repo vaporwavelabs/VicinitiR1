@@ -508,15 +508,15 @@
     $$('.crw-step').forEach((s) => { const on = +s.dataset.step === n; s.hidden = !on; s.classList.toggle('in', on); });
     $$('.crw-dots i').forEach((d, i) => { d.classList.toggle('on', i < n); d.classList.toggle('cur', i === n - 1); });
     $('#crw-stepname').textContent = n + ' OF ' + STEPS + ' · ' + STEP_NAMES[n];
-    if (n === 6) $('#crw-team-open').hidden = crTeams.length > 0;
+    if (n === 6) { teamOpen = -1; renderTeams(); }
     if (n === 7) renderSummary();
-    cwPaint(); pvShow(n);
+    cwPaint(); pvShow(n); if (S.crDraft || draftWorth()) draftSoon();
     const sc = $('#sh-body'); if (sc) sc.scrollTop = 0; window.scrollTo(0, 0);
   }
   function crwReset() { try { window.Staging && Staging.reset(); } catch (_) {} { const b = $('#cr-staging'); if (b) b.hidden = false; } { const t = $('#cr-tell'); if (t) { t.checked = true; t.closest('label').hidden = false; } } crTeams = []; renderTeams(); $('#crw-more').hidden = true; $('#crw-more-ic').textContent = '+'; crwSaved(false); setStep(1); }
   function crwSaved(on) { S.crSaved = on; $('#crw-share').hidden = !on; $('#crw-edit').hidden = on; cwPaint(); }
   function resetCreateForm() {
-    S.editing = null; meetCoords = null; endCoords = null; endOpen = false; crStops = [];
+    S.editing = null; S.crDraft = null; meetCoords = null; endCoords = null; endOpen = false; crStops = [];
     ['#cr-name', '#cr-meet', '#cr-end', '#cr-notes', '#cr-date', '#cr-time', '#cr-checkin'].forEach((s) => ($(s).value = ''));
     $('#cr-err').textContent = ''; setWhen(false); fillNow(); renderStops(); placePaint();
     $('#btn-cancel-ride').hidden = true; cwPaint();
@@ -584,9 +584,9 @@
   $('#crw-close').onclick = () => { if (S.crSaved) { S.crSaved = false; return renderLobby(); } $('#btn-create-back').click(); };
   $('#crw-lobby').onclick = () => { crwSaved(false); renderLobby(); };
   // the options open right under the button, in view (they used to open out of sight below the Next button)
-  $('#crw-more-open').onclick = () => { const m = $('#crw-more'); m.hidden = !m.hidden; $('#crw-more-ic').textContent = m.hidden ? '+' : '−'; if (!m.hidden) showUnder($('#crw-more-open')); };
+  $('#crw-more-open').onclick = () => { const m = $('#crw-more'); m.hidden = !m.hidden; $('#crw-more-ic').textContent = m.hidden ? '+' : '−'; if (!m.hidden) teamOpen = -1, renderTeams(); sixView(); };
   function showUnder(el) { const sc = $('#sh-body'); if (!sc || !el) return; requestAnimationFrame(() => { const bar = $('.cw-top'), ref = bar && bar.offsetParent ? bar.getBoundingClientRect().bottom : sc.getBoundingClientRect().top, top = el.getBoundingClientRect().top - ref + sc.scrollTop - 8; try { sc.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); } catch (_) { sc.scrollTop = Math.max(0, top); } }); }
-  $('#btn-create-back').onclick = () => { if (S.editing) { S.editing = null; renderLobby(); } else go('home'); };
+  $('#btn-create-back').onclick = () => { if (S.editing) { S.editing = null; renderLobby(); } else { const kept = draftSave(); S.crDraft = null; go('home'); if (kept) toast('Ride setup saved. Continue it from MY RIDES.', 3500); } };
   // tapping a line of the summary opens its tile
   $('#crw-sum-route').addEventListener('click', (e) => { const r = e.target.closest('[data-to]'); if (r && !S.crSaved) setStep(+r.dataset.to); });
   $('#crw-sum-when').onclick = () => { if (!S.crSaved) setStep(5); };
@@ -639,32 +639,94 @@
       const { data, error } = await sb.from('rides').insert({ ...fields, code: code(6), spectator_code: code(7), host_id: S.user.id, status: 'scheduled', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }).select().single();
       if (error || !data) { done(); return err(saveMsg(error)); }
       await createTeams(data.id);
+      draftDrop(S.crDraft); S.crDraft = null; clearTimeout(S.draftT);
       fx('create'); await enterRide(data.id, true);
       // stay on the summary so the host can share right away
       done(); S.crwHold = true; go('create'); S.crwHold = false; crwSaved(true); setStep(7); toast('Ride saved', 2000);
     } catch (e) { console.warn('save ride', e); done(); err(saveMsg(e)); }
   };
+  /* ---- AUTO-SAVE: a ride being set up is kept on the phone as it is filled in, so nothing is lost if the rider closes
+     the wizard, the app is closed or the phone locks. It waits in MY RIDES as CONTINUE RIDE SETUP (in red), where it
+     can be picked up at the tile it was left on, or deleted. Saving the ride for real takes it off the list. ---- */
+  const DRAFTS = 'rideDrafts';
+  const drafts = () => lsJSON(DRAFTS, []).filter((d) => d && d.id);
+  const putDrafts = (a) => { try { localStorage.setItem(DRAFTS, JSON.stringify(a.slice(0, 10))); } catch (_) {} };
+  function draftSnap() {
+    const rb = $('#cr-remind .on');
+    return { id: S.crDraft, at: Date.now(), step: crStep, name: $('#cr-name').value,
+      meet: meetCoords ? { label: $('#cr-meet').value, lat: meetCoords[0], lng: meetCoords[1] } : null,
+      end: endCoords ? { label: $('#cr-end').value, lat: endCoords[0], lng: endCoords[1] } : null, endOpen,
+      stops: crStops.map((x) => ({ ...x })), teams: crTeams.map((t) => ({ ...t })),
+      later: $('[data-when=later]').classList.contains('on'), date: $('#cr-date').value, time: $('#cr-time').value, checkin: $('#cr-checkin').value,
+      remind: rb ? rb.dataset.m : '60', remindMin: $('#cr-remind-min').value, radius: $('#cr-radius').value, cradius: $('#cr-cradius').value,
+      notes: $('#cr-notes').value, pub: $('#cr-public').checked, tell: $('#cr-tell') ? $('#cr-tell').checked : true };
+  }
+  const draftWorth = () => $('#cr-name').value.trim().length > 0 || !!meetCoords || crStops.length > 0;
+  function draftSave() {
+    clearTimeout(S.draftT); S.draftT = 0;
+    const scr = $('.screen.active'); if (S.editing || S.crSaved || S.sim || !scr || scr.dataset.screen !== 'create' || !draftWorth()) return false;
+    if (!S.crDraft) S.crDraft = 'd' + Date.now().toString(36);
+    const a = drafts().filter((d) => d.id !== S.crDraft); a.unshift(draftSnap()); putDrafts(a); return true;
+  }
+  const draftSoon = () => { clearTimeout(S.draftT); S.draftT = setTimeout(draftSave, 500); };
+  const draftDrop = (id) => { if (id) putDrafts(drafts().filter((d) => d.id !== id)); };
+  { const sc = document.querySelector('[data-screen=create]'); if (sc) { sc.addEventListener('input', draftSoon); sc.addEventListener('change', draftSoon); sc.addEventListener('click', () => setTimeout(draftSoon, 50)); } }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') draftSave(); });
+  window.addEventListener('pagehide', () => draftSave());
+  function draftOpen(id) {
+    const d = drafts().find((x) => x.id === id); if (!d) return toast('That ride setup is gone.');
+    go('create'); S.crDraft = d.id;
+    $('#cr-name').value = d.name || '';
+    meetCoords = d.meet ? [d.meet.lat, d.meet.lng] : null; $('#cr-meet').value = d.meet ? d.meet.label || '' : '';
+    endCoords = d.end ? [d.end.lat, d.end.lng] : null; endOpen = !!d.endOpen && !endCoords; $('#cr-end').value = d.end ? d.end.label || '' : '';
+    crStops = (d.stops || []).map((x) => ({ ...x })); renderStops();
+    crTeams = (d.teams || []).map((t) => ({ ...t })); renderTeams();
+    $$('#cr-remind button').forEach((x) => x.classList.toggle('on', x.dataset.m === String(d.remind || '60'))); if (d.remindMin) $('#cr-remind-min').value = d.remindMin;
+    setWhen(!!d.later);
+    if (d.later) { $('#cr-date').value = d.date || ''; $('#cr-time').value = d.time || ''; $('#cr-checkin').value = d.checkin || '';
+      if (d.date && d.time && new Date(d.date + 'T' + d.time) < Date.now()) { $('#cr-date').value = ''; $('#cr-time').value = ''; $('#cr-checkin').value = ''; } }   // the time it was set for has passed: pick again
+    else fillNow();
+    if (d.radius) { $('#cr-radius').value = d.radius; $('#cr-radius-v').textContent = d.radius; }
+    if (d.cradius) { $('#cr-cradius').value = d.cradius; $('#cr-cradius-v').textContent = d.cradius; }
+    $('#cr-notes').value = d.notes || ''; $('#cr-public').checked = !!d.pub; if ($('#cr-tell')) $('#cr-tell').checked = d.tell !== false;
+    placePaint();
+    let n = Math.max(1, Math.min(STEPS, +d.step || 1)); for (let k = 1; k < n; k++) if (!cwReady(k).ok) { n = k; break; }   // back to the first tile still missing something
+    setStep(n); toast('Continuing your ride setup', 1800);
+  }
+  function draftDelete(id) { if (!confirm('Delete this ride setup?')) return false; draftDrop(id); if (S.crDraft === id) S.crDraft = null; toast('Ride setup deleted'); return true; }
   const saveMsg = (e) => { const m = String((e && e.message) || e || ''); return /failed to fetch|network|load failed/i.test(m) || navigator.onLine === false ? 'No connection. Your ride is not saved yet. Check your signal and tap Save again.' : 'Couldn’t save the ride' + (m ? ' (' + m + ')' : '') + '. Tap Save to try again.'; };
 
   /* ---- teams: call sign, color, lead and gate keeper (gate keeper = the rider who closes the gap at the back) ---- */
   const TEAM_COLORS = ['#e5322d', '#2f8cff', '#b6d64a', '#f2a81d', '#9b59ff'];
-  function addTeam() { crTeams.push({ name: '', color: TEAM_COLORS[crTeams.length % TEAM_COLORS.length], lead: '', gate: '', leadMe: crTeams.length === 0 }); renderTeams(); }
-  $('#crw-team-open').onclick = () => { addTeam(); $('#crw-team-open').hidden = true; };
+  /* Tile 6 fits the screen without scrolling: one thing is worked on at a time. A team being edited (or the radius /
+     notes / public panel) takes the tile; the other teams are one line each (tap to edit); DONE goes back. */
+  let teamOpen = -1;
+  const sixView = () => { const t6 = document.querySelector('.crw-step[data-step="6"]'); if (!t6) return; const more = !$('#crw-more').hidden;
+    t6.classList.toggle('cw-sub', more || teamOpen >= 0); t6.classList.toggle('cw-sub-more', more); t6.classList.toggle('cw-sub-team', !more && teamOpen >= 0);
+    $('#crw-team-open').hidden = crTeams.length > 0; };
+  function addTeam() { crTeams.push({ name: '', color: TEAM_COLORS[crTeams.length % TEAM_COLORS.length], lead: '', gate: '', leadMe: crTeams.length === 0 }); teamOpen = crTeams.length - 1; renderTeams(); }
+  $('#crw-team-open').onclick = () => { addTeam(); };
   $('#crw-team-add').onclick = addTeam;
   function renderTeams() {
+    if (teamOpen >= crTeams.length) teamOpen = -1;
     $('#crw-team-add').hidden = !crTeams.length || crTeams.length >= 8;
-    $('#crw-teams').innerHTML = crTeams.map((t, i) => `<div class="crw-card crw-team" data-t="${i}" style="--tc:${t.color}">
-      <div class="crw-thead"><b>Team ${i + 1}</b><button type="button" class="crw-x" data-tx aria-label="Remove team">✕</button></div>
+    $('#crw-teams').innerHTML = crTeams.map((t, i) => i !== teamOpen
+      ? `<div class="crw-card crw-team crw-tmin" data-t="${i}" style="--tc:${t.color}"><button type="button" class="crw-tedit" data-topen aria-label="Edit ${esc(teamName(t, i))}"><i style="background:${t.color}"></i><b>${esc(teamName(t, i))}</b><small>${t.leadMe ? 'Lead: you' : t.lead.trim() ? 'Lead: ' + esc(t.lead.trim()) : 'No lead yet'}</small><span aria-hidden="true">✎</span></button><button type="button" class="crw-x" data-tx aria-label="Remove team">✕</button></div>`
+      : `<div class="crw-card crw-team" data-t="${i}" style="--tc:${t.color}">
+      <div class="crw-thead"><b>Team ${i + 1}</b><button type="button" class="crw-done" data-tdone>DONE</button><button type="button" class="crw-x" data-tx aria-label="Remove team">✕</button></div>
       <div class="crw-assign"><span>Lead</span><input data-tf="lead" value="${esc(t.leadMe ? '' : t.lead)}" placeholder="${t.leadMe ? 'You' : 'Assign lead'}"${t.leadMe ? ' disabled' : ''}><button type="button" class="crw-me${t.leadMe ? ' on' : ''}" data-tme>ME</button></div>
       <div class="crw-assign"><span>Gate keeper</span><input data-tf="gate" value="${esc(t.gate)}" placeholder="Assign gate keeper"></div>
       <span class="crw-lbl">Team call sign</span><input class="crw-in" data-tf="name" value="${esc(t.name)}" placeholder="Enter call sign" maxlength="20">
       <div class="crw-colors"><span class="crw-lbl">Team color</span>${TEAM_COLORS.map((c) => `<button type="button" class="crw-sw${c === t.color ? ' on' : ''}" data-tc="${c}" style="background:${c}" aria-label="Color"></button>`).join('')}</div>
     </div>`).join('');
+    sixView();
   }
   $('#crw-teams').addEventListener('input', (e) => { const card = e.target.closest('[data-t]'); if (card && e.target.dataset.tf) crTeams[+card.dataset.t][e.target.dataset.tf] = e.target.value; });
   $('#crw-teams').addEventListener('click', (e) => {
-    const card = e.target.closest('[data-t]'); if (!card) return; const t = crTeams[+card.dataset.t];
-    if (e.target.closest('[data-tx]')) { crTeams.splice(+card.dataset.t, 1); renderTeams(); $('#crw-team-open').hidden = crTeams.length > 0; return; }
+    const card = e.target.closest('[data-t]'); if (!card) return; const k = +card.dataset.t, t = crTeams[k];
+    if (e.target.closest('[data-tx]')) { crTeams.splice(k, 1); if (teamOpen === k) teamOpen = -1; else if (teamOpen > k) teamOpen--; renderTeams(); return; }
+    if (e.target.closest('[data-tdone]')) { teamOpen = -1; renderTeams(); return; }
+    if (e.target.closest('[data-topen]')) { teamOpen = k; renderTeams(); return; }
     if (e.target.closest('[data-tme]')) { t.leadMe = !t.leadMe; renderTeams(); return; }
     const sw = e.target.closest('[data-tc]'); if (sw) { t.color = sw.dataset.tc; renderTeams(); }
   });
@@ -922,13 +984,37 @@
   $('#btn-mp-src').onclick = () => { const v = $('#st-pmtiles').value.trim(); if (v) localStorage.setItem('pmtiles', v); else localStorage.removeItem('pmtiles'); localStorage.removeItem('ofm'); toast('Map source saved'); fillMaps(); };
 
   /* ---------- rides list ---------- */
+  /* MY RIDES: ride setups not finished yet (CONTINUE RIDE SETUP, in red) first, then the rider's rides. A past ride
+     (ended or cancelled) and a solo ride can be deleted from the list: for a group ride only this rider's copy goes
+     (ride_members.hidden_at; the ride and everyone else's history stay). */
+  const PAST = ['ended', 'cancelled'];
+  const trashSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+  function rideRow(el, html, open, del, label, cls) {
+    const d = document.createElement('div'); d.className = 'ride-row' + (cls ? ' ' + cls : '');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ride-item'; b.innerHTML = html; b.onclick = open; d.appendChild(b);
+    if (del) { const x = document.createElement('button'); x.type = 'button'; x.className = 'ride-del'; x.innerHTML = trashSvg; x.setAttribute('aria-label', 'Delete ' + label); x.onclick = async (e) => { e.stopPropagation(); if (await del()) d.remove(); }; d.appendChild(x); }
+    el.appendChild(d); return d;
+  }
+  function renderDrafts(el) {
+    const ds = drafts(); if (!ds.length) return;
+    ds.forEach((d) => rideRow(el, `<span><em class="ride-tag">CONTINUE RIDE SETUP</em><b>${esc((d.name || '').trim() || 'Untitled ride')}</b><small class="dim">${esc(STEP_NAMES[Math.min(STEPS, d.step || 1)] || '')} · saved ${new Date(d.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small></span>`,
+      () => draftOpen(d.id), () => draftDelete(d.id), 'ride setup ' + ((d.name || '').trim() || 'untitled'), 'ride-draft'));
+  }
+  async function hideRide(r) {
+    if (!confirm('Delete “' + (r.name || 'this ride') + '” from your rides?\n\nOther riders keep it.')) return false;
+    const { error } = await sb.from('ride_members').update({ hidden_at: new Date().toISOString() }).eq('ride_id', r.id).eq('user_id', S.user.id);
+    if (error) { toast('Could not delete the ride. Try again.', 3000); return false; }
+    toast('Ride deleted from your rides'); return true;
+  }
   async function loadRides() {
     const el0 = $('#rides-list'); el0.innerHTML = '';
     try { window.Invites && Invites.load(); } catch (_) {}   // rides from riders you follow sit above your own (js/invites.js)
+    renderDrafts(el0);
     if (!S.user || S.demo) { renderSoloRides(el0); if (!el0.children.length) el0.innerHTML = '<div class="dim">no rides yet</div>'; return; }
-    const { data } = await sb.from('ride_members').select('role, rides(id,name,status,code,created_at)').eq('user_id', S.user.id).order('joined_at', { ascending: false }).limit(30);
+    const { data } = await sb.from('ride_members').select('role, hidden_at, rides(id,name,status,code,created_at)').eq('user_id', S.user.id).is('hidden_at', null).order('joined_at', { ascending: false }).limit(30);
     const el = $('#rides-list');
-    (data || []).forEach((m) => { const r = m.rides; if (!r) return; const d = document.createElement('div'); d.className = 'ride-item'; d.innerHTML = `<span><b>${esc(r.name)}</b><br><small class="dim">${r.code} · ${m.role}</small></span><span class="dim">${r.status.toUpperCase()}</span>`; d.onclick = () => enterRide(r.id, true); el.appendChild(d); });
+    (data || []).forEach((m) => { const r = m.rides; if (!r || m.hidden_at) return; const past = PAST.includes(r.status);
+      rideRow(el, `<span><b>${esc(r.name)}</b><small class="dim">${r.code} · ${m.role}</small></span><span class="dim">${r.status.toUpperCase()}</span>`, () => enterRide(r.id, true), past ? () => hideRide(r) : null, r.name || 'ride'); });
     renderSoloRides(el);
     if (!el.children.length) el.innerHTML = '<div class="dim">no rides yet</div>';
   }
@@ -1921,7 +2007,9 @@
   function renderSoloRides(el) {
     const all = lsJSON('soloRides', []); if (!all.length) return;
     const h = document.createElement('div'); h.className = 'lcd-title'; h.textContent = 'SOLO RIDES'; el.appendChild(h);
-    all.forEach((r) => { const b = document.createElement('button'); b.className = 'ride-item'; b.style.width = '100%'; b.style.textAlign = 'left'; b.innerHTML = `<span><b>${new Date(r.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</b><br><small class="dim">${fmtDist(r.meters)} · ${fmtSecs(r.secs)} · top ${fmtSpeed(r.topMps)} ${unit()}</small></span><span class="dim">SOLO</span>`; b.onclick = () => showSoloStats(r); el.appendChild(b); });
+    all.forEach((r) => { const day = new Date(r.at).toLocaleDateString([], { month: 'short', day: 'numeric' });
+      rideRow(el, `<span><b>${day}</b><small class="dim">${fmtDist(r.meters)} · ${fmtSecs(r.secs)} · top ${fmtSpeed(r.topMps)} ${unit()}</small></span><span class="dim">SOLO</span>`, () => showSoloStats(r),
+        () => { if (!confirm('Delete your solo ride of ' + day + '?')) return false; localStorage.setItem('soloRides', JSON.stringify(lsJSON('soloRides', []).filter((x) => x.id !== r.id))); toast('Solo ride deleted'); return true; }, 'solo ride of ' + day); });
   }
 
   /* end */
