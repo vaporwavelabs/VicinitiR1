@@ -44,7 +44,10 @@
      Every line goes through one queue, so a turn prompt never talks over an SOS. */
   const cue = (k, m, o) => { const c = crit(k, o); if (!c && !$('#st-voice').checked) return; if (window.Piper) Piper.cue(k, m, o); else chimeOnly(o); };
   // position uploads: one queue (js/overwatch.js) with time limits, back-off and send-when-back; straight to the database without it
-  const posSend = (row) => (window.Overwatch && Overwatch.sendPosition ? Overwatch.sendPosition(row) : sb.from('positions').upsert(row));
+  // a rider who has left the ride is not sharing with it any more: the server refuses their positions (seen in the logs as
+  // a stream of 403s from a phone still in the lobby of a ride it had left), so they are not sent at all
+  const leftThis = () => { const me = S.members && S.user ? S.members.get(S.user.id) : null; return !!(me && me.status === 'left') || (!!S.ride && S.leftRideId === S.ride.id); };
+  const posSend = (row) => (leftThis() ? Promise.resolve({ error: null, skipped: 'left' }) : window.Overwatch && Overwatch.sendPosition ? Overwatch.sendPosition(row) : sb.from('positions').upsert(row));
   const pk = (base, meters) => (window.Piper ? Piper.key(base, meters) : null);
   const vline = (k, en) => (window.Piper && Piper.line ? Piper.line(k) || en : en);   // a voice line in the rider's language
   const code = (n) => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < n; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
@@ -318,6 +321,7 @@
     // a few emails an hour until the project has its own email sender), which is not the rider's doing
     { const w = /only request this after (\d+) second/i.exec(m); if (w) return 'Please wait ' + w[1] + ' seconds, then try again.'; }
     if (c === 'over_email_send_rate_limit' || /rate limit/i.test(m)) return 'Ridanza can’t send more sign-up emails right now (it can only send a few each hour). Nothing is wrong with your details: please try again in about an hour.';
+    if (c === 'user_already_exists' || /already registered/i.test(m)) return 'You already have an account with this email. Go back and Log In. Forgot the password? Tap “Forgot password?” on the log-in screen.';
     if (c === 'weak_password' || /password should/i.test(m)) return 'Pick a longer password (at least 6 characters).';
     if (/failed to fetch|network|load failed/i.test(m)) return 'No connection. Check your signal and try again.';
     return m || 'Something went wrong. Try again.';
@@ -904,7 +908,7 @@
   async function enterRide(id, toLobby = false) {
     const { data: ride, error } = await sb.from('rides').select('*').eq('id', id).single();
     if (error || !ride) return toast('Could not open ride');
-    S.ride = ride; S.launch = freshLaunch(); await loadMembers(); subscribe(); loadFeed();
+    S.ride = ride; S.launch = freshLaunch(); await loadMembers(); { const me = S.members.get(S.user?.id); if (me && me.status !== 'left' && S.leftRideId === id) S.leftRideId = null; } subscribe(); loadFeed();
     if (ride.status === 'ended' || ride.status === 'cancelled') return showEnd();
     if (ride.status === 'live' && !toLobby) startRideUI(); else if (ride.status === 'live') startRideUI(); else renderLobby();
   }
@@ -1007,6 +1011,7 @@
   function shouldShareLobby() {
     const r = S.ride, me = S.members.get(S.user?.id); if (!r || S.demo || !me) return false;
     if (me.rsvp === 'cancelled') return false;
+    if (me.status === 'left' || S.leftRideId === r.id) return false;   // left this ride: nothing to share
     return !hiddenByMe();
   }
   // A hidden rider's row is overwritten with a marker (no real coordinates) so the last known spot disappears for everyone.
@@ -1210,7 +1215,9 @@
     }
   }));
   $('#btn-start').onclick = () => { fx('tap'); startRideUI(); };
-  $('#btn-leave-lobby').onclick = async () => { await sb.from('ride_members').update({ status: 'left', left_at: new Date().toISOString() }).eq('ride_id', S.ride.id).eq('user_id', S.user.id); leaveRide(); go('home'); };
+  // leaving: the position is taken down first, while the server still counts this rider as a member, then the rider is marked as gone
+  const markLeft = async () => { try { await blankMyPos(); } catch (_) {} S.leftRideId = S.ride.id; await sb.from('ride_members').update({ status: 'left', left_at: new Date().toISOString() }).eq('ride_id', S.ride.id).eq('user_id', S.user.id); };
+  $('#btn-leave-lobby').onclick = async () => { await markLeft(); leaveRide(); go('home'); };
 
   /* ---------- in-ride ---------- */
   async function startRideUI() {
@@ -1739,7 +1746,7 @@
     return d <= R ? { ok: true, d, R, ref, what } : { ok: false, d, R, ref, what, far: true, msg: `You’re ${fmtDist(d)} from the ${what}. Get within ${fmtDist(R)} to check in.` };
   }
   $('#btn-here').onclick = async () => { const gate = checkInGate(); if (!gate.ok) { fx('tap'); return toast(gate.msg, 4500); } S.responses.add(S.user.id); if (!S.demo) { await event('roll_call_response'); if (S.ride?.status !== 'live') { await setRsvp('checked_in'); await event('check_in'); } } renderRollcall(); toast('Checked in'); };
-  $('#btn-stop').onclick = async () => { if (S.solo) { if (confirm('Stop recording and show stats?')) showEnd(); return; } menu(false); if (S.ride.host_id !== S.user?.id) { if (confirm('Leave this ride?')) { await sb.from('ride_members').update({ status: 'left', left_at: new Date().toISOString() }).eq('ride_id', S.ride.id).eq('user_id', S.user.id); fx('end'); leaveRide(); go('home'); } return; } if (confirm('End the ride for everyone?\n(Cancel = group stop only)')) { await sb.from('rides').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', S.ride.id); showEnd(); } else { await event('stop'); showAlert('GROUP STOP', 'warn'); } };
+  $('#btn-stop').onclick = async () => { if (S.solo) { if (confirm('Stop recording and show stats?')) showEnd(); return; } menu(false); if (S.ride.host_id !== S.user?.id) { if (confirm('Leave this ride?')) { await markLeft(); fx('end'); leaveRide(); go('home'); } return; } if (confirm('End the ride for everyone?\n(Cancel = group stop only)')) { await sb.from('rides').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', S.ride.id); showEnd(); } else { await event('stop'); showAlert('GROUP STOP', 'warn'); } };
   /* ROLL CALL BY TEAM. Riders are listed under their team, each team with its own count. A team's lead (and the main
      leaders) get a CHECK IN button on that team's riders and ALL HERE for the whole team; the main leaders see every
      team and its numbers at the top. A lead checks in only their own team; riders still answer for themselves. */
@@ -1874,7 +1881,7 @@
   }
   function leaveRide() {
     // leaving a ride takes your last position with it, so nobody keeps a pin of where you were
-    try { if (S.ride && !S.demo && S.user && sb) blankMyPos(); } catch (_) {}
+    try { if (S.ride && !S.demo && S.user && sb && S.leftRideId !== S.ride.id) blankMyPos(); } catch (_) {}   // (a rider who left took it down already)
     S.behind.clear(); S.lost.clear(); S.seenLive.clear(); S.left = false; S.farT = 0;
     stopLobbyGps(); S.startedAt = null; try { clearPois(); S.ro?.disconnect(); } catch (_) {} $('#chat').hidden = true; $('#chat-btn').hidden = true; $('#tbt').hidden = true; S.rcOpen = null; S.camFree = false; S.ovFocus = null; S.camFocus = null; clearInterval(S.launch?.cdTimer); S.launch = freshLaunch(); $('#launch').hidden = true; $('#cd').hidden = true; $('#sim-bar').hidden = true; if (S.sim) { S.sim = null; S.demo = false; } S.form = null; S.elev = null; S.feed = []; S.groups.clear(); S.rollcall = null; S.responses.clear();
     if (S.watch) { navigator.geolocation.clearWatch(S.watch); S.watch = null; } clearInterval(S.tick); S.tick = null; if (S.channel) { sb && sb.removeChannel(S.channel); S.channel = null; }

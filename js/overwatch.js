@@ -445,7 +445,8 @@
        again after the phone slept). After 20 s down, and then every 30 s, the subscription is built again from
        scratch with the rider's current sign-in. The ride carries on by fetching meanwhile. */
     if (!joined && L.poll && navigator.onLine !== false && document.visibilityState === 'visible' && now() - L.stAt > 12000 && now() - (L.resubAt || 0) > (L.resubN ? 30000 : 20000) && V().resubscribe) { L.resubAt = now(); L.resubN = (L.resubN || 0) + 1; L.resubs = (L.resubs || 0) + 1; try { V().resubscribe(); } catch (_) {} }
-    if (L.poll && navigator.onLine !== false && now() - L.lastPoll >= O.tune.pollMs) fetchRide('polling');
+    // (not while the app is hidden: it catches up the moment it comes back, and fetching in the background only drains the battery)
+    if (L.poll && navigator.onLine !== false && document.visibilityState === 'visible' && now() - L.lastPoll >= O.tune.pollMs) fetchRide('polling');
   }, 1000);
   // back from the lock screen or another app: the live link may have dropped events while the phone slept
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S()?.ride) setTimeout(() => catchUp('woke up'), 300); });
