@@ -36,9 +36,16 @@
     wind: { sign: 'wind', name: 'HIGH WIND', caution: 'Strong gusts: grip firmly, slow down, give trucks room.', rank: 4 },
     heat: { sign: 'heat', name: 'EXTREME HEAT', caution: 'Drink water at every stop and watch for tiredness.', rank: 2 },
     fire: { sign: 'fire', name: 'FIRE WEATHER', caution: 'Fire danger: watch for smoke and closures.', rank: 3 },
+    smoke: { sign: 'smoke', name: 'SMOKE · BAD AIR', caution: 'Close the vents, wear a buff or mask, and keep the time in it short.', rank: 4 },
+    cold: { sign: 'cold', name: 'COLD AIR', caution: 'Layer up and close the vents. Watch for ice in the shade and on bridges.', rank: 3 },
     alert: { sign: 'info', name: 'WEATHER ALERT', caution: 'Check conditions before you ride.', rank: 3 }
   };
   W.RULE = RULE;
+  /* COLD AIR (2026-11-26). On a bike the wind is the riding speed: 45 °F at 65 mph feels like about 33 °F. NWS wind
+     chill (metric form), only below 10 °C. W.chill(°C, km/h) -> °C. */
+  W.chill = (t, v) => (t == null || t > 10 || v < 5 ? t : 13.12 + 0.6215 * t - 11.37 * Math.pow(v, 0.16) + 0.3965 * t * Math.pow(v, 0.16));
+  const degs = (c) => (km() ? Math.round(c) + '°C' : Math.round(c * 9 / 5 + 32) + '°F');
+  W.degs = degs;
   // Open-Meteo weather codes and numbers -> a road condition (or none)
   function classify(h) {
     const c = h.code, g = h.gust, p = h.rain, t = h.temp, v = h.vis;
@@ -49,7 +56,11 @@
     if (g != null && g >= 55) return { k: 'wind', d: 'Gusts to ' + (km() ? Math.round(g) + ' km/h' : Math.round(g / 1.609) + ' mph') };
     if (c === 45 || c === 48 || (v != null && v < 1000)) return { k: 'fog', d: 'Fog' + (v != null && v < 1000 ? ', visibility ' + fmt(v) : '') };
     if ((c >= 51 && c <= 63) || c === 80 || c === 81 || p >= 0.5) return { k: 'wet', d: 'Rain' };
+    // smoke and bad air (US AQI from Open-Meteo's air quality forecast): 151 and up is unhealthy for everyone
+    if (h.aqi != null && h.aqi >= 151) return { k: 'smoke', d: (h.aqi >= 201 ? 'Very unhealthy air' : 'Unhealthy air') + ', AQI ' + Math.round(h.aqi) };
     if (t != null && t >= 38) return { k: 'heat', d: Math.round(km() ? t : t * 9 / 5 + 32) + (km() ? '°C' : '°F') };
+    // cold at the speed the route is ridden: feels like 2 °C (36 °F) or colder
+    if (t != null && h.v) { const f = W.chill(t, h.v); if (f <= 2) return { k: 'cold', d: 'Feels like ' + degs(f) + ' at ' + (km() ? Math.round(h.v) + ' km/h' : Math.round(h.v / 1.609) + ' mph') + ' (' + degs(t) + ' air)' }; }
     return null;
   }
   // NWS alert event names -> a road condition
@@ -95,6 +106,32 @@
     const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : []; if (!polys.length) return true;
     return pts.some((p) => polys.some((poly) => poly[0] && inRing(p, poly[0]))); };
   W.onRoute = onRoute;
+  /* Air quality along the route (Open-Meteo, from the CAMS forecast; free, no key): US AQI at each point at the hour it
+     is reached. Optional: if it cannot be had the forecast goes on without it. */
+  async function airq(pts) {
+    try {
+      const r = await fetch('https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + pts.map((p) => p.lat).join(',') + '&longitude=' + pts.map((p) => p.lng).join(',') + '&hourly=us_aqi&forecast_days=2&timeformat=unixtime');
+      if (!r.ok) return pts.map(() => null);
+      let j = await r.json(); if (!Array.isArray(j)) j = [j];
+      return pts.map((p, i) => { const h = j[i] && j[i].hourly; if (!h || !h.time || !h.us_aqi) return null; let k = 0, best = Infinity; h.time.forEach((t, n) => { const d = Math.abs(t - p.t); if (d < best) { best = d; k = n; } }); return h.us_aqi[k]; });
+    } catch (_) { return pts.map(() => null); }
+  }
+  /* ROAD ON YOUR ROUTE: closures, chain controls and fires within about a mile of the planned route (the same feed as
+     the map's road layers, /api/hazards). Shown in the trip summary before the ride; while riding the map's layers warn. */
+  async function road(rt) {
+    try {
+      const c = rt.geometry.coordinates; let w = 180, so = 90, e = -180, n = -90; for (const [x, y] of c) { if (x < w) w = x; if (x > e) e = x; if (y < so) so = y; if (y > n) n = y; }
+      const r = await fetch('/api/hazards?bbox=' + [w - 0.02, so - 0.02, e + 0.02, n + 0.02].map((v) => v.toFixed(3)).join(',') + '&only=closure,chain,fire'); if (!r.ok) return null;
+      const g = await r.json(), step = Math.max(1, Math.floor(c.length / 400)), out = [];
+      const near = (f) => { const gm = f.geometry, P = gm.type === 'Point' ? [gm.coordinates] : gm.type === 'LineString' ? gm.coordinates : gm.type === 'Polygon' ? gm.coordinates.flat() : gm.type === 'MultiPolygon' ? gm.coordinates.flat(2) : [];
+        let best = Infinity; for (let i = 0; i < c.length; i += step) for (let j = 0; j < P.length; j += P.length > 200 ? 5 : 1) { const d = dist(c[i], P[j]); if (d < best) best = d; } return best; };
+      for (const f of (g.features || [])) { const p = f.properties || {}; if (p.kind === 'closure' && !p.active) continue; const d = near(f); if (d > (p.kind === 'fire' ? 3000 : 1600)) continue;
+        out.push({ kind: p.kind, sign: p.kind === 'fire' ? 'fire' : p.kind === 'chain' ? 'chains' : p.full ? 'closed' : 'roadwork', title: p.title, detail: p.detail || '', d }); }
+      const rank = { chain: 0, fire: 1, closure: 2 }; out.sort((a, b) => rank[a.kind] - rank[b.kind] || a.d - b.d);
+      return out.slice(0, 4);
+    } catch (_) { return null; }
+  }
+  W.road = road;
   async function alerts(pts) {
     const us = (p) => p.lat > 17 && p.lat < 72 && p.lng < -60 && p.lng > -180; const pick = [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]].filter((p, i, a) => p && us(p) && a.indexOf(p) === i);
     const seen = new Map();
@@ -120,7 +157,9 @@
     const key = keyOf(rt); if (W.adv && W.adv.key === key) return W.adv; if (W.busy && W.busy.key === key) return W.busy.p;
     if (navigator.onLine === false) return null;
     const pts = samples(rt); if (pts.length < 2) return null;
-    const p = (async () => { try { const [wx, al] = await Promise.all([forecast(pts), alerts(pts)]); const adv = { key, at: Date.now(), segs: build(pts, wx, al), total: pts[pts.length - 1].m }; await named(adv.segs); W.adv = adv; draw(); return adv; } catch (e) { console.warn('weather', e); return null; } finally { W.busy = null; } })();
+    const v = Math.min(110, Math.max(40, ((rt.distance || pts[pts.length - 1].m) / Math.max(60, rt.duration || 1)) * 3.6 * 1.15));   // riding speed (km/h): the route's average, a little over for the open road
+    const p = (async () => { try { const [wx, al, aq, rd] = await Promise.all([forecast(pts), alerts(pts), airq(pts), road(rt)]); wx.forEach((h, i) => { if (h) { h.aqi = aq[i]; h.v = v; } });
+      const adv = { key, at: Date.now(), segs: build(pts, wx, al), total: pts[pts.length - 1].m, road: rd || [] }; await named(adv.segs); W.adv = adv; draw(); return adv; } catch (e) { console.warn('weather', e); return null; } finally { W.busy = null; } })();
     W.busy = { key, p }; return p;
   };
   /* ---------- where it is: the town (and road) nearest each stretch, from Photon's reverse lookup; an alert's own area ---------- */
@@ -150,6 +189,10 @@
   // the trip summary's block
   W.html = (adv) => {
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const rd = adv && adv.road && adv.road.length ? `<div class='wx-h wx-road'>ROAD ON YOUR ROUTE</div>` + adv.road.map((r) => `<div class='wx-row'><span class='wx-ic'>${window.Signs ? Signs.svg(r.sign) : ''}</span><span><b>${esc(r.title)}</b><small>${esc(r.detail)}</small>${r.kind === 'chain' ? '<em>Chain controls mean snow or ice: not safe on a motorcycle. Take another way or wait.</em>' : r.kind === 'fire' ? '<em>Expect smoke, closures and fire traffic. Check before you go.</em>' : ''}</span></div>`).join('') : '';
+    return wxHtml(adv, esc) + rd;
+  };
+  const wxHtml = (adv, esc) => {
     if (!adv) return `<div class='wx-h'>WEATHER ON YOUR ROUTE</div><div class='wx-none'>Weather could not be checked.</div>`;
     if (!adv.segs.length) return `<div class='wx-h'>WEATHER ON YOUR ROUTE</div><div class='wx-ok'>✓ No weather warnings for when you ride it.</div>`;
     return `<div class='wx-h'>WEATHER ADVISORY ON YOUR ROUTE</div>` + adv.segs.slice(0, 3).map((s) => { const R = RULE[s.k]; return `<div class='wx-row'><span class='wx-ic'>${window.Signs ? Signs.svg(R.sign) : ''}</span><span><b>${esc(R.name)}</b><small>${esc([s.d, W.place(s), W.where(s)].filter(Boolean).join(' · '))}</small><em>${esc(R.caution)}</em></span></div>`; }).join('');

@@ -89,8 +89,17 @@ exports.open = async (o = {}) => {
       if (!models) Object.assign(hourly, series(v));
       else { const hv = o.weather && o.weather.hrrr ? o.weather.hrrr(la[i], ln[i]) : null, hs = hv ? series(Object.assign({}, v, hv)) : null;
         for (const [k, arr] of Object.entries(series(v))) { hourly[k + '_best_match'] = arr; hourly[k + '_gfs_hrrr'] = hs ? hs[k] : arr.map(() => null); } }
-      return { latitude: la[i], longitude: ln[i], hourly }; };
+      return { latitude: la[i], longitude: ln[i], hourly, current: { temperature_2m: v.temp } }; };
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(la.length === 1 ? one(0) : la.map((_, i) => one(i))) }); });
+  // air quality (Open-Meteo): o.weather.aqi(lat, lng) -> US AQI (default 30, good air)
+  await ctx.route('https://air-quality-api.open-meteo.com/**', (r) => { const u = new URL(r.request().url()), la = u.searchParams.get('latitude').split(',').map(Number), ln = u.searchParams.get('longitude').split(',').map(Number);
+    const now = Math.floor(Date.now() / 3600e3) * 3600, time = Array.from({ length: 48 }, (_, i) => now + i * 3600);
+    const one = (i) => { const a = o.weather && o.weather.aqi ? o.weather.aqi(la[i], ln[i]) : 30; return { latitude: la[i], longitude: ln[i], hourly: { time, us_aqi: time.map(() => a) } }; };
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(la.length === 1 ? one(0) : la.map((_, i) => one(i))) }); });
+  // road hazards (/api/hazards): o.hazards = [features]; db.haz lists the boxes asked for
+  db.haz = [];
+  await ctx.route('**/api/hazards**', (r) => { const u = new URL(r.request().url()); db.haz.push(u.searchParams.get('bbox') + '|' + u.searchParams.get('only'));
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ type: 'FeatureCollection', sources: {}, features: o.hazards || [] }) }); });
   await ctx.route('https://api.weather.gov/**', (r) => r.fulfill({ status: 200, contentType: 'application/geo+json', body: JSON.stringify({ features: ((o.weather && o.weather.alerts) || []).map((a, i) => ({ geometry: a.geometry || null, properties: Object.assign({ id: 'a' + i + ':' + Math.random().toString(36).slice(2, 6), status: 'Actual', severity: 'Severe' }, a, { geometry: undefined }) })) }) }));
   // auto full screen (js/fullscreen.js) is off unless a test asks for it: the test browser cannot turn (resize) a full-screen window
   if (!o.fullscreen) await ctx.addInitScript(() => { try { if (localStorage.getItem('st-fullscreen') == null) localStorage.setItem('st-fullscreen', '0'); } catch (_) {} });

@@ -1,7 +1,8 @@
 // Road hazards for the map, in one GeoJSON FeatureCollection:
 //   - Caltrans lane and road closures (Lane Closure System, CWWP2), active now or starting within 12 hours
 //   - CHP live incidents (the public CAD feed)
-//   - Active wildfire perimeters (NIFC WFIGS)
+//   - Active wildfire perimeters (NIFC WFIGS), and new fires not mapped yet (WFIGS incident points)
+//   - Caltrans chain controls on mountain highways (R-1/R-2/R-3: not safe on a motorcycle)
 // GET /api/hazards?bbox=west,south,east,north   (bbox is clamped to about 300 km across)
 // The browser cannot read the Caltrans and CHP feeds directly (no CORS), so this function fetches, trims and caches them.
 // Every feed is optional: if one is down the others still come back, and `sources` says which ones answered.
@@ -105,6 +106,58 @@ async function incidents(box) {
   return F;
 }
 
+/* ---------- Caltrans chain controls (2026-11-26) ----------
+   In snow Caltrans posts chain controls on mountain highways (R-1, R-2, R-3). For a motorcycle any of them means the
+   road is not safe to ride. Mountain districts only; a district is downloaded only when the area overlaps it. */
+const CC_DISTRICTS = {
+  2: [-123.9, 39.9, -119.9, 42.0],    // Redding: I-5 Siskiyous, SR-299, SR-89
+  3: [-122.6, 38.3, -119.8, 40.3],    // Sacramento: I-80 Donner, US-50 Echo Summit
+  6: [-120.9, 35.7, -117.9, 37.7],    // Fresno: SR-168, SR-41 Yosemite
+  7: [-119.5, 34.0, -117.6, 34.9],    // Los Angeles: I-5 Grapevine, SR-2
+  8: [-117.8, 33.4, -114.1, 35.81],   // San Bernardino: SR-18, SR-330, I-15 Cajon
+  9: [-119.7, 35.7, -115.6, 38.8],    // Bishop: US-395, SR-158
+  10: [-121.6, 37.2, -119.2, 38.9],   // Stockton: SR-4, SR-88, SR-108, SR-120
+  11: [-117.65, 32.5, -114.4, 33.51]  // San Diego: I-8 Laguna summit, SR-79
+};
+const noChains = (st, desc) => !st || /^(r-?0|n\/?a|none|no)\b/i.test(String(st).trim()) || /no chain|not in effect|lifted/i.test(String(desc || ''));
+async function chains(box) {
+  const ds = Object.entries(CC_DISTRICTS).filter(([, b]) => overlaps(b, box)).map(([d]) => d);
+  const F = []; let ok = 0;
+  const res = await Promise.allSettled(ds.map((d) => { const dd = String(d).padStart(2, '0'); return get(`https://cwwp2.dot.ca.gov/data/d${d}/cc/ccStatusD${dd}.json`, 'json'); }));
+  for (const r of res) {
+    if (r.status !== 'fulfilled') continue; ok++;
+    const list = Array.isArray(r.value && r.value.data) ? r.value.data : [];
+    for (const rec of list) {
+      const f = flat(rec.cc || rec), lat = num(f.latitude), lng = num(f.longitude);
+      if (!inBox(box, lat, lng)) continue;
+      const st = f.status, desc = f.statusDescription || '';
+      if (noChains(st, desc)) continue;
+      const level = (String(st).match(/R-?\s*(\d)/i) || [])[1];
+      const where = [f.route, f.direction, f.locationName || f.nearbyPlace].filter(Boolean).join(' ');
+      F.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: { kind: 'chain', id: 'cc' + (f.index || '') + lat + lng, sev: 3, active: true, level: level ? +level : null,
+        title: 'CHAINS · ' + (level ? 'R-' + level + ' · ' : '') + (f.route || 'MOUNTAIN ROAD').toString().toUpperCase(), detail: [where, String(desc).slice(0, 160)].filter(Boolean).join(' · ') } });
+    }
+  }
+  return { ok: ok > 0 || !ds.length, F };
+}
+
+/* ---------- new wildfires (points): reported fires that have no mapped perimeter yet (NIFC WFIGS, public) ---------- */
+const FIRE_PTS = 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer/0/query';
+async function firePoints(box) {
+  const q = new URLSearchParams({ where: "IncidentTypeCategory='WF'", geometry: box.join(','), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
+    outFields: 'IncidentName,IncidentSize,PercentContained,FireDiscoveryDateTime,IrwinID,UniqueFireIdentifier', outSR: '4326', resultRecordCount: '200', f: 'geojson' });
+  const g = await get(FIRE_PTS + '?' + q, 'json', 12000);
+  if (!g || !Array.isArray(g.features)) throw new Error('bad fire points');
+  const now = Date.now();
+  return g.features.filter((f) => f.geometry && f.geometry.type === 'Point').map((f) => {
+    const p = f.properties || {}, pct = num(p.PercentContained), acres = num(p.IncidentSize), found = num(p.FireDiscoveryDateTime);
+    if (pct != null && pct >= 100) return null;                                     // contained
+    if (found != null && now - found > 21 * 86400e3 && (acres == null || acres < 100)) return null;   // an old small one still listed
+    return { type: 'Feature', geometry: f.geometry, properties: { kind: 'fire', point: true, id: 'fp' + (p.IrwinID || p.UniqueFireIdentifier || f.id), sev: 3, name: String(p.IncidentName || 'Wildfire').toUpperCase(),
+      title: 'FIRE · ' + String(p.IncidentName || 'Wildfire').toUpperCase(), detail: [acres != null ? Math.round(acres).toLocaleString('en-US') + ' acres' : 'New fire', pct != null ? Math.round(pct) + '% contained' : ''].filter(Boolean).join(' · ') } };
+  }).filter(Boolean);
+}
+
 /* ---------- wildfire perimeters ---------- */
 const FIRE = [
   'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer/0/query',
@@ -136,12 +189,16 @@ module.exports = async (req, res) => {
   // keep requests to a regional size around the middle of what was asked
   const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, hw = Math.min((b[2] - b[0]) / 2, 1.6), hh = Math.min((b[3] - b[1]) / 2, 1.4);
   const box = [cx - hw, cy - hh, cx + hw, cy + hh].map((v) => +v.toFixed(4));
-  const want = new Set(String((req.query && req.query.only) || 'closure,incident,fire').split(','));
-  const [c, i, f] = await Promise.allSettled([want.has('closure') ? closures(box) : null, want.has('incident') ? incidents(box) : null, want.has('fire') ? fires(box) : null]);
+  const want = new Set(String((req.query && req.query.only) || 'closure,incident,fire,chain').split(','));
+  const [c, i, f, cc, fp] = await Promise.allSettled([want.has('closure') ? closures(box) : null, want.has('incident') ? incidents(box) : null, want.has('fire') ? fires(box) : null, want.has('chain') ? chains(box) : null, want.has('fire') ? firePoints(box) : null]);
   const features = [], sources = {};
   if (want.has('closure')) { sources.caltrans = c.status === 'fulfilled' && c.value.ok; if (c.status === 'fulfilled') features.push(...c.value.F); }
   if (want.has('incident')) { sources.chp = i.status === 'fulfilled'; if (i.status === 'fulfilled') features.push(...i.value); }
   if (want.has('fire')) { sources.fires = f.status === 'fulfilled'; if (f.status === 'fulfilled') features.push(...f.value); }
+  if (want.has('fire')) { sources.newFires = fp.status === 'fulfilled'; if (fp.status === 'fulfilled') {   // a reported fire already drawn as a perimeter is not shown twice
+    const named = new Set(features.filter((x) => x.properties.kind === 'fire' && !x.properties.point).map((x) => x.properties.title));
+    features.push(...fp.value.filter((x) => !named.has(x.properties.title))); } }
+  if (want.has('chain')) { sources.chains = cc.status === 'fulfilled' && cc.value.ok; if (cc.status === 'fulfilled') features.push(...cc.value.F); }
   res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=300');
   res.end(JSON.stringify({ type: 'FeatureCollection', bbox: box, at: Date.now(), sources, features }));
 };
