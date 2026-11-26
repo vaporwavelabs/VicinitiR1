@@ -541,7 +541,7 @@
     chip.onclick = () => {
       if (G.state !== 'denied' || !O.retryGps) return toPanel();
       chip.textContent = 'ASKING THE PHONE…';
-      O.retryGps(true).then((ok) => { if (ok || G.state !== 'denied') { try { V() && V().toast('📍 Location is back on.', 3000); } catch (_) {} paint(); } else { try { V() && V().toast('The phone still says no. Here is how to switch it on.', 4000); } catch (_) {} toPanel(); } });
+      O.retryGps(true).then((ok) => { if (ok || G.state !== 'denied') { try { V() && V().toast('📍 Location is back on.', 3000); } catch (_) {} paint(); } else O.locationHelp(); });
     };
     (document.getElementById('device') || document.body).appendChild(chip);
     const st = document.querySelector('[data-screen=settings]');
@@ -574,6 +574,37 @@
   O.paint = paint;
   function row(name, ok, val, sub) { return `<div class='ow-row'><i class='${ok}'></i><b>${esc(name)}</b><span>${esc(val)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`; }
   // where to switch location back on, for the browser this is
+  /* TURN LOCATION ON. Where the switch is depends on the phone and how Ridanza was opened. No phone lets a website open
+     its Settings app (only installed store apps can), so the sheet gives the exact steps for this phone, a button that
+     asks the phone again (on a phone that can still ask, that brings up its own Allow question), and it closes by itself
+     the moment location comes back. */
+  function allowSteps() {
+    const ua = navigator.userAgent, ios = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), home = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (ios && home) return { where: 'iPhone · Ridanza on your home screen', steps: ['Open the iPhone <b>Settings</b> app.', 'Tap <b>Privacy &amp; Security</b> → <b>Location Services</b> and make sure it is <b>on</b>.', 'In the same list tap <b>Safari Websites</b> → <b>While Using the App</b>, and turn <b>Precise Location</b> on. (The home-screen app uses this setting.)', 'Then <b>Settings</b> → <b>Apps</b> → <b>Safari</b> → <b>Location</b> → <b>Ask</b> or <b>Allow</b>.', 'Come back here and tap <b>TRY AGAIN</b>. If it still says no, swipe Ridanza closed, open it again and tap <b>Allow</b>.'] };
+    if (ios && /CriOS/.test(ua)) return { where: 'iPhone · Chrome', steps: ['Open the iPhone <b>Settings</b> app.', 'Tap <b>Apps</b> → <b>Chrome</b> → <b>Location</b> → <b>While Using the App</b>, and turn <b>Precise Location</b> on.', 'Check <b>Privacy &amp; Security</b> → <b>Location Services</b> is <b>on</b>.', 'Come back here and tap <b>TRY AGAIN</b>, then <b>Allow</b> if Chrome asks.'] };
+    if (ios && /FxiOS|EdgiOS/.test(ua)) return { where: 'iPhone · this browser', steps: ['Open the iPhone <b>Settings</b> app.', 'Tap <b>Apps</b> → this browser → <b>Location</b> → <b>While Using the App</b>.', 'Come back here and tap <b>TRY AGAIN</b>.'] };
+    if (ios) return { where: 'iPhone · Safari', steps: ['In Safari, tap the <b>aA</b> (or page) button by the address → <b>Website Settings</b> → <b>Location</b> → <b>Allow</b>.', 'If that is already on: iPhone <b>Settings</b> → <b>Privacy &amp; Security</b> → <b>Location Services</b> (on) → <b>Safari Websites</b> → <b>While Using the App</b>, Precise Location on.', 'Come back here and tap <b>TRY AGAIN</b>.'] };
+    if (/Android/.test(ua)) return { where: 'Android', steps: ['Tap the <b>lock</b> or <b>tune</b> icon at the left of the address bar → <b>Permissions</b> → <b>Location</b> → <b>Allow</b>. (Home-screen app: hold the Ridanza icon → <b>App info</b> → <b>Permissions</b> → <b>Location</b> → <b>Allow</b>.)', 'Swipe down from the top of the screen and make sure <b>Location</b> is <b>on</b>.', 'Come back here and tap <b>TRY AGAIN</b>.'] };
+    return { where: 'This browser', steps: ['Click the lock icon by the address → <b>Location</b> → <b>Allow</b>.', 'Make sure the computer’s location services are on.', 'Tap <b>TRY AGAIN</b>.'] };
+  }
+  let locSheet = null, locShown = false;
+  O.locationHelp = (auto) => {
+    if (!locSheet) {
+      locSheet = document.createElement('div'); locSheet.id = 'ow-loc'; locSheet.setAttribute('role', 'dialog'); locSheet.setAttribute('aria-modal', 'true'); locSheet.setAttribute('aria-labelledby', 'ow-loc-h');
+      (document.getElementById('device') || document.body).appendChild(locSheet);
+      locSheet.addEventListener('click', (e) => {
+        if (e.target.closest('#ow-loc-no')) { locSheet.hidden = true; return; }
+        if (!e.target.closest('#ow-loc-try')) return;
+        const b = e.target.closest('#ow-loc-try'); b.textContent = 'ASKING THE PHONE…'; b.disabled = true;
+        O.retryGps(true).then((ok) => { b.disabled = false; b.textContent = 'TRY AGAIN'; if (ok || G.state !== 'denied') { locSheet.hidden = true; try { V() && V().toast('📍 Location is back on.', 3000); } catch (_) {} paint(); } else { const n = locSheet.querySelector('#ow-loc-st'); if (n) n.textContent = 'Still off. Follow the steps above, then tap TRY AGAIN.'; } });
+      });
+    }
+    const a = allowSteps();
+    locSheet.innerHTML = `<div class='owl-card'><div class='owl-ico' aria-hidden='true'>📍</div><h2 id='ow-loc-h'>Turn on location</h2><p class='owl-why'>Ridanza can’t see where you are, so your group can’t see you on the map and navigation can’t follow you.</p><small class='owl-where'>${esc(a.where)}</small><ol>${a.steps.map((t) => '<li>' + t + '</li>').join('')}</ol><p class='owl-st' id='ow-loc-st' role='status'></p><button type='button' id='ow-loc-try' class='owl-go'>TRY AGAIN</button><button type='button' id='ow-loc-no' class='owl-later'>NOT NOW</button></div>`;
+    locSheet.hidden = false; locShown = true;
+  };
+  // shown by itself the first time location is refused while the app is open (not on the sign-in screen); the red chip brings it back
+  setInterval(() => { if (G.state === 'denied' && !locShown && !document.body.classList.contains('ui2-auth') && document.visibilityState === 'visible') O.locationHelp(true); if (G.state !== 'denied' && locSheet && !locSheet.hidden) locSheet.hidden = true; }, 1500);
   function howToAllow() {
     const ua = navigator.userAgent, ios = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), home = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
     if (ios && home) return 'Location is off for this home-screen app. It uses Safari’s website setting: 1) iPhone Settings → Privacy & Security → Location Services (on) → Safari Websites → While Using the App, Precise Location on. 2) iPhone Settings → Apps → Safari → Location → Ask or Allow. 3) Close Ridanza completely (swipe it away), open it again and tap Allow when asked. Or tap TRY AGAIN here.';

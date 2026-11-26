@@ -382,6 +382,7 @@ the bike's own sensors or a native app. Test: `node tests/locate.js`.
 - **Background fetching.** With the live link down, a phone in the background kept fetching the ride about once a
   minute for over an hour. Fetching now waits until the app is on screen (it catches up at once when it is).
 - **"User already registered"** on sign-up now tells the rider to log in instead of showing the raw message.
+- **Turn on location.** When location is refused, a sheet comes up by itself (once; the red chip brings it back) with why it matters, the exact steps for this phone (iPhone home-screen app, iPhone Safari, iPhone Chrome, Android), TRY AGAIN and NOT NOW, and it closes by itself when location comes back. No phone lets a website open its Settings app, so the steps are the way there.
 
 ## The app's address (2026-11-24)
 
