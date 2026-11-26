@@ -33,7 +33,7 @@ const RIDE = () => { const S = __V.S, me = S.user.id; S.demo = false; S.solo = f
   await E(() => { setTimeout(() => { throw new Error('test boom'); }, 0); }); await pg.waitForTimeout(400);
   await E(() => AppErrors.flush()); await pg.waitForTimeout(800);
   const rows = net.errs, srv = rows.find((x) => x.kind === 'server_error'), js = rows.find((x) => x.kind === 'js_error');
-  check('a server error is reported once (not three times), with what, where (the API path) and the phone type', srv && rows.filter((x) => x.kind === 'server_error').length === 1 && /^503 upstream unavailable/.test(srv.message) && srv.detail === 'POST /rest/v1/rpc/my_invites' && /^Desktop|iPhone|Android/.test(srv.device) && srv.app === 'v129', srv);
+check('a server error is reported once (not three times), with what, where (the API path) and the phone type', srv && rows.filter((x) => x.kind === 'server_error').length === 1 && /^503 upstream unavailable/.test(srv.message) && srv.detail === 'POST /rest/v1/rpc/my_invites' && /^Desktop|iPhone|Android/.test(srv.device) && /^v\d+$/.test(srv.app) && srv.app === require('fs').readFileSync(__dirname + '/../index.html', 'utf8').match(/name="app-version" content="(v\d+)"/)[1], srv);
   check('a script error is reported with its message and file', js && /test boom/.test(js.message), js);
   check('reports hold no position and no user text: only kind, message, where, what was done, counts, version, phone, screen', rows.every((x) => Object.keys(x).sort().join() === 'app,detail,device,handled,kind,message,n,screen' && !/32\.6|-116\.9/.test(JSON.stringify(x))), Object.keys(rows[0] || {}));
   await E(() => { for (let i = 0; i < 3; i++) __V.sb.rpc('my_invites').then(() => {}, () => {}); }); await pg.waitForTimeout(600);
