@@ -469,7 +469,7 @@
               ]
             },
             {
-              "title": "No rider left behind",
+              "title": "Forged in Passion",
               "image": "18652d64d01f7d098cce77cbcf25ee0f7eab40628de29896dcdc2e4ae3a904ad",
               "cutout": "44c738bfc4e91b8331f3c360b0bb552cd42883ec13970d1b3ea3e79a86d39940",
               "focusX": 50,
@@ -486,9 +486,9 @@
               "label": "Get the app",
               "href": "https://ridanza.vercel.app/",
               "canvas": "#5b606b",
-              "hl": 0,
+              "hl": 8,
               "front": [
-                0
+                8
               ]
             },
             {
