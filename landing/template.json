@@ -411,7 +411,7 @@
               ]
             },
             {
-              "title": "Discover your path",
+              "title": "Destiny awaits",
               "image": "1d180ae7adb9dd500523da9a9d6f709d4efcdfd72bee79cf4c7feab61a790cdb",
               "cutout": "6f4755438b240491f3bdde6578fa43538696535e10b2f8e9c5843cc221844d7b",
               "focusX": 50,
@@ -424,7 +424,19 @@
               "titleYMobile": 15,
               "canvas": "#1b2440",
               "front": [
-                0
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13
               ]
             },
             {

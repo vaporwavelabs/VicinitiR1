@@ -19,7 +19,7 @@ dpl_7qVGVCo6Q3mc8aq7owEkvgmkW6vK (ridanza-preview.vercel.app), generator commit 
 
 ## RIDANZA changes since v0.4.9 (not from the generator)
 - Opening: 7 scenes. Each title has one lime letter (slide `hl` in template.json, class `is-hl`), and in scene
-  order they spell RIDANZA: Journey together (R), or Ride solo (I; "OR" also in front of the rider), Discover your path (D), Discover your path (A),
+  order they spell RIDANZA: Journey together (R), or Ride solo (I; "OR" also in front of the rider), Destiny awaits (D; every letter in front of the trees), Discover your path (A),
   No rider left behind (N), Hazards ahead (Z), Arrive together (A). The lime letter sits in front of the rider
   cut-out (`front`, with `allowFront` on), so it is never hidden.
 - Scroll parallax (v2t-scenes.js sets `--ds-r`, v2t-depth.css uses it): the title layer drifts about 3x as far as
