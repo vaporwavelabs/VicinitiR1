@@ -1,0 +1,155 @@
+/* vid2template v0.4.5 (v0.4.6: letters in front, titleX) depth-title stage (Arc owned; ART's site.css is not edited). See v2t-scenes.js ("depth" scenes).
+   A sequence of scenes in a floating rounded container on a coloured canvas: photo (plate), big title, and a cut-out
+   of the subject drawn IN FRONT of the title. Static by default (no JS, reduced motion, scenes off): the scenes are
+   stacked cards, each with its title visible and its own button. Under html.sc-on with the section as a scene, the
+   script moves them (transform and opacity only). */
+.ds{position:relative;padding:clamp(18px,3vw,40px) clamp(10px,3vw,40px);background:var(--ds-c0,var(--bg));overflow:hidden}
+main > .ds:first-child{padding-top:clamp(64px,9vh,88px)}
+body:has(.ds[data-ds-lead]) .site-head{display:none}   /* the stage carries the site's nav */
+main > .ds[data-ds-lead]:first-child{padding-top:clamp(18px,3vw,40px)}
+.ds-run{display:none}
+.ds-stage{position:relative}
+.ds-canvas{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.ds-col,.ds-dark{position:absolute;inset:0;opacity:0}
+.ds-col:first-child{opacity:1}
+.ds-dark{background:#0b0d12}
+.ds-tex{position:absolute;inset:0;opacity:var(--ds-tex,.12);mix-blend-mode:soft-light}
+.ds-teximg{width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.2)}
+.ds-box{position:relative;z-index:1;max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:clamp(14px,2.4vw,28px)}
+.ds-nav{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:0 4px;color:#fff;font:600 .82rem/1.2 var(--font-body)}
+.ds-logo{color:#fff;text-decoration:none;font:400 1.35rem/1 var(--ds-font,var(--font-heading));letter-spacing:.04em;text-transform:uppercase}
+[data-ds-italic] .ds-logo{font-style:italic}
+.ds-nav nav{display:flex;gap:clamp(12px,2.6vw,34px);flex-wrap:wrap}
+.ds-nav nav a{color:#fff;text-decoration:none;opacity:.92;font-weight:500;letter-spacing:.02em}
+.ds-nav a:hover{opacity:1;text-decoration:underline;text-underline-offset:4px}
+.ds-slides{display:flex;flex-direction:column;gap:clamp(14px,2.4vw,28px)}
+.ds-slide{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;container-type:inline-size;background:#15171b;
+  box-shadow:0 30px 60px -24px rgba(0,0,0,.5),0 10px 24px rgba(0,0,0,.18)}
+.ds-pan{position:absolute;inset:0}
+.ds-plate,.ds-cut{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:var(--fx,50%) var(--fy,50%);display:block}
+.ds-tpos{position:absolute;left:calc(var(--tx,50%) - 50%);right:calc(50% - var(--tx,50%));top:var(--ty,40%);transform:translateY(-50%);display:flex;justify-content:center;pointer-events:none}
+.ds-tw{max-width:94%;overflow:hidden;padding:0 .2em;transform-origin:0 0}
+.ds-t{margin:0;font-family:var(--ds-font,var(--font-heading));font-weight:400;font-size:min(calc(var(--ts,16) * 1cqw),calc(var(--tf,30) * 1cqw));line-height:1;letter-spacing:.005em;
+  text-transform:uppercase;color:#fff;text-align:center;text-wrap:balance;overflow-wrap:anywhere;text-shadow:0 2px 28px rgba(0,0,0,.28)}
+[data-ds-italic] .ds-t{transform:skewX(-11deg)}
+.ds-t{letter-spacing:var(--ds-ls,.005em)}
+.ds-tin{display:inline-block}
+/* v0.4.7: a title fitted into the reference's box by v2t-depth.js (font size, top and horizontal scale set inline) */
+.ds-tpos.ds-boxed{left:0!important;right:0!important;transform-origin:50% 0}
+.ds-tpos.ds-boxed .ds-tw{max-width:none;padding:.16em .34em;flex:none}   /* v0.4.8: never shrunk (a manual size may be wider than the scene; it stays centred on its place and is clipped) */
+.ds-tpos.ds-boxed .ds-t{font-size:1em!important;line-height:.88;white-space:nowrap;text-wrap:nowrap;text-align:var(--ds-ta,center)}
+/* v0.4.8 (t230u): the text area. v2t-depth.js sets --ct/--cr/--cb/--cl (the area in the title's own coordinates), so the
+   title is clipped where the area ends; the scene script sets --ds-df to 1 while the title moves away (exit, detail
+   reveal) and back to 0 when it rests, a custom property only (no layout). Unset = no clip. */
+.ds-tpos.ds-boxed{clip-path:inset(calc(var(--ct,-9999px) - var(--ds-df,0) * 9999px) calc(var(--cr,-9999px) - var(--ds-df,0) * 9999px) calc(var(--cb,-9999px) - var(--ds-df,0) * 9999px) calc(var(--cl,-9999px) - var(--ds-df,0) * 9999px))}
+/* v0.4.8: slant per scene (titleStyle.skew; data-tsk) and letter spacing (--ds-ls) */
+.ds-slide[data-tsk] .ds-t{transform:skewX(calc(var(--ds-sk,0) * -1deg))}
+[data-ds-italic] .ds-slide[data-tsk] .ds-t{transform:skewX(calc(var(--ds-sk,11) * -1deg))}
+/* v0.4.8: layers. Extra image layers lie over the whole scene like the cut-out; hidden layers stay in the page but are
+   not drawn; see-through layers use --lo (filter:opacity on the photos, whose opacity the scene script writes) */
+.ds-lay{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:var(--fx,50%) var(--fy,50%);display:block;pointer-events:none}
+.ds-pan .ds-hid{visibility:hidden!important}
+img.ds-lo{filter:opacity(var(--lo,1))}
+.ds-tpos.ds-lo{opacity:var(--lo,1)}
+/* v0.4.6: letters. The title is drawn twice: behind the cut-out (all letters) and, identical, in front of it (.ds-fg),
+   where only the letters marked is-f are visible, so single letters can wrap in front of the subject. */
+.ds-w{white-space:nowrap}
+.ds-l{display:inline}
+.ds-fg .ds-t{text-shadow:none}
+.ds-fg .ds-l{visibility:hidden}
+.ds-fg .ds-l.is-f{visibility:visible;text-shadow:0 2px 28px rgba(0,0,0,.28)}
+.ds-scrim{position:absolute;inset:0;opacity:0;background:linear-gradient(90deg,rgba(6,9,14,.78) 0%,rgba(6,9,14,.45) 45%,rgba(6,9,14,.2) 100%)}
+.ds-act{position:absolute;left:0;right:0;bottom:8%;margin:0;text-align:center;z-index:3}
+.ds-btn{display:inline-block;min-width:9em;padding:.95em 2.2em;border-radius:8px;background:#fff;color:#16181c;font:600 .86rem/1 var(--font-body);
+  text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.22)}
+.ds-btn:hover{background:#f1f1ee}
+.ds-btn:focus-visible,.ds-nav a:focus-visible,.ds-track:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.ds-rail{display:none}
+/* detail (static): the paragraph and a swipe row of cards under the last scene */
+.ds-detail{color:#fff;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:clamp(16px,3vw,40px);align-items:start;padding:4px 4px 0}
+.ds-copy p{margin:0 0 1em;font:400 .98rem/1.6 var(--font-body);color:#eef0ea;max-width:34em}
+.ds-copy p:first-child{font-size:1.12rem;font-weight:600}
+.ds-cards{position:relative;min-width:0}
+.ds-track{display:flex;gap:clamp(10px,1.6vw,20px);overflow-x:auto;padding-bottom:10px;scrollbar-width:thin}
+.ds-card{flex:0 0 min(78%,520px);margin:0;position:relative;border-radius:10px;overflow:hidden;background:#15171b}
+.ds-cimg{display:block;width:100%;aspect-ratio:16/10;height:auto;object-fit:cover}
+.ds-card figcaption{position:absolute;left:0;right:0;bottom:0;padding:2.4em 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.72));font:400 .86rem/1.4 var(--font-body)}
+.ds-card figcaption b{display:block;font-weight:700;font-size:.95rem}
+.ds-prog{display:block;height:1px;margin-top:10px;background:rgba(255,255,255,.3);width:min(78%,520px)}
+.ds-prog i{display:block;height:100%;width:100%;background:#fff;transform:scaleX(.5);transform-origin:0 50%}
+@media (max-width:640px){
+  .ds-slide{aspect-ratio:4/5}
+  .ds-tpos{top:var(--tym,var(--ty,40%))}
+  .ds-t{font-size:min(calc(var(--ts,16) * 1.3cqw),calc(var(--tf,30) * .92cqw))}   /* phones: a little air either side of the longest word */
+  .ds-detail{grid-template-columns:1fr}
+  .ds-nav nav{gap:12px;font-size:.78rem}
+}
+
+/* ---- as a scene (JS on, motion allowed): one fixed floating container, scenes on top of each other */
+.sc-on body:has(.ds[data-sc-first]) .site-head{display:none}
+.sc-on .ds[data-sc] .ds-run{display:block}
+.sc-on .ds[data-sc] .ds-own{display:none}
+.sc-on .ds[data-sc]{padding:0!important;background:transparent!important;overflow:visible}
+.sc-on .ds[data-sc] > .ds-stage{display:block;padding:0!important;overflow:hidden}
+.sc-on .ds[data-sc] .ds-canvas{background:var(--ds-c0,var(--bg))}
+.sc-on .ds[data-sc] .ds-box{position:absolute;inset:0;margin:auto;width:min(92vw,149svh);height:min(51.75vw,84svh);max-width:none;display:block;
+  border-radius:16px;overflow:hidden;container-type:size;background:#111;
+  box-shadow:0 46px 90px -26px rgba(0,0,0,.55),0 16px 36px -8px rgba(0,0,0,.22)}
+.sc-on .ds[data-sc] .ds-slides{position:absolute;inset:0;display:block}
+.sc-on .ds[data-sc] .ds-slide{position:absolute;inset:0;aspect-ratio:auto;border-radius:0;box-shadow:none;background:none;opacity:0}
+.sc-on .ds[data-sc] .ds-slide:first-child{opacity:1}
+.sc-on .ds[data-sc] .ds-pan{will-change:auto}
+.sc-on .ds[data-sc].sc-near :is(.ds-pan,.ds-plate,.ds-cut,.ds-lay,.ds-tw,.ds-tin){will-change:transform}
+.ds-tpos.ds-fg{z-index:1}
+.sc-on .ds[data-sc] .ds-plate,.sc-on .ds[data-sc] .ds-cut,.sc-on .ds[data-sc] .ds-lay{transform-origin:50% 60%}
+.sc-on .ds[data-sc] .ds-nav{position:absolute;left:0;right:0;top:0;z-index:5;padding:3.4cqh 4cqw;font-size:max(.72rem,1.05cqw)}
+.sc-on .ds[data-sc] .ds-logo{font-size:max(1.1rem,1.9cqw)}
+.sc-on .ds[data-sc] .ds-run{bottom:8.5cqh;z-index:6;opacity:0}
+.sc-on .ds[data-sc] .ds-run:first-of-type{opacity:1}
+.sc-on .ds[data-sc] .ds-btn{font-size:max(.74rem,.95cqw)}
+.sc-on .ds[data-sc] .ds-rail{display:block;position:absolute;right:4.4cqw;top:29cqh;height:42cqh;width:1px;background:rgba(255,255,255,.28);z-index:5}
+.sc-on .ds[data-sc] .ds-rail i{position:absolute;left:-.5px;top:0;width:2px;height:calc(100% / var(--ds-n,3));background:#fff}
+.sc-on .ds[data-sc] .ds-detail{position:absolute;inset:0;z-index:4;display:block;padding:0;pointer-events:none}
+.sc-on .ds[data-sc] .ds-detail :is(a,.ds-track){pointer-events:auto}
+.sc-on .ds[data-sc] .ds-copy{position:absolute;left:5.5cqw;top:40.5cqh;width:23.5cqw;opacity:0}
+.sc-on .ds[data-sc] .ds-copy p{font-size:max(.7rem,1.02cqw);line-height:1.6;color:#e7eae4}
+.sc-on .ds[data-sc] .ds-copy p:first-child{font-size:max(.8rem,1.3cqw);line-height:1.4}
+.sc-on .ds[data-sc] .ds-cards{position:absolute;left:31cqw;top:30cqh;width:67cqw;height:36cqh;--ds-step:36.5}
+.sc-on .ds[data-sc] .ds-track{display:block;position:relative;height:100%;overflow:visible;padding:0}
+.sc-on .ds[data-sc] .ds-card{position:absolute;top:0;bottom:0;left:calc(var(--i,0) * 36.5cqw);width:35cqw;border-radius:4px;opacity:0;flex:none}
+.sc-on .ds[data-sc] .ds-card:nth-child(2){--i:1}.sc-on .ds[data-sc] .ds-card:nth-child(3){--i:2}.sc-on .ds[data-sc] .ds-card:nth-child(4){--i:3}
+.sc-on .ds[data-sc] .ds-card:nth-child(5){--i:4}.sc-on .ds[data-sc] .ds-card:nth-child(6){--i:5}
+.sc-on .ds[data-sc] .ds-cimg{height:100%;aspect-ratio:auto}
+.sc-on .ds[data-sc] .ds-card figcaption{font-size:max(.66rem,.9cqw);padding:2.2em 1.2cqw 1cqw}
+.sc-on .ds[data-sc] .ds-prog{position:absolute;left:0;top:calc(100% + 4.5cqh);width:35cqw;margin:0;opacity:0}
+@media (max-width:640px){
+  .ds-t{letter-spacing:var(--ds-lsm,var(--ds-ls,.005em))}
+  .ds-slide[data-tsk] .ds-t{transform:skewX(calc(var(--ds-skm,var(--ds-sk,0)) * -1deg))}
+  [data-ds-italic] .ds-slide[data-tsk] .ds-t{transform:skewX(calc(var(--ds-skm,var(--ds-sk,11)) * -1deg))}
+  .sc-on .ds[data-sc] .ds-box{width:calc(100vw - 20px);height:calc(100svh - 20px);border-radius:14px}
+  .sc-on .ds[data-sc] .ds-t{font-size:min(calc(var(--ts,16) * 1.5cqw),calc(var(--tf,30) * .92cqw))}
+  .sc-on .ds[data-sc] .ds-tpos{top:var(--tym,calc(var(--ty,40%) * .78))}
+  .ds-scrim{background:linear-gradient(180deg,rgba(6,9,14,.86) 0%,rgba(6,9,14,.6) 48%,rgba(6,9,14,.3) 100%)}   /* portrait: the title sits higher, over the sky */
+  .sc-on .ds[data-sc] .ds-nav{padding:16px 16px;font-size:.74rem}
+  .sc-on .ds[data-sc] .ds-nav nav{gap:10px}
+  .sc-on .ds[data-sc] .ds-logo{font-size:1.05rem}
+  .sc-on .ds[data-sc] .ds-run{bottom:7cqh}
+  .sc-on .ds[data-sc] .ds-rail{right:12px;top:34cqh;height:30cqh}
+  .sc-on .ds[data-sc] .ds-copy{left:6cqw;top:21cqh;width:86cqw}
+  .sc-on .ds[data-sc] .ds-copy p{font-size:.8rem;margin-bottom:.6em}
+  .sc-on .ds[data-sc] .ds-copy p:first-child{font-size:.92rem}
+  .sc-on .ds[data-sc] .ds-cards{left:6cqw;top:52cqh;width:94cqw;height:30cqh;--ds-step:75}
+  .sc-on .ds[data-sc] .ds-card{left:calc(var(--i,0) * 75cqw);width:72cqw}
+  .sc-on .ds[data-sc] .ds-prog{width:72cqw;top:calc(100% + 3cqh)}
+  .sc-on .ds[data-sc] .ds-card figcaption{font-size:.72rem;padding:2em 10px 8px}
+}
+@media print{.ds-slide{break-inside:avoid}}
+
+/* RIDANZA v0.5: one lime letter per scene (.is-hl); read in order, the scenes' lime letters spell RIDANZA. */
+.ds .ds-l.is-hl{color:var(--accent,#a6d83a)}
+/* RIDANZA v0.5 scroll parallax (after ScrollCraft): v2t-scenes.js sets --ds-r (-1..1) from the scroll position around each
+   scene's rest. Photo and cut-out move together (they must stay registered); the title layer between them travels about
+   three times as far, so it floats between the background and the subject. The 5% scale keeps the photo's edges covered. */
+.sc-on .ds[data-sc] .ds-plate,.sc-on .ds[data-sc] .ds-cut,.sc-on .ds[data-sc] .ds-lay{scale:1.05;translate:0 calc(var(--ds-r,0) * -2.2cqh)}
+.sc-on .ds[data-sc] .ds-tpos{translate:0 calc(var(--ds-r,0) * -7cqh)}
+@media (prefers-reduced-motion:reduce){.sc-on .ds[data-sc] :is(.ds-plate,.ds-cut,.ds-lay,.ds-tpos){translate:none;scale:none}}

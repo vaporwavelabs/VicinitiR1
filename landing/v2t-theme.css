@@ -1,0 +1,22 @@
+/* vid2template v0.3 theme extension (Arc owned). Loaded after ART's site.css, which it does not edit.
+   - Tile colour: --tile (theme.palette.tile, or a block's own `tile`) for cards, step panels, widget panels.
+   - Motion presets: each <section> has data-motion = none | fade | slide | parallax | scrub;
+     <body> has data-easing = default | smooth | snappy. "parallax" and "scrub" keep site.css's fade-up reveal.
+   - prefers-reduced-motion always wins: the animated presets live inside a no-preference media query,
+     and site.css already shows .reveal content without motion for reduced-motion visitors. */
+.card,.w-panel{background:var(--tile,var(--surface))}
+/* v0.3.2: 97% (was 88%), the same as ART's site.css override for scrimmed steps: over a bright frame an 88% tile let
+   muted and accent text on light themes drop below AA. */
+.step{background:color-mix(in srgb,var(--tile,var(--surface)) 97%,transparent)}
+.plx.noimg .veil{background:var(--tile,var(--surface))}
+/* none: no reveal animation, no parallax drift */
+[data-motion=none] .reveal{opacity:1;transform:none;transition:none}
+.plx[data-motion=none] .layer{transform:scale(1.08)!important}
+.plx[data-motion=none] .copy{opacity:1!important;transform:none!important}
+@media (prefers-reduced-motion:no-preference){
+  [data-motion=fade] .reveal{transform:none}
+  [data-motion=slide] .reveal{transform:translateX(-48px)}
+  [data-motion=slide] .reveal.in{transform:none}
+  body[data-easing=smooth] .reveal{transition-duration:1.1s;transition-timing-function:cubic-bezier(.22,1,.36,1)}
+  body[data-easing=snappy] .reveal{transition-duration:.35s;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
+}

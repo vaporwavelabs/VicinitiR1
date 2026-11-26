@@ -1,0 +1,17 @@
+RIDANZA example pack - vid2template sample site
+Photos and app screens: supplied by the RIDANZA owner for this sample. All rights reserved by their owner;
+they are included here only as an example of the app. Replace them with your own before publishing anything.
+The phone-tour screens were flattened from the owner's angled phone mockups (OpenCV perspective warp,
+tools/ridanza_screens.py); on the profile screen the bio lines hidden behind the other phone were set again.
+Topographic backgrounds (topo-mono, topo-blue): supplied by the RIDANZA owner for this sample.
+The app-screen images were edited (the old "VICINITI" wordmark replaced by "RIDANZA") with tools/ridanza_rebrand.py
+(LaMa inpainting, Apache-2.0 model weights not bundled; Montserrat, OFL-1.1).
+Copy (text): written for this sample, CC0-1.0.
+Depth layers: Depth Anything V2 Small (Apache-2.0) via onnxruntime; the model weights are NOT part of this pack.
+v0.4.5 opening (depth-title stage): photos supplied by the RIDANZA owner (p6). Rider cut-outs made with rembg (MIT) and the
+BiRefNet general-lite model (MIT); the clean plate of the hero card and the removal of a photographer's signature on the
+forest-road photo with LaMa (big-lama ONNX, Apache-2.0). Model weights are NOT part of this pack, only the output images.
+Title font: Anton (SIL Open Font License 1.1), bundled in fonts/anton.
+v0.4.6 opening: two more photos supplied by the RIDANZA owner (p7); their baked-in white RIDANZA letters were painted out
+with LaMa (big-lama ONNX, Apache-2.0) and the riders cut out with rembg (MIT) + BiRefNet general-lite (MIT). Model weights
+are NOT part of this pack. The scene titles are words from the owner's app copy.
