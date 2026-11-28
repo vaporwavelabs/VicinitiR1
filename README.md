@@ -372,6 +372,8 @@ the bike's own sensors or a native app. Test: `node tests/locate.js`.
   is ended and saved after the rider says yes; a rider in a group ride under way is asked and leaves it; the leader of
   a ride under way is told to end it first; a lobby of a ride not yet started is just closed (still signed up). The
   server enforces it for rides under way (`join_ride`, `join_public`, `db/2026-11-26-one-ride-session.sql`).
+  v135: the JOIN WITH CODE button and CREATE RIDE now ask before the server is touched (they used to join, or make the
+  ride, first and ask afterwards).
   Test: `node tests/session.js`.
 - **Positions after leaving.** A phone kept sending its position to a ride the rider had left, which the server refused
   (35 times in two hours). Leaving now takes the position down first, then marks the rider gone, and nothing is sent

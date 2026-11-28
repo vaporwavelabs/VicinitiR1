@@ -27,6 +27,15 @@ const RIDE2 = { id: '33333333-3333-4333-8333-333333333333', code: 'JOIN22', name
   const saved = await E(() => ({ log: (window.ProfileCard && ProfileCard.rides ? ProfileCard.rides().length : null), solo: Object.keys(localStorage).filter((k) => /solo|rides/i.test(k)).map((k) => k + ':' + (localStorage.getItem(k) || '').length) }));
   check('…the solo ride was saved to the rider’s rides', saved.solo.some((x) => !/:2$|:0$/.test(x)), saved);
 
+  // 1b. the JOIN WITH CODE button asks first too (it used to ask the server to join before asking the rider)
+  await E(() => document.getElementById('btn-just-ride').click()); await pg.waitForFunction(() => __V.S.solo && __V.S.startedAt, null, { timeout: 15000 }).catch(() => {});
+  dialogs.length = 0; ans(false); const jb = calls.join; await E(() => { document.getElementById('jn-code').value = 'join22'; document.getElementById('btn-join').click(); }); await pg.waitForTimeout(1200);
+  const sb1 = await state();
+  check('JOIN WITH CODE on a solo ride asks first; no keeps the solo ride and the server is not asked to join', dialogs.length === 1 && /You are on a solo ride/.test(dialogs[0]) && sb1.solo && sb1.started && calls.join === jb, { sb1, dialogs, join: calls.join - jb });
+  ans(true); await E(() => document.getElementById('btn-join').click()); await pg.waitForTimeout(2500);
+  const sb2 = await state();
+  check('…yes ends the solo ride, then joins', !sb2.solo && sb2.ride === RIDE2.id && calls.join === jb + 1, sb2);
+
   // 2. in a group ride under way (as a rider), start JUST RIDE
   await E((id) => { const S = __V.S; S.ride.status = 'live'; S.startedAt = Date.now(); S.members.set(S.user.id, { user_id: S.user.id, role: 'rider', status: 'synced', profile: { display_name: 'Tess' } }); }, RIDE2.id);
   dialogs.length = 0; ans(false); await E(() => document.getElementById('btn-just-ride').click()); await pg.waitForTimeout(900);

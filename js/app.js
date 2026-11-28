@@ -629,6 +629,8 @@
       meeting_label: $('#cr-meet').value.trim() || null, meeting_lat: meetCoords?.[0] ?? null, meeting_lng: meetCoords?.[1] ?? null,
       scheduled_at: w.when.toISOString(), checkin_at: w.checkin ? w.checkin.toISOString() : null, reminder_min: w.later ? remindMin() : null,
       route_stops: stops, end_label: endCoords ? $('#cr-end').value.trim() || null : null, end_lat: endCoords?.[0] ?? null, end_lng: endCoords?.[1] ?? null };
+    // one session at a time: a new ride opens its lobby, so a solo or group ride under way is settled BEFORE the ride is made
+    if (!S.editing && sessionKind() !== 'lobby' && !(await endSessionFor(null, 'create this ride'))) return;
     const btn = $('#btn-create'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Saving…';
     const done = () => { btn.disabled = false; btn.textContent = label; };
     try {
@@ -865,14 +867,8 @@
   function announceJoin(id) {
     try { if (!S.ride || S.ride.id !== id || S.ride.host_id === S.user?.id || localStorage.getItem('joined:' + id)) return; localStorage.setItem('joined:' + id, '1'); event('message', { text: 'joined the ride 👋', joined: true }).then(() => {}, () => {}); } catch (err) { console.warn(err); }
   }
-  $('#btn-join').onclick = async () => {
-    const c = $('#jn-code').value.trim().toUpperCase(); if (!c) return;
-    const { data, error } = await sb.rpc('join_ride', { p_code: c });
-    if (error) return ($('#jn-err').textContent = error.message);
-    const id = typeof data === 'string' ? data : data?.id || data?.ride_id || data?.[0]?.id;
-    if (!id) return ($('#jn-err').textContent = 'Ride not found');
-    fx('join'); await enterRide(id, true); announceJoin(id);
-  };
+  // the JOIN WITH CODE button goes the same way as a link or an invite, so what is on is ended (or kept) BEFORE the server is asked
+  $('#btn-join').onclick = () => { const c = $('#jn-code').value.trim().toUpperCase(); if (!c) return; $('#jn-err').textContent = ''; return joinCode(c); };
 
   /* nearby rides: near me / zip-place / tap map */
   const NR = { map: null, center: null, mode: 'me', miles: 25, circle: null };
