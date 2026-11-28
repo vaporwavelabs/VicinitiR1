@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#000000">
 <!-- bot check at sign-in and sign-up (js/captcha.js): the PUBLIC Turnstile site key goes here; empty = off -->
-<meta name="app-version" content="v138">
+<meta name="app-version" content="v140">
 <meta name="turnstile-key" content="0x4AAAAAAGMuJHuNrb8w1Nfc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -668,6 +668,13 @@
         <p class="dim">FOLLOW IT starts directions to the end of the track, along the track as recorded (no spoken turns). Outside a ride it starts a solo ride first.</p>
       </div>
     </div>
+    <div class="panel form" id="st-corr">
+      <h3 class="st-h">MAP ALONG MY ROUTE · BETA</h3>
+      <p class="dim">Saves just the strip of map along your route for riding without signal. Far smaller than a whole area: about 18 MB for a 100 mile route. It uses your directions line, or the GPX track you imported. Whole areas are still under OFFLINE MAPS, where this is listed and deleted too.</p>
+      <button class="key wide" id="st-corr-go" type="button">SAVE MAP ALONG MY ROUTE</button>
+      <div class="bar"><i id="st-corr-bar"></i></div>
+      <div class="row2"><span class="mono dim" id="st-corr-prog"></span><button class="key small ghost" id="st-corr-stop" type="button" hidden>STOP</button></div>
+    </div>
     <div class="panel form">
       <label>UNITS
         <div class="seg" id="st-units"><button data-u="mph" class="on">MPH / FT</button><button data-u="kmh">KM/H / M</button></div>
@@ -735,6 +742,7 @@
 <script src="js/route-core.js"></script>
 <script src="js/route-style.js"></script>
 <script src="js/gpx.js"></script>
+<script src="js/corridor.js"></script>
 <script src="js/navicon.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/gauges.js"></script>

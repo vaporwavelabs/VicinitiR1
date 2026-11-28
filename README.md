@@ -637,6 +637,41 @@ Settings has a GPX section (`js/gpx.js`; reading and writing the file is `js/rou
 
 Test: `node tests/gpx.js` (15).
 
+## Map along a route, for riding without signal (beta, v139)
+
+Settings has MAP ALONG MY ROUTE (`js/corridor.js`; the tile list is `tilesForCorridor` in `js/route-core.js`). It
+saves only the strip of map along the directions line (or the imported GPX track): every zoom to 14, one tile either
+side from zoom 11 up. Compared with MAPS → DOWNLOAD THIS AREA (a square around a point):
+
+| | Square area (as before) | Strip along a route (new) |
+|---|---|---|
+| 25 mile radius / 100 mile route | about 64 MB | about 18 MB |
+| 50 mile radius / 200 mile route | about 244 MB | about 35 MB |
+| 100 mile radius / 300 mile route | about 237 MB (one zoom less detail) | about 53 MB |
+| Covers | everything around a place | the route and about 1.5 to 3 miles either side |
+
+It writes into the same store the area download uses (IndexedDB `vici-tiles`), so the map reads it with no change, it
+is listed under SAVED AREAS, and DELETE there removes it. Tiles already on the phone are not fetched again. Not with
+your own map server (MAPS → ADVANCED). Off the strip there is no saved map: a detour needs signal or a saved area.
+Test: `node tests/corridor.js` (12).
+
+## A ride session persists (v140)
+
+- **The leader's phone goes quiet.** A ride lives on the server, not on the leader's phone. Nothing ends or pauses it
+  when the leader (or anyone) loses signal; only the leader's STOP ends it. The others keep seeing each other.
+- **Back in signal.** With the app open, a rider's phone reconnects by itself (Overwatch: the live link is rebuilt, the
+  positions kept meanwhile go up, the ride is fetched every 6 s in between).
+- **The app was closed or dropped mid-ride** (no signal, battery, a call). Opened again within 12 hours it goes
+  straight back into the group ride under way, with no tap (`liveRide` on the phone, checked in `refreshHome`). Not
+  when the ride is over, or the rider left it: leaving on purpose forgets it.
+- **A rider who left can rejoin.** Opening the ride again (RESUME RIDE, MY RIDES, an invite) asks "You left “ride”.
+  Rejoin it?" and yes puts them back in. Before, they sat in the ride unseen: not shared, and not allowed to read the
+  others' positions. Joining again with the code already worked.
+- Not done: a ride whose leader never comes back stays under way until they end it (no automatic end, no hand-over of
+  the lead).
+
+Test: `node tests/persist.js` (11).
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name

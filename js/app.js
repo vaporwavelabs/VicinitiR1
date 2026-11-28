@@ -446,7 +446,16 @@
     const { data } = await sb.from('ride_members').select('ride_id, rides!inner(id,name,status,code)').eq('user_id', S.user.id).in('rides.status', ['scheduled', 'live']).limit(1);
     const r = data?.[0]?.rides; $('#h-ride').textContent = r ? r.name.toUpperCase() + ' · ' + r.status.toUpperCase() : 'NONE';
     $('#btn-resume').hidden = !r; if (r) $('#btn-resume').onclick = () => enterRide(r.id);
-    { const p = lsJSON('reloadResume', {}); if (p.id) { localStorage.removeItem('reloadResume'); if (r && r.id === p.id && Date.now() - p.at < 120000) enterRide(r.id, r.status !== 'live'); } }   // back into the ride after a pull-to-reload
+    { const p = lsJSON('reloadResume', {}); if (p.id) { localStorage.removeItem('reloadResume'); if (r && r.id === p.id && Date.now() - p.at < 120000) { S.autoBack = true; enterRide(r.id, r.status !== 'live'); } } }   // back into the ride after a pull-to-reload
+    // The app was closed or dropped by the phone during a group ride under way (no signal, battery, a call): opened again,
+    // it goes straight back into that ride, once, with no tap. Only while the ride is still under way and the rider has
+    // not left it; a ride left on purpose forgets this (leaveRide).
+    if (!S.autoBack && !S.ride && !S.solo && !S.demo) { S.autoBack = true; const m = lsJSON('liveRide', {});
+      if (m.id && Date.now() - m.at < 12 * 3600000) { try {
+        const { data: mine } = await sb.from('ride_members').select('status, rides!inner(id,name,status)').eq('user_id', S.user.id).eq('ride_id', m.id).limit(1); const x = mine?.[0];
+        if (x && x.rides && x.rides.status === 'live' && x.status !== 'left') { if (!S.ride && !S.solo) { toast('Back in “' + (x.rides.name || 'your ride') + '”', 3000); enterRide(m.id); } }
+        else if (x || mine) localStorage.removeItem('liveRide');   // over, or left: nothing to go back to (no answer at all: keep it for next time)
+      } catch (_) {} } else if (m.id) localStorage.removeItem('liveRide'); }
   }
 
   /* ---------- create ride ----------
@@ -1062,7 +1071,18 @@
     if (!(await endSessionFor(id, 'open this ride'))) return;
     const { data: ride, error } = await sb.from('rides').select('*').eq('id', id).single();
     if (error || !ride) return toast('Could not open ride');
-    S.ride = ride; S.launch = freshLaunch(); await loadMembers(); { const me = S.members.get(S.user?.id); if (me && me.status !== 'left' && S.leftRideId === id) S.leftRideId = null; } subscribe(); loadFeed();
+    S.ride = ride; S.launch = freshLaunch(); await loadMembers();
+    // A rider who left can come back: opening the ride again (RESUME, MY RIDES, an invite) asks, and yes puts them back in.
+    // (Left as it was, they would sit in the ride unseen: not shared, and not allowed to read the others' positions.)
+    { const me = S.members.get(S.user?.id);
+      if (me && me.status === 'left' && !S.demo && (ride.status === 'scheduled' || ride.status === 'live')) {
+        const back = () => { S.ride = null; S.members.clear(); go('home'); };
+        if (!confirm('You left “' + (ride.name || 'this ride') + '”.\n\nRejoin it?')) return back();
+        const { error: e2 } = await sb.from('ride_members').update({ status: 'synced', left_at: null }).eq('ride_id', id).eq('user_id', S.user.id);
+        if (e2) { toast('Could not rejoin. Check your signal and try again.', 4000); return back(); }
+        me.status = 'synced'; me.left_at = null; S.leftRideId = null; toast('You’re back in the ride', 2500);
+      } else if (me && me.status !== 'left' && S.leftRideId === id) S.leftRideId = null; }
+    subscribe(); loadFeed();
     if (ride.status === 'ended' || ride.status === 'cancelled') return showEnd();
     if (ride.status === 'live' && !toLobby) startRideUI(); else if (ride.status === 'live') startRideUI(); else renderLobby();
   }
@@ -1376,6 +1396,8 @@
 
   /* ---------- in-ride ---------- */
   async function startRideUI() {
+    // remembered while a group ride is under way, so the app goes straight back into it when it is opened again (refreshHome)
+    try { if (S.ride && !S.solo && !S.demo && !S.sim) localStorage.setItem('liveRide', JSON.stringify({ id: S.ride.id, at: Date.now() })); } catch (_) {}
     go('ride'); S.startedAt = S.startedAt || Date.now(); S.slog = []; S.slogT = 0; S.street = ''; S.trip = 0; S.top = 0; S.speedSum = 0; S.speedN = 0; S.lastPos = null; S.track = [];
     if (navigator.getBattery) navigator.getBattery().then((b) => { S.battery = b.level; b.addEventListener('levelchange', () => (S.battery = b.level)); }).catch(() => {});
     document.body.classList.toggle('solo', S.solo);
@@ -2038,6 +2060,7 @@
   }
   function leaveRide() {
     // leaving a ride takes your last position with it, so nobody keeps a pin of where you were
+    try { localStorage.removeItem('liveRide'); } catch (_) {}   // left on purpose (ended, left, switched): do not go back in by itself
     try { if (S.ride && !S.demo && S.user && sb && S.leftRideId !== S.ride.id) blankMyPos(); } catch (_) {}   // (a rider who left took it down already)
     S.behind.clear(); S.lost.clear(); S.seenLive.clear(); S.left = false; S.farT = 0;
     stopLobbyGps(); S.startedAt = null; try { clearPois(); S.ro?.disconnect(); } catch (_) {} $('#chat').hidden = true; $('#chat-btn').hidden = true; $('#tbt').hidden = true; S.rcOpen = null; S.camFree = false; S.ovFocus = null; S.camFocus = null; clearInterval(S.launch?.cdTimer); S.launch = freshLaunch(); $('#launch').hidden = true; $('#cd').hidden = true; $('#sim-bar').hidden = true; if (S.sim) { S.sim = null; S.demo = false; } S.form = null; S.elev = null; S.feed = []; S.groups.clear(); S.rollcall = null; S.responses.clear();
