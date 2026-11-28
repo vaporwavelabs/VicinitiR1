@@ -605,6 +605,23 @@ set up is kept. Tested by tests/reload.js.
   per session; nothing below 25 km/h.
 - Tests: tests/outside.js, tests/hazards-api.js.
 
+## Route style: twisty routing, in Settings (beta, v137)
+
+Settings has a ROUTE STYLE section: FASTEST, NO HIGHWAYS, WINDING, TWISTY; road surface (pavement only, some unpaved,
+gravel friendly); avoid toll roads; avoid ferries. No screen changed. FASTEST with nothing avoided is the usual
+router, untouched. Any other choice sends directions (the trip card and turn-by-turn, both through `Nav.route`) to a
+motorcycle router (Valhalla); WINDING and TWISTY also try several detours and keep the curviest one worth its extra
+distance. The route gets a twist score out of 200, shown in a note when the route is worked out and under the
+settings. If the motorcycle router is down the usual one answers and the rider is told. A reroute mid-trip asks once.
+
+- `js/route-core.js`: the pure logic from the R1 route planner prototype (twist score, detours, round trips, GPX,
+  day splitting, offline tile lists). Only the routing parts are used so far.
+- `js/route-style.js`: the settings, the motorcycle router call, and its answer turned into `Nav.route`'s shape.
+- The ride-plan preview in the create wizard and the trip card's whole-ride line still use the usual router.
+- The public Valhalla server is a shared fair-use service: fine for a beta, not for launch.
+
+Tests: `node --test tests/route-core.test.js` (18) and `node tests/route-style.js` (15).
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name

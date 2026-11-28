@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#000000">
 <!-- bot check at sign-in and sign-up (js/captcha.js): the PUBLIC Turnstile site key goes here; empty = off -->
-<meta name="app-version" content="v136">
+<meta name="app-version" content="v137">
 <meta name="turnstile-key" content="0x4AAAAAAGMuJHuNrb8w1Nfc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -642,6 +642,19 @@
       <p class="dim">Hold the map button (top of the round buttons on the map) and these 4 appear around it. Tap a theme here to add or take it away.</p>
       <div class="mv-picks" id="st-themes" role="group" aria-label="Map themes in the ring"></div>
     </div>
+    <div class="panel form" id="st-route">
+      <h3 class="st-h">ROUTE STYLE · BETA</h3>
+      <p class="dim">Which roads your directions pick. FASTEST is the usual route. WINDING and TWISTY look for curvier roads and take a little longer to work out; the route is given a twist score out of 200.</p>
+      <label>STYLE
+        <div class="seg st-list" id="st-rstyle"><button type="button" data-r="fastest" class="on">FASTEST</button><button type="button" data-r="nohwy">NO HIGHWAYS</button><button type="button" data-r="winding">WINDING</button><button type="button" data-r="twisty">TWISTY</button></div>
+      </label>
+      <label>ROAD SURFACE
+        <div class="seg st-list" id="st-rsurf"><button type="button" data-s="paved" class="on">PAVEMENT ONLY</button><button type="button" data-s="any">SOME UNPAVED</button><button type="button" data-s="gravel">GRAVEL FRIENDLY</button></div>
+      </label>
+      <label class="check"><input id="st-rtolls" type="checkbox"> AVOID TOLL ROADS</label>
+      <label class="check"><input id="st-rferries" type="checkbox"> AVOID FERRIES</label>
+      <p class="dim" id="st-rlast"></p>
+    </div>
     <div class="panel form">
       <label>UNITS
         <div class="seg" id="st-units"><button data-u="mph" class="on">MPH / FT</button><button data-u="kmh">KM/H / M</button></div>
@@ -706,6 +719,8 @@
 <script src="js/offline-map.js"></script>
 <script src="js/hwy.js"></script>
 <script src="js/nav.js"></script>
+<script src="js/route-core.js"></script>
+<script src="js/route-style.js"></script>
 <script src="js/navicon.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/gauges.js"></script>
