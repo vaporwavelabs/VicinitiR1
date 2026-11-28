@@ -69,7 +69,7 @@ const path = require('path');
   await ctx.route('**/auth/v1/logout**', (r) => r.fulfill({ status: 204, body: '' }));
   await ctx.route('**/rest/v1/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: /profiles/.test(r.request().url()) ? JSON.stringify({ id: session.user.id, display_name: 'Tess', onboarded: true }) : '[]' }));
   await ctx.route('**/realtime/**', (r) => r.abort());
-  const KEY = 'sb-xzehemmclhwfcisvrdkn-auth-token';
+  const KEY = 'sb-ylcklrqefdgrvophdacx-auth-token';
   const where = () => pg.evaluate((k) => ({ local: !!localStorage.getItem(k), session: !!sessionStorage.getItem(k), flag: localStorage.getItem('rememberMe'), email: localStorage.getItem('lastEmail'), scr: document.querySelector('.screen.active')?.dataset.screen }), KEY);
   const signIn = async (remember) => { await pg.goto('http://localhost:8080/'); await pg.waitForTimeout(3000); const box = await pg.$('#li-rem'); if ((await box.isChecked()) !== remember) await pg.click('.au-rem'); await pg.fill('#li-email', 't@example.com'); await pg.fill('#li-pass', 'pw123456'); await pg.click('#btn-login'); await pg.waitForTimeout(3500); };
   await pg.goto('http://localhost:8080/'); await pg.waitForTimeout(3000);

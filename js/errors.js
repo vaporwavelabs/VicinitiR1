@@ -14,7 +14,7 @@
 (function () {
   'use strict';
   if (window.AppErrors) return;
-  const URL_SB = 'https://xzehemmclhwfcisvrdkn.supabase.co', KEY = 'sb_publishable_9s8VIEQS5c-86NiJvlsTSg_Qnsn4y8b';
+  const URL_SB = 'https://ylcklrqefdgrvophdacx.supabase.co', KEY = 'sb_publishable_ozxagwXFLK0sF90rfKX6wA_lKCFE-D5';
   const E = window.AppErrors = { seen: new Map(), queue: [], sent: 0, hour: [], recent: [] };
   try { E.queue = JSON.parse(localStorage.getItem('errQueue') || '[]') || []; } catch (_) {}
   const app = () => { try { return (document.querySelector('meta[name=app-version]') || {}).content || ''; } catch (_) { return ''; } };

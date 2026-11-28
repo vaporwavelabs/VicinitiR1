@@ -344,7 +344,7 @@
             },
             {
               "label": "Get the app",
-              "href": "https://ridanza.vercel.app/"
+              "href": "https://ridanza-r1.vercel.app/"
             }
           ],
           "texture": "2da0ee1be92cb04b803118f4d71d65f56964966dc478e6e8c80c9ad19c3d07e4",
@@ -372,7 +372,7 @@
                 "b": 0.57
               },
               "label": "Get the app",
-              "href": "https://ridanza.vercel.app/",
+              "href": "https://ridanza-r1.vercel.app/",
               "canvas": "#8c6b58",
               "hl": 3,
               "front": [
@@ -401,7 +401,7 @@
                 "b": 0.25
               },
               "label": "Get the app",
-              "href": "https://ridanza.vercel.app/",
+              "href": "https://ridanza-r1.vercel.app/",
               "canvas": "#b98257",
               "hl": 4,
               "front": [
@@ -419,7 +419,7 @@
               "titleY": 27,
               "titleSize": 11,
               "label": "Get the app",
-              "href": "https://ridanza.vercel.app/",
+              "href": "https://ridanza-r1.vercel.app/",
               "hl": 0,
               "titleYMobile": 15,
               "canvas": "#1b2440",
@@ -461,7 +461,7 @@
                 "b": 0.7
               },
               "label": "Get the app",
-              "href": "https://ridanza.vercel.app/",
+              "href": "https://ridanza-r1.vercel.app/",
               "canvas": "#59606b",
               "hl": 15,
               "front": [
@@ -484,7 +484,7 @@
                 "b": 0.57
               },
               "label": "Get the app",
-              "href": "https://ridanza.vercel.app/",
+              "href": "https://ridanza-r1.vercel.app/",
               "canvas": "#5b606b",
               "hl": 8,
               "front": [
@@ -500,7 +500,7 @@
               "titleY": 27,
               "titleSize": 10,
               "label": "Get the app",
-              "href": "https://ridanza.vercel.app/",
+              "href": "https://ridanza-r1.vercel.app/",
               "hl": 16,
               "titleYMobile": 27,
               "canvas": "#7a5a48",
@@ -530,7 +530,7 @@
                 "b": 0.41
               },
               "label": "Get the app",
-              "href": "https://ridanza.vercel.app/",
+              "href": "https://ridanza-r1.vercel.app/",
               "canvas": "#4d7092",
               "hl": 0,
               "front": [
@@ -559,7 +559,7 @@
                 "b": 0.41
               },
               "label": "Get the app",
-              "href": "https://ridanza.vercel.app/",
+              "href": "https://ridanza-r1.vercel.app/",
               "canvas": "#4d7092"
             }
           ],
@@ -812,7 +812,7 @@
           "cta": {
             "title": "Ready to roll?",
             "label": "Click here to be part of the ride",
-            "href": "https://ridanza.vercel.app/",
+            "href": "https://ridanza-r1.vercel.app/",
             "screen": "7194c597bcbe459c2d1100240d12483bc60d3df1a2a900885b5f18c79cba0ac5",
             "pose": "front-right"
           }

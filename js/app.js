@@ -1,8 +1,8 @@
 /* app.js — Ridanza: group ride app. Supabase backend + Protomaps offline map + cluster skins. */
 (() => {
   'use strict';
-  const SUPABASE_URL = 'https://xzehemmclhwfcisvrdkn.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_9s8VIEQS5c-86NiJvlsTSg_Qnsn4y8b';
+  const SUPABASE_URL = 'https://ylcklrqefdgrvophdacx.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_ozxagwXFLK0sF90rfKX6wA_lKCFE-D5';
   /* "Remember me": with it on (the default) the sign-in is kept on this phone until the rider signs out; with it off it
      lives only for this browser session and is gone when the app or tab is closed. */
   const rememberOn = () => { try { return localStorage.getItem('rememberMe') !== '0'; } catch (_) { return true; } };
@@ -297,7 +297,7 @@
   }
 
   /* ---------- push notifications ---------- */
-  const VAPID = 'BBadeaxFkrnfZIUsy5bCLuUKpEevDMk8RUZNZYtxFPOrTvKE5zSjJEmCxHyY5qk2xIJJVgisgmJRTUEGGsoYnbM';
+  const VAPID = 'BJzqVlOT5r-FIKHx7UY9p_k_VPxTqSAe63MPDWYWo2PVmfLTAL2Wxri145KiJh5rD_4x-iJ7U2C0065ZgVhO3yo';
   const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const b64u = (s) => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
   async function saveSub(sub) { const j = sub.toJSON(); await sb.from('push_subs').upsert({ user_id: S.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' }); }
@@ -1277,7 +1277,7 @@
   }
   /* ---------- share event: text / social / print / calendar ---------- */
   function whenText(r) { return r.scheduled_at ? new Date(r.scheduled_at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Now'; }
-  const joinUrl = (r) => 'https://ridanza.vercel.app/i/' + r.code;
+  const joinUrl = (r) => 'https://ridanza-r1.vercel.app/i/' + r.code;
   const mapsUrl = (r) => r.meeting_lat ? `https://maps.google.com/?q=${r.meeting_lat},${r.meeting_lng}` : r.meeting_label ? 'https://maps.google.com/?q=' + encodeURIComponent(r.meeting_label) : '';
   function eventText(r) {
     const day = r.scheduled_at ? new Date(r.scheduled_at).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }) : 'Today — riding now';
@@ -2368,7 +2368,7 @@
     cells.forEach(([k, v], i) => { const x = 70 + (i % 3) * 320, y = 790 + Math.floor(i / 3) * 140; g.fillStyle = '#9aa3b5'; g.font = '700 28px "Exo 2",Arial'; g.fillText(k, x, y); g.fillStyle = '#fff'; g.font = '800 52px "Exo 2",Arial'; g.fillText(v, x, y + 58); });
     g.fillStyle = '#ef6a1c'; g.font = '800 60px "Exo 2",Arial'; g.fillText('+' + aw.pts.toLocaleString() + ' RIDER POINTS', 70, 1110);
     g.font = '600 40px "Exo 2",Arial'; g.fillStyle = '#fff'; let x = 70; aw.badges.slice(0, 5).forEach((b) => { const t = b[0] + ' ' + b[1]; const w = g.measureText(t).width + 40; if (x + w > W - 60) return; g.fillStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.roundRect ? g.roundRect(x, 1150, w, 70, 35) : g.rect(x, 1150, w, 70); g.fill(); g.fillStyle = '#fff'; g.fillText(t, x + 20, 1200); x += w + 16; });
-    g.fillStyle = '#5c6478'; g.font = '600 30px "Exo 2",Arial'; g.fillText('ridanza.vercel.app · meet up, follow the leader, nobody left behind', 70, 1300);
+    g.fillStyle = '#5c6478'; g.font = '600 30px "Exo 2",Arial'; g.fillText('ridanza-r1.vercel.app · meet up, follow the leader, nobody left behind', 70, 1300);
     return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.9));
   }
   const cardText = (st, aw) => `${st.name}: ${fmtDist(st.meters)} in ${fmtDur(st.secs)}, avg ${fmtSpeed(st.avg)} ${unit()}, ${fmtElev(st.gain)} climbed, formation ${st.score}/100. +${aw.pts} rider points${aw.badges.length ? ' · ' + aw.badges.map((b) => b[1]).join(', ') : ''}. #Ridanza`;
@@ -2383,7 +2383,7 @@
     try {
       const blob = await summaryCard(R.st, R.aw), file = new File([blob], 'viciniti-ride.jpg', { type: 'image/jpeg' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file], text, title: R.st.name });
-      if (navigator.share) return await navigator.share({ text, title: R.st.name, url: 'https://ridanza.vercel.app' });
+      if (navigator.share) return await navigator.share({ text, title: R.st.name, url: 'https://ridanza-r1.vercel.app' });
       await navigator.clipboard.writeText(text); toast('Summary copied. Paste it into any app');
     } catch (err) { if (err?.name !== 'AbortError') toast('Could not share: ' + err.message); }
   };
