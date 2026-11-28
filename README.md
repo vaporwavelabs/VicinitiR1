@@ -672,6 +672,16 @@ Test: `node tests/corridor.js` (12).
 
 Test: `node tests/persist.js` (11).
 
+## Group ride prototype page (`proto/group-ride.html`)
+
+A stand-alone look-and-feel prototype, not linked from the app and not in the offline shell: open
+`/proto/group-ride.html`. One view only (from behind and above, following close), a made-up town and a simulated ride
+of seven, so it needs no account, signal or map server. Top: next turn, distance, street, speed over the limit.
+On the road: you (white arrow), the blue line, each rider as a dot with their name and the gap in seconds to the rider
+in front (orange at 3 s or more). Bottom: IN FORMATION / who is falling back, and your spacing between the rider
+behind and the rider ahead. It draws with the app's map engine (`vendor/maplibre-gl.js`) from shapes made in
+`proto/group-ride.js`, so the real map and real riders can be put behind the same view later.
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name

@@ -1,0 +1,51 @@
+/* Group ride prototype: one view (from behind and above, close), the look of the reference image. */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;overflow:hidden;color:#fff;-webkit-font-smoothing:antialiased;
+  font-family:"SF Pro Rounded",ui-rounded,"SF Pro Display",-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#map{position:fixed;inset:0;background:#000}
+.maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right,.maplibregl-ctrl-top-right{display:none}
+/* the far end of the road melts into the dark, and the edges fall away */
+#fade{position:fixed;inset:0;pointer-events:none;
+  background:linear-gradient(#000 0,#000 31%,rgba(0,0,0,.8) 34.5%,rgba(0,0,0,.28) 39%,rgba(0,0,0,0) 46%),
+    radial-gradient(120% 70% at 50% 78%,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+
+/* top: the next turn, and speed over the limit */
+#hud{position:fixed;inset:0 0 auto 0;height:26vh;pointer-events:none;padding-top:env(safe-area-inset-top,0px)}
+#turn{position:absolute;left:11.5%;top:8.6vh;height:11.4vh;width:auto;filter:drop-shadow(0 0 14px rgba(255,255,255,.28))}
+#turn-g{transform-origin:60px 75px}
+#turn.left #turn-g{transform:scaleX(-1)}
+#next{position:absolute;left:30%;width:42%;top:9.2vh;display:flex;flex-direction:column;align-items:center;text-align:center}
+#dist{font-weight:700;font-size:min(11.4vw,6.4vh);line-height:1.04;letter-spacing:-.01em;white-space:nowrap}
+#street{margin-top:.9vh;font-weight:600;font-size:min(6.6vw,3.7vh);line-height:1.15;color:#55565b;white-space:nowrap}
+#spd{position:absolute;left:77.3%;width:min(13.4vw,7.6vh);top:8.2vh;height:calc(min(13.4vw,7.6vh) * 1.86)}
+#spd b,#spd i{position:absolute;left:0;width:100%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:min(6.2vw,3.5vh);letter-spacing:-.02em}
+#speed{top:0;z-index:2;background:#2a2c33;color:#fff;transition:background .4s,box-shadow .4s}
+#spd.over #speed{background:#f40d1f;box-shadow:0 0 22px rgba(244,13,31,.55)}
+#limit{bottom:0;background:#fff;color:#111}
+
+/* you: a white arrow with a little thickness, fixed where the camera holds you */
+#me{position:fixed;left:50%;top:61.5%;width:min(21vw,118px);height:min(17.4vw,98px);transform:translate(-50%,-50%);pointer-events:none;overflow:visible;
+  filter:drop-shadow(0 0 16px rgba(255,255,255,.5)) drop-shadow(0 8px 10px rgba(0,0,0,.55))}
+
+/* the other riders: a dot on the road, a name and the gap to the rider in front, in seconds */
+.rd{position:relative;width:0;height:0;pointer-events:none}
+.rd u{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:#2f8cff;border:3.5px solid #fff;box-shadow:0 0 12px rgba(47,140,255,.9),0 2px 6px rgba(0,0,0,.6)}
+.rd span{position:absolute;left:18px;top:-12px;white-space:nowrap;font-weight:700;font-size:17px;line-height:24px;color:#fff;text-shadow:0 1px 4px #000,0 0 10px rgba(0,0,0,.9)}
+.rd span i{font-style:normal;color:#b9bcc6;margin-left:6px;font-variant-numeric:tabular-nums}
+.rd.lead u{background:#fff;border-color:#2f8cff}
+.rd.far u{background:#ff5a36;box-shadow:0 0 12px rgba(255,90,54,.9),0 2px 6px rgba(0,0,0,.6)}
+.rd.far span,.rd.far span i{color:#ff6a48}
+
+/* bottom: the formation in one line, and your spacing between the rider behind and the rider ahead */
+#dock{position:fixed;left:0;right:0;bottom:0;padding:0 6vw calc(env(safe-area-inset-bottom,0px) + 2.6vh);pointer-events:none;
+  background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.72) 45%,rgba(0,0,0,.9))}
+#form{display:flex;align-items:center;gap:9px;font-weight:700;font-size:13.5px;letter-spacing:.14em;color:#e9eaee;padding-top:5vh}
+#form u{width:9px;height:9px;border-radius:50%;background:#39e75f;box-shadow:0 0 10px #39e75f;flex:none}
+#form.warn u{background:#ffab2e;box-shadow:0 0 10px #ffab2e}
+#form em{margin-left:auto;font-style:normal;font-weight:600;letter-spacing:.06em;color:#6d7079}
+#gap{display:flex;align-items:center;gap:12px;margin-top:10px;font-weight:700;font-size:14px;color:#c9cbd3;font-variant-numeric:tabular-nums}
+#gap span{flex:none;min-width:74px;white-space:nowrap}#gap-a{text-align:right}
+#gap-bar{flex:1;height:10px;border-radius:5px;background:#3a2a17;position:relative;overflow:visible}
+#gap-bar i{position:absolute;left:34%;right:34%;top:0;bottom:0;border-radius:5px;background:#2fd457;opacity:.9}
+#gap-dot{position:absolute;top:50%;left:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.8),0 1px 4px rgba(0,0,0,.6);transition:left .5s linear}

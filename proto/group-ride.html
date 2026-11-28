@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<title>Group ride · prototype</title>
+<link rel="stylesheet" href="/vendor/maplibre-gl.css">
+<link rel="stylesheet" href="group-ride.css">
+</head>
+<body>
+<div id="map" aria-label="Map following you from behind"></div>
+<div id="fade" aria-hidden="true"></div>
+
+<header id="hud">
+  <svg id="turn" viewBox="0 0 120 150" aria-hidden="true">
+    <defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <g id="turn-g"><path d="M20 146V78c0-22 16-38 38-38h20V14l40 39-40 39V66H58c-8 0-12 5-12 12v68z" fill="url(#tg)"/></g>
+  </svg>
+  <div id="next"><b id="dist">—</b><span id="street">—</span></div>
+  <div id="spd"><b id="speed">0</b><i id="limit">55</i></div>
+</header>
+
+<svg id="me" viewBox="0 0 120 112" preserveAspectRatio="none" aria-label="You">
+  <g id="me-body"></g>
+</svg>
+
+<footer id="dock">
+  <div id="form"><u></u><span id="form-t">IN FORMATION</span><em id="count"></em></div>
+  <div id="gap">
+    <span id="gap-b">—</span>
+    <div id="gap-bar"><i></i><b id="gap-dot"></b></div>
+    <span id="gap-a">—</span>
+  </div>
+</footer>
+
+<script src="/vendor/maplibre-gl.js"></script>
+<script src="group-ride.js"></script>
+</body>
+</html>
