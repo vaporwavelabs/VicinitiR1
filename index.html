@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#000000">
 <!-- bot check at sign-in and sign-up (js/captcha.js): the PUBLIC Turnstile site key goes here; empty = off -->
-<meta name="app-version" content="v137">
+<meta name="app-version" content="v138">
 <meta name="turnstile-key" content="0x4AAAAAAGMuJHuNrb8w1Nfc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -655,6 +655,19 @@
       <label class="check"><input id="st-rferries" type="checkbox"> AVOID FERRIES</label>
       <p class="dim" id="st-rlast"></p>
     </div>
+    <div class="panel form" id="st-gpx">
+      <h3 class="st-h">GPX · BETA</h3>
+      <p class="dim">Take a route or a ride out of Ridanza as a .gpx file, or bring one in from another app or a friend.</p>
+      <div class="keys grid2"><button class="key" id="st-gpx-route" type="button">EXPORT MY ROUTE</button><button class="key" id="st-gpx-track" type="button">EXPORT MY RIDE TRACK</button></div>
+      <p class="dim">MY ROUTE is your directions line. MY RIDE TRACK is where you actually went: the ride that is on, or your last solo ride.</p>
+      <label class="key wide st-gpx-pick" for="st-gpx-in">IMPORT GPX</label><input id="st-gpx-in" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+      <p class="dim" id="st-gpx-none">One track is kept on this phone. It is followed exactly as recorded, never re-routed. A recorded track has no turns in it, so you get the line, the distance left and the arrival, without spoken turns.</p>
+      <div id="st-gpx-have" hidden>
+        <p class="st-gpx-name">IMPORTED: <b id="st-gpx-name"></b></p>
+        <div class="keys grid2"><button class="key accent" id="st-gpx-follow" type="button">FOLLOW IT</button><button class="key ghost" id="st-gpx-remove" type="button">REMOVE</button></div>
+        <p class="dim">FOLLOW IT starts directions to the end of the track, along the track as recorded (no spoken turns). Outside a ride it starts a solo ride first.</p>
+      </div>
+    </div>
     <div class="panel form">
       <label>UNITS
         <div class="seg" id="st-units"><button data-u="mph" class="on">MPH / FT</button><button data-u="kmh">KM/H / M</button></div>
@@ -721,6 +734,7 @@
 <script src="js/nav.js"></script>
 <script src="js/route-core.js"></script>
 <script src="js/route-style.js"></script>
+<script src="js/gpx.js"></script>
 <script src="js/navicon.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/gauges.js"></script>

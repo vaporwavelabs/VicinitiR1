@@ -771,3 +771,4 @@ body:has(#sim-bar:not([hidden])) .chat,body:has(#sim-bar:not([hidden])) .chat-bt
 .ride-del:active{background:#2a1515}
 .ride-tag{font:900 11.5px/1 'Exo 2',sans-serif;font-style:normal;letter-spacing:.14em;color:#ff3b30;text-transform:uppercase}
 .ride-draft>.ride-item{box-shadow:inset 0 0 0 2px #e5322d!important}
+.st-gpx-pick{display:block;box-sizing:border-box;text-align:center;margin:10px 0}.st-gpx-name{margin:12px 0 8px;font:700 14px "Exo 2";letter-spacing:.06em}.st-gpx-name b{color:#b6d64a}

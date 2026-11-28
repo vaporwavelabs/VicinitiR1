@@ -622,6 +622,21 @@ settings. If the motorcycle router is down the usual one answers and the rider i
 
 Tests: `node --test tests/route-core.test.js` (18) and `node tests/route-style.js` (15).
 
+## GPX export and import, in Settings (beta, v138)
+
+Settings has a GPX section (`js/gpx.js`; reading and writing the file is `js/route-core.js`). No screen changed.
+
+- **EXPORT MY ROUTE**: the directions line (the one being followed, else the last one worked out).
+- **EXPORT MY RIDE TRACK**: where the rider went (the ride that is on, else the last solo ride).
+  Both go to the phone's share sheet where it takes files, else a download.
+- **IMPORT GPX**: one track kept on this phone (25 MB file at most, thinned to 4,000 points). **FOLLOW IT** starts
+  directions to its end (a solo ride first when no ride is on) and the line is the track exactly as recorded: no
+  router is asked, and off the line the rest of the track is shown from the nearest point. A recorded track has no
+  turns in it, so there are no spoken turns: the line, the distance left and the arrival. **REMOVE** deletes it.
+- Not yet: sharing an imported track with the riders of a group ride (each rider imports the file).
+
+Test: `node tests/gpx.js` (15).
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name
