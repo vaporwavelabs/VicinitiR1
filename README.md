@@ -375,6 +375,10 @@ the bike's own sensors or a native app. Test: `node tests/locate.js`.
   v135: the JOIN WITH CODE button and CREATE RIDE now ask before the server is touched (they used to join, or make the
   ride, first and ask afterwards).
   Test: `node tests/session.js`.
+- **Joining is always the rider's own act (v136).** The server only adds a rider through their own call (`join_ride`,
+  `join_public`, `answer_invite` going/maybe; the host of their own ride); nobody can add someone else. Opening an
+  invite link while signed in used to join at once; it now asks "Join “ride” with host?" first (`askJoin`).
+  Test: `node tests/session.js`.
 - **Positions after leaving.** A phone kept sending its position to a ride the rider had left, which the server refused
   (35 times in two hours). Leaving now takes the position down first, then marks the rider gone, and nothing is sent
   to a ride the rider has left.

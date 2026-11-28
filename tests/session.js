@@ -56,6 +56,15 @@ const RIDE2 = { id: '33333333-3333-4333-8333-333333333333', code: 'JOIN22', name
   dialogs.length = 0; const w0 = calls.leftWrites.length; await E(() => __V.joinCode('JOIN22')); await pg.waitForTimeout(2500);
   const s6 = await state();
   check('from the lobby of a ride that has not started: no question, the other ride opens, and the rider is NOT taken off the first one', dialogs.length === 0 && s6.ride === RIDE2.id && calls.leftWrites.length === w0, { s6, dialogs });
+  // 5. an invite link opened by a signed-in rider asks before joining
+  await E(() => { const S = __V.S; S.ride = null; S.startedAt = null; S.solo = false; });
+  await pg.route('**/rest/v1/rpc/ride_preview**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ name: 'Canyon Run', status: 'scheduled', host_name: 'Lee', riders: 3 }]) }));
+  dialogs.length = 0; ans(false); const jl = calls.join; await E(() => __V.askJoin('JOIN22')); await pg.waitForTimeout(1200);
+  const s7 = await state();
+  check('an invite link asks "Join “Canyon Run” with Lee?"; no joins nothing', dialogs.length === 1 && /^Join “Canyon Run” with Lee\?$/.test(dialogs[0]) && calls.join === jl && !s7.ride, { s7, dialogs });
+  ans(true); await E(() => __V.askJoin('JOIN22')); await pg.waitForTimeout(2500);
+  const s8 = await state();
+  check('…yes joins it', calls.join === jl + 1 && s8.ride === RIDE2.id, s8);
   check('no page errors', errs.length === 0, errs); await b.close();
   const ok = results.filter(Boolean).length; console.log(ok + '/' + results.length + ' passed'); process.exit(ok === results.length ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });
