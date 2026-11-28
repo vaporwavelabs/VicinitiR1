@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#000000">
 <!-- bot check at sign-in and sign-up (js/captcha.js): the PUBLIC Turnstile site key goes here; empty = off -->
-<meta name="app-version" content="v140">
+<meta name="app-version" content="v141">
 <meta name="turnstile-key" content="0x4AAAAAAGMuJHuNrb8w1Nfc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="css/ui2.css">
 <link rel="stylesheet" href="css/radial.css">
 <link rel="stylesheet" href="css/search.css">
+<link rel="stylesheet" href="css/simple.css">
 <link rel="stylesheet" href="css/flyer.css">
 <link rel="stylesheet" href="css/group.css">
 <link rel="stylesheet" href="css/layers.css">
@@ -527,6 +528,7 @@
         <div class="keys grid2">
           <button class="key" id="btn-riders">RIDERS</button>
           <button class="key" id="btn-rollcall">ROLL CALL</button>
+          <button class="key tog" id="mn-simple" type="button" aria-pressed="false" style="grid-column:span 2">SIMPLE VIEW</button>
           <button class="key" id="mn-settings" style="grid-column:span 2">SETTINGS</button>
         </div>
       </div>
@@ -642,6 +644,11 @@
       <p class="dim">Hold the map button (top of the round buttons on the map) and these 4 appear around it. Tap a theme here to add or take it away.</p>
       <div class="mv-picks" id="st-themes" role="group" aria-label="Map themes in the ring"></div>
     </div>
+    <div class="panel form" id="st-sv">
+      <h3 class="st-h">SIMPLE VIEW · BETA</h3>
+      <label class="check"><input id="st-simple" type="checkbox"> START EVERY RIDE IN SIMPLE VIEW</label>
+      <p class="dim">One clean view from behind and above, following close: the next turn, your speed and the limit, the blue line, and each rider with their gap in seconds. For group rides, solo rides and navigating. Also in the ride MENU. Tap the screen for FULL VIEW and SOS. It steps aside by itself for an SOS, a roll call and the trip card.</p>
+    </div>
     <div class="panel form" id="st-route">
       <h3 class="st-h">ROUTE STYLE · BETA</h3>
       <p class="dim">Which roads your directions pick. FASTEST is the usual route. WINDING and TWISTY look for curvier roads and take a little longer to work out; the route is given a twist score out of 200.</p>
@@ -743,6 +750,7 @@
 <script src="js/route-style.js"></script>
 <script src="js/gpx.js"></script>
 <script src="js/corridor.js"></script>
+<script src="js/simple-view.js"></script>
 <script src="js/navicon.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/gauges.js"></script>

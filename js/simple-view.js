@@ -1,0 +1,148 @@
+/* SIMPLE VIEW (beta): one view of the ride, from behind and above, following close. An option in the ride MENU (group ride,
+   solo ride, navigating) and in Settings (start every ride in it). It lies over the ride screen and shows what that screen
+   knows, with nothing changed underneath: your position, heading and speed, the next turn and the blue line of your
+   directions, the speed limit, and every rider (name, gap in seconds to the rider in front, orange when the app has them
+   falling behind). A tap brings up FULL VIEW and SOS. It steps aside by itself for anything that needs an answer: an
+   SOS, a roll call, the trip card with START.
+   The map is the app's own tiles (saved areas and strips work), drawn dark with nothing but roads, buildings and the line.
+   The look was worked out in proto/group-ride.html. */
+(function (w) {
+  'use strict';
+  const d = w.document, V = () => w.__V || {}, S = () => V().S || {};
+  const X = { on: false, map: null, mk: new Map(), disp: null, bearing: 0, raf: 0, navRt: null, tapT: 0 };
+  const KEY = 'simpleView', R = Math.PI / 180;
+  const pref = () => localStorage.getItem(KEY) === '1';
+  let root = null, el = {};
+
+  function build() {
+    if (root) return; root = d.createElement('div'); root.id = 'sv'; root.hidden = true;
+    root.innerHTML = '<div id="sv-map"></div><div id="sv-fade"></div>'
+      + '<div id="sv-hud"><svg id="sv-turn" viewBox="0 0 120 150" aria-hidden="true"><defs><linearGradient id="sv-tg" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>'
+      + '<g><path class="tn" d="M20 146V78c0-22 16-38 38-38h20V14l40 39-40 39V66H58c-8 0-12 5-12 12v68z" fill="url(#sv-tg)"/><path class="st" d="M47 146V52H22L60 8l38 44H73v94z" fill="url(#sv-tg)"/></g></svg>'
+      + '<div id="sv-next"><b id="sv-dist"></b><span id="sv-street"></span></div><div id="sv-spd"><b id="sv-speed">0</b><i id="sv-limit" hidden></i></div></div>'
+      + '<svg id="sv-me" viewBox="0 0 120 112" preserveAspectRatio="none" aria-label="You"><g></g></svg>'
+      + '<div id="sv-bar"><button id="sv-full" type="button">FULL VIEW</button><button id="sv-sos" type="button">SOS</button></div>'
+      + '<div id="sv-dock"><div id="sv-form"><u></u><span id="sv-form-t"></span><em id="sv-count"></em></div><div id="sv-gap"><span id="sv-gap-b"></span><div id="sv-gap-bar"><i></i><b id="sv-gap-dot"></b></div><span id="sv-gap-a"></span></div></div>';
+    d.body.appendChild(root);
+    ['map', 'turn', 'dist', 'street', 'spd', 'speed', 'limit', 'me', 'form', 'form-t', 'count', 'gap', 'gap-a', 'gap-b', 'gap-dot', 'full', 'sos'].forEach((k) => (el[k] = d.getElementById('sv-' + k)));
+    { const g = el.me.querySelector('g'), p0 = 'M60 14 L104 92 L60 74 L16 92 Z', NS = 'http://www.w3.org/2000/svg';   // the arrow, stacked so it has an edge
+      for (let i = 9; i >= 0; i--) { const p = d.createElementNS(NS, 'path'), v = Math.round(246 - i * 4.5), c = i === 0 ? '#ffffff' : 'rgb(' + v + ',' + v + ',' + v + ')'; p.setAttribute('d', p0); p.setAttribute('transform', 'translate(0,' + i * 1.5 + ')'); p.setAttribute('fill', c); p.setAttribute('stroke', c); p.setAttribute('stroke-width', 13); p.setAttribute('stroke-linejoin', 'round'); g.appendChild(p); } }
+    root.addEventListener('click', (e) => { if (e.target.closest('#sv-bar')) return; root.classList.add('tapped'); clearTimeout(X.tapT); X.tapT = setTimeout(() => root.classList.remove('tapped'), 4500); });
+    el.full.onclick = () => X.set(false);
+    el.sos.onclick = () => { X.set(false); const b = d.getElementById('btn-sos'); if (b) b.click(); };
+  }
+
+  /* ---- the map: dark, roads, buildings, the line ---- */
+  const PXM = (lat) => 1 / (78271.517 * Math.cos(lat * R) / Math.pow(2, 22));
+  function style(lat) {
+    const pm = !!(localStorage.getItem('pmtiles') || '').trim(), k = PXM(lat), W = (m) => ['interpolate', ['exponential', 2], ['zoom'], 10, m * k / 4096, 22, m * k];
+    const roads = pm ? 'roads' : 'transportation', cls = pm ? 'kind' : 'class';
+    const BIG = pm ? ['highway', 'major_road'] : ['motorway', 'trunk', 'primary'], MID = pm ? ['medium_road'] : ['secondary', 'tertiary'], SMALL = pm ? ['minor_road'] : ['minor', 'service', 'residential', 'unclassified', 'living_street', 'road'];
+    const rd = (id, set, color, m) => ({ id, type: 'line', source: 't', 'source-layer': roads, filter: ['in', ['get', cls], ['literal', set]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': W(m) } });
+    const ln = (id, color, m, extra) => ({ id, type: 'line', source: 'r', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: Object.assign({ 'line-color': color, 'line-width': W(m) }, extra) });
+    return { version: 8, glyphs: undefined,
+      sources: { t: { type: 'vector', tiles: ['vici://{z}/{x}/{y}'], minzoom: 0, maxzoom: 14 }, r: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } },
+      light: { anchor: 'viewport', position: [1.5, 200, 84], color: '#e6ebff', intensity: 0.62 },
+      layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#111318' } },
+        rd('k-s', SMALL, '#343843', 10.4), rd('k-m', MID, '#3e424f', 14.4), rd('k-b', BIG, '#454a58', 19.4),
+        rd('t-s', SMALL, '#0e0f13', 9), rd('t-m', MID, '#0c0d10', 13), rd('t-b', BIG, '#0c0d10', 18),
+        ln('glow', '#1e90ff', 9, { 'line-blur': W(5), 'line-opacity': 0.55 }), ln('route', '#2b9bff', 3.9), ln('core', '#62b8ff', 1.6, { 'line-blur': W(1.2), 'line-opacity': 0.7 }),
+        { id: 'bld', type: 'fill-extrusion', source: 't', 'source-layer': pm ? 'buildings' : 'building', minzoom: 13, paint: { 'fill-extrusion-color': '#4a5064', 'fill-extrusion-height': ['coalesce', ['get', pm ? 'height' : 'render_height'], 6], 'fill-extrusion-vertical-gradient': true } }] };
+  }
+  function mapUp(me) {
+    if (X.map || !w.maplibregl) return;
+    const s = style(me.lat); delete s.glyphs;
+    X.map = new w.maplibregl.Map({ container: el.map, interactive: false, attributionControl: false, fadeDuration: 0, maxPitch: 78, pitch: 66, zoom: 18.95, center: [me.lng, me.lat], bearing: X.bearing, style: s });
+    X.navRt = null;
+  }
+  function mapDown() { X.mk.forEach((m) => m.mk.remove()); X.mk.clear(); if (X.map) { try { X.map.remove(); } catch (_) {} X.map = null; } X.disp = null; }
+
+  /* ---- what to show ---- */
+  const FAR = { at_risk: 1, lost: 1, missing: 1, distress: 1, critical: 1 };
+  const set = (n, v) => { if (n.textContent !== v) n.textContent = v; };
+  const imp = () => S().units !== 'kmh';
+  function fmt(m) {
+    if (!imp()) return m >= 1000 ? (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km' : (m >= 100 ? Math.round(m / 10) * 10 : Math.max(10, Math.round(m / 5) * 5)) + ' m';
+    const ft = m * 3.28084; return ft < 1000 ? Math.max(50, Math.round(ft / 50) * 50) + ' ft' : (m / 1609.344).toFixed(m < 16093 ? 1 : 0) + ' mi';
+  }
+  const wants = () => { const s = S(), scr = d.querySelector('.screen.active'); return X.on && !!(s.ride || s.solo) && !!s.startedAt && !!s.me && s.me.lat != null && scr && scr.dataset.screen === 'ride' && !s.sos && !s.rollcall && !d.body.classList.contains('sr-sumon'); };
+  function riders(s, me, h) {   // everyone else, ordered front to back along the way you are heading, with the gap to the rider in front
+    const out = [], lead = (() => { try { return V().leaderId && V().leaderId(); } catch (_) { return null; } })(), sin = Math.sin(h * R), cos = Math.cos(h * R), mx = 111320 * Math.cos(me.lat * R);
+    const add = (id, p, m) => { const dx = (p.lng - me.lng) * mx, dy = (p.lat - me.lat) * 110540; out.push({ id, p, m, along: dx * sin + dy * cos, me: id === (s.user && s.user.id) }); };
+    add(s.user && s.user.id, me, s.members && s.user ? s.members.get(s.user.id) : null);
+    if (s.members && !s.solo) s.members.forEach((m, id) => { if (id === (s.user && s.user.id) || m.status === 'left' || m.role === 'spectator') return; const p = s.positions && s.positions.get(id); if (p && p.lat != null) add(id, p, m); });
+    out.sort((a, b) => b.along - a.along);
+    out.forEach((r, i) => { r.lead = r.id === lead; const f = out[i - 1]; if (!f) { r.gap = null; return; } const v = r.me ? (me.speed || 0) : (r.p.speed_mph != null ? r.p.speed_mph * 0.44704 : (r.p.speed || 0)); r.dist = f.along - r.along; r.gap = r.dist / Math.max(4, v || me.speed || 0); });
+    return out;
+  }
+  const gapText = (r) => (r.gap == null ? '' : r.gap < 9.95 ? r.gap.toFixed(1) + 's' : fmt(r.dist));
+  const name = (id) => { try { return V().nameOf(id); } catch (_) { return 'Rider'; } };
+
+  let last = 0, hudT = 0;
+  function frame(now) {
+    X.raf = 0; const show = wants();
+    if (show === root.hidden) { root.hidden = !show; if (!show) mapDown(); }
+    if (!X.on) return; X.raf = requestAnimationFrame(frame); if (!show) return;
+    const s = S(), me = s.me, dt = Math.min(0.1, (now - last) / 1000) || 0.016; last = now;
+    if (!X.disp) { X.disp = { lat: me.lat, lng: me.lng }; if (me.heading != null && isFinite(me.heading)) X.bearing = me.heading; }
+    mapUp(me); if (!X.map) return;
+    const k = Math.min(1, dt * 2.6); X.disp.lat += (me.lat - X.disp.lat) * k; X.disp.lng += (me.lng - X.disp.lng) * k;
+    const h = me.heading != null && isFinite(me.heading) && (me.speed || 0) > 1.2 ? me.heading : (X.head == null ? X.bearing : X.head); X.head = h;
+    X.bearing += ((((h - X.bearing) % 360) + 540) % 360 - 180) * Math.min(1, dt * 3);
+    const H = root.clientHeight || w.innerHeight, Wd = root.clientWidth || w.innerWidth;
+    X.map.jumpTo({ center: [X.disp.lng, X.disp.lat], bearing: X.bearing, pitch: 66, zoom: H > Wd ? 18.95 : 18.7, padding: { top: H * 0.23, bottom: 0, left: 0, right: 0 } });
+    el.me.style.transform = 'translate(-50%,-50%) rotate(' + ((((h - X.bearing) % 360) + 540) % 360 - 180).toFixed(1) + 'deg)';
+    // the blue line: the directions being followed
+    const rt = s.nav && s.nav.rt && s.nav.rt.geometry ? s.nav.rt : null;
+    if (rt !== X.navRt && X.map.getSource('r')) { X.navRt = rt; X.map.getSource('r').setData({ type: 'FeatureCollection', features: rt ? [{ type: 'Feature', properties: {}, geometry: rt.geometry }] : [] }); }
+    // riders
+    const list = riders(s, me, h), seen = new Set();
+    list.forEach((r) => { if (r.me) return; seen.add(r.id); let m = X.mk.get(r.id);
+      if (!m) { const e = d.createElement('div'); e.className = 'sv-rd'; e.innerHTML = '<u></u><span><b></b><i></i></span>'; m = { e, nm: e.querySelector('b'), gp: e.querySelector('i'), lat: r.p.lat, lng: r.p.lng, mk: new w.maplibregl.Marker({ element: e }).setLngLat([r.p.lng, r.p.lat]).addTo(X.map) }; X.mk.set(r.id, m); }
+      m.lat += (r.p.lat - m.lat) * k; m.lng += (r.p.lng - m.lng) * k; m.mk.setLngLat([m.lng, m.lat]);
+      const far = !!(r.m && FAR[r.m.status]), old = r.p.recorded_at ? Date.now() - new Date(r.p.recorded_at).getTime() > 60000 : false;
+      m.e.className = 'sv-rd' + (r.lead ? ' lead' : '') + (far ? ' far' : '') + (old ? ' old' : '');
+      set(m.nm, name(r.id)); set(m.gp, r.lead && r.gap == null ? 'lead' : gapText(r)); });
+    X.mk.forEach((m, id) => { if (!seen.has(id)) { m.mk.remove(); X.mk.delete(id); } });
+    if (now - hudT > 250) { hudT = now; hud(s, me, list); }
+  }
+  function hud(s, me, list) {
+    const I = s.navInfo, st = I && I.step, T = s.target;
+    if (T && I && st) {
+      const mod = st.mod || '', arrive = st.type === 'arrive';
+      el.turn.hidden = false; el.turn.classList.toggle('left', /left/.test(mod) || (mod === 'uturn')); el.turn.classList.toggle('straight', arrive || !/left|right|uturn/.test(mod));
+      set(el.dist, fmt(arrive ? I.remaining : I.toNext)); set(el.street, arrive ? (T.label || 'Destination') : (st.name || (T.label || '')));
+    } else { el.turn.hidden = true; set(el.dist, fmt(s.trip || 0)); set(el.street, s.solo ? 'Just Ride' : (s.ride && s.ride.name) || ''); }
+    el.street.classList.toggle('long', el.street.textContent.length > 11);   // a long street name gets smaller type instead of being cut
+    const sp = Math.round((me.speed || 0) * (imp() ? 2.23694 : 3.6)), L = w.Limit && w.Limit.now, lim = L ? (imp() ? L.m : L.k) : null;
+    set(el.speed, String(sp)); el.limit.hidden = !lim; if (lim) set(el.limit, String(Math.round(lim))); el.spd.classList.toggle('over', !!lim && sp > Math.round(lim));
+    const others = list.filter((r) => !r.me), i = list.findIndex((r) => r.me), ahead = list[i - 1], behind = list[i + 1], mine = list[i];
+    set(el.count, others.length ? (others.length + 1) + ' RIDERS' : '');
+    const myM = mine && mine.m, out = others.find((r) => r.m && FAR[r.m.status]), meOut = !!(myM && FAR[myM.status]);
+    el.form.classList.toggle('warn', meOut || !!out);
+    set(el['form-t'], s.solo ? 'SOLO RIDE' : !others.length ? 'WAITING FOR RIDERS’ POSITIONS' : meOut ? 'CLOSE THE GAP' : out ? name(out.id).toUpperCase() + ' IS FALLING BACK' : 'IN FORMATION');
+    el.gap.hidden = !(ahead || behind);
+    if (ahead || behind) {
+      set(el['gap-a'], ahead ? name(ahead.id) + ' ' + gapText(mine) : 'FRONT'); set(el['gap-b'], behind ? name(behind.id) + ' ' + gapText(behind) : 'LAST');
+      const ga = ahead ? mine.gap : null, gb = behind ? behind.gap : null;
+      el['gap-dot'].style.left = (100 * (ga == null ? 0.94 : gb == null ? 0.06 : Math.max(0.06, Math.min(0.94, gb / (ga + gb || 1))))).toFixed(1) + '%';
+    }
+  }
+
+  /* ---- on and off ---- */
+  X.set = (on, quiet) => {
+    build(); X.on = !!on; paint();
+    if (X.on) { if (!X.raf) X.raf = requestAnimationFrame(frame); if (!quiet && !wants()) { try { V().toast && V().toast('SIMPLE VIEW is on. It shows while you ride.', 3000); } catch (_) {} } }
+    else { root.hidden = true; root.classList.remove('tapped'); mapDown(); }
+  };
+  function paint() { const b = d.getElementById('mn-simple'); if (b) { b.classList.toggle('on', X.on); b.setAttribute('aria-pressed', X.on ? 'true' : 'false'); } const c = d.getElementById('st-simple'); if (c) c.checked = pref(); }
+  function wire() {
+    const b = d.getElementById('mn-simple'); if (b) b.onclick = () => { try { V().menu && V().menu(false); } catch (_) {} X.set(!X.on); };
+    const c = d.getElementById('st-simple'); if (c) c.onchange = () => { localStorage.setItem(KEY, c.checked ? '1' : '0'); X.set(c.checked, true); };
+    paint(); if (pref()) X.set(true, true);
+    // a new ride starts in it when the setting is on (FULL VIEW only lasts for the ride it was tapped in)
+    let was = false; setInterval(() => { const s = S(), riding = !!((s.ride || s.solo) && s.startedAt); if (riding && !was && pref() && !X.on) X.set(true, true); was = riding; }, 1500);
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', wire); else wire();
+  w.SimpleView = X;
+})(window);

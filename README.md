@@ -682,6 +682,25 @@ in front (orange at 3 s or more). Bottom: IN FORMATION / who is falling back, an
 behind and the rider ahead. It draws with the app's map engine (`vendor/maplibre-gl.js`) from shapes made in
 `proto/group-ride.js`, so the real map and real riders can be put behind the same view later.
 
+## SIMPLE VIEW in the ride (beta, v141)
+
+The prototype's one view is now an option in the app: MENU → SIMPLE VIEW during a group ride, a solo ride or while
+navigating, and Settings → START EVERY RIDE IN SIMPLE VIEW (`js/simple-view.js`, `css/simple.css`). It lies over the
+ride screen and reads what that screen knows; nothing underneath is changed.
+
+- Top: the next turn, how far, the street (the trip distance and the ride's name when not navigating); your speed,
+  and the road's limit under it when known, red when you are over.
+- Road: its own dark map from the app's tiles (saved areas and strips work), your directions as the blue line, you as
+  the white arrow, each rider with a position as a dot with their name and the gap in seconds to the rider in front
+  (distance beyond 10 s). The leader is marked; a rider the app has falling behind is orange; one not heard from for
+  a minute is dimmed.
+- Bottom: IN FORMATION, or who is falling back, and your spacing between the rider behind and the rider ahead.
+- A tap brings up FULL VIEW and SOS. It steps aside by itself for an SOS, a roll call and the trip card with START.
+- Gaps are measured along the way you are heading, so on a tight bend they are approximate. The extra map is only
+  alive while the view is showing.
+
+Test: `node tests/simple-view.js` (16).
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name
