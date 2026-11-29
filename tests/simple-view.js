@@ -42,11 +42,18 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   await E(() => { __V.S.units = 'mph'; });
 
   // it steps aside for what needs an answer
-  await E(() => { __V.S.rollcall = { user_id: 'nora' }; }); await pg.waitForTimeout(500); const y1 = await look();
-  await E(() => { __V.S.rollcall = null; }); await pg.waitForTimeout(500); const y2 = await look();
-  check('a roll call takes it off the screen, and it comes back afterwards', !y1.shown && y2.shown && y2.riders.length === 3, { during: y1.shown, after: y2.shown });
+  // roll call: the app's roll call screen, shown as a sheet in this view
+  await E(() => { __V.S.ride.meeting_lat = 32.64; __V.S.ride.meeting_lng = -116.97; __V.S.ride.checkin_radius_ft = 150; __V.S.rollcall = { user_id: 'nora' }; __V.go('rollcall'); __V.renderRollcall(); }); await pg.waitForTimeout(1600);
+  const rc = await E(() => { const q = (s) => document.querySelector(s); return { shown: !q('#sv').hidden, sheet: !q('#sv-rc').hidden, count: q('#sv-rc-count').textContent, app: q('#rc-count').textContent, sub: q('#sv-rc-sub').textContent, rows: [...document.querySelectorAll('#sv-rc-list .sv-rc-row')].map((r) => (r.classList.contains('in') ? '+' : '-') + r.querySelector('b').textContent + ':' + r.querySelector('i').textContent), hud: getComputedStyle(q('#sv-hud')).display, keys: [...document.querySelectorAll('#sv-rc-keys button')].filter((x) => !x.hidden).map((x) => x.textContent) }; });
+  check('a roll call shows in this view as a sheet over the map: the app’s own count, who is HERE and how far the others are', rc.shown && rc.sheet && rc.count === rc.app && rc.count === '3/4' && rc.rows.length === 4 && rc.rows.filter((r) => /^\+.*:HERE$/.test(r)).length === 3 && /^-Ivo:\d+ ft$/.test(rc.rows[0]) && rc.hud === 'none' && /Called by Nora/.test(rc.sub), rc);
+  check('…with I’M HERE and BACK (CALL ROLL only for the leader)', rc.keys.join() === 'I’M HERE,BACK', rc.keys);
+  await E(() => document.getElementById('sv-rc-here').click()); await pg.waitForTimeout(1200);
+  const rc2 = await E(() => ({ here: document.getElementById('sv-rc-here').hidden, mine: __V.S.responses.has(__V.S.user.id) }));
+  check('I’M HERE answers the roll call (the app’s own answer) and the button goes', rc2.here && rc2.mine, rc2);
+  await E(() => document.getElementById('sv-rc-back').click()); await pg.waitForTimeout(900); const y2 = await look();
+  check('BACK returns to the ride in this view', y2.shown && y2.riders.length === 3 && (await E(() => document.getElementById('sv-rc').hidden && document.querySelector('.screen.active').dataset.screen === 'ride')), { shown: y2.shown });
   await E(() => document.body.classList.add('sr-sumon')); await pg.waitForTimeout(400); const y3 = await look(); await E(() => document.body.classList.remove('sr-sumon')); await pg.waitForTimeout(400);
-  check('…and so does the trip card (START must be reachable)', !y3.shown && (await look()).shown);
+  check('the trip card takes it off the screen and it comes back afterwards (START must be reachable)', !y3.shown && (await look()).shown);
 
   // + and −
   const cam = () => E(() => { const m = SimpleView.map, c = m.getCenter(), me = __V.S.me, r = document.getElementById('sv-me').getBoundingClientRect(), p = m.project([me.lng, me.lat]); return { z: +m.getZoom().toFixed(2), off: Math.round(Math.hypot((c.lng - me.lng) * 93000, (c.lat - me.lat) * 110540)), arrow: [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)], meAt: [Math.round(p.x), Math.round(p.y)], bar: document.getElementById('sv').classList.contains('tapped'), inOff: document.getElementById('sv-zin').disabled, outOff: document.getElementById('sv-zout').disabled, saved: localStorage.getItem('simpleViewZoom') }; });

@@ -16,11 +16,22 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
     bar: vis(q('#sv-sim')), btns: [...document.querySelectorAll('#sv-sim button')].filter((x) => !x.hidden).map((x) => x.textContent), route: SimpleView.map && SimpleView.map.getSource('r') ? (SimpleView.map.getSource('r')._data.features || []).length : null, speed: q('#sv-speed').textContent, gaps: [...document.querySelectorAll('#sv .sv-rd i')].map((x) => x.textContent), ahead: q('#sv-gap-a').textContent, behind: q('#sv-gap-b').textContent, scr: q('.screen.active').dataset.screen }; });
   const a = await look();
   check('the practice run opens in SIMPLE VIEW with its simulated riders on the map and the leader marked', a.shown && a.sim && a.phase === 'rollcall' && a.riders >= 8 && a.lead === 1 && a.count === '12 RIDERS', { riders: a.riders, lead: a.lead, count: a.count });
-  check('while they gather it says so, and the SIM controls offer RIDE, the speed and the way out', a.form === 'RIDERS ARE ARRIVING · TAP RIDE' && a.bar && a.btns.join() === 'RIDE,×1,✕', { form: a.form, btns: a.btns });
+  check('while they gather it says so, and the SIM controls offer ROLL CALL, RIDE, the speed and the way out', a.form === 'RIDERS ARE ARRIVING · TAP RIDE' && a.bar && a.btns.join() === 'ROLL CALL,RIDE,×1,✕', { form: a.form, btns: a.btns });
   check('the ride’s planned route is the blue line', a.route === 1, a.route);
-  await E(() => document.querySelector('#sv-sim [data-k="ride"]').click()); await pg.waitForTimeout(600);
+  // roll call in the practice run
+  await E(() => document.querySelector('#sv-sim [data-k="rc"]').click()); await pg.waitForTimeout(1800);
+  const rcl = () => E(() => { const q = (s) => document.querySelector(s), rows = [...document.querySelectorAll('#sv-rc-list .sv-rc-row')]; return { sheet: !q('#sv-rc').hidden, shown: !q('#sv').hidden, count: q('#sv-rc-count').textContent, rows: rows.length, here: rows.filter((r) => r.classList.contains('in')).length, away: rows.filter((r) => !r.classList.contains('in')).map((r) => r.querySelector('i').textContent), keys: [...document.querySelectorAll('#sv-rc-keys button')].filter((x) => !x.hidden).map((x) => x.textContent), simbar: getComputedStyle(q('#sv-sim')).display, scr: q('.screen.active').dataset.screen }; });
+  const c1 = await rcl();
+  check('ROLL CALL opens the roll call sheet in this view: all 12 riders, a count, and the map still behind it', c1.sheet && c1.shown && c1.rows === 12 && /^\d+\/12$/.test(c1.count) && +c1.count.split('/')[0] === c1.here && c1.simbar === 'none', c1);
+  check('…with START RIDE and BACK on it (and I’M HERE until you are counted)', /START RIDE,BACK$/.test(c1.keys.join()), c1.keys);
+  await E(() => { const x = document.querySelector('#sim-bar [data-sim="speed"]'); x.click(); }); await pg.waitForFunction(() => /^12\/12$/.test(document.getElementById('sv-rc-count').textContent), null, { timeout: 30000 }).catch(() => {});
+  const c2 = await rcl(); await E(() => { const x = document.querySelector('#sim-bar [data-sim="speed"]'); x.click(); x.click(); });   // back to ×1
+  check('the count climbs as the simulated riders roll in, to 12/12 in green', c2.count === '12/12' && c2.here === 12 && (await E(() => document.getElementById('sv-rc').classList.contains('all'))), { from: c1.count, to: c2.count });
+  if (process.argv[3]) await pg.screenshot({ path: process.argv[3] });
+  await E(() => document.getElementById('sv-rc-ride').click()); await pg.waitForTimeout(600);
+
   const cd = await look();
-  check('RIDE starts the roll-out; the 3-2-1 is shown on the full screen, so the view steps aside for it', !cd.shown && (await E(() => !!__V.S.launch.cdAt || __V.S.ride.status === 'live')), { shown: cd.shown });
+  check('START RIDE on the sheet starts the roll-out; the 3-2-1 is shown on the full screen, so the view steps aside for it', !cd.shown && (await E(() => !!__V.S.launch.cdAt || __V.S.ride.status === 'live')), { shown: cd.shown });
   await pg.waitForFunction(() => __V.S.sim && __V.S.sim.phase === 'ride' && !__V.S.launch.cdAt, null, { timeout: 30000 }).catch(() => {});
   await pg.waitForTimeout(1500); await E(() => { const x = document.querySelector('#sv-sim [data-k="speed"]'); x.click(); }); await pg.waitForTimeout(6000);
   const r = await look();

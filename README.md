@@ -705,9 +705,23 @@ ride screen and reads what that screen knows; nothing underneath is changed.
   the ride being set up (its meet spot, stops, end, radius, as leader or follower, 10 simulated riders, nothing saved or
   sent) in this view. The SIM controls are on the view (RIDE, then PIT STOP, FINISH, the speed, ✕); the 3-2-1 at
   roll-out is shown on the full screen. The ride's planned route is the blue line when you are following the leader.
-  The view goes away with the run unless the setting is on. Test: `node tests/simple-sim.js` (9).
+  The view goes away with the run unless the setting is on. Test: `node tests/simple-sim.js` (12).
 
-Test: `node tests/simple-view.js` (20).
+- **Roll call in it (v144).** The app's roll call (MENU → ROLL CALL, a leader's call, or ROLL CALL on a practice
+  run's SIM bar) shows as a sheet over the map: the count, each rider HERE or how far away, I'M HERE, CALL ROLL for
+  the leader, START RIDE in a practice run, BACK. It is filled from the app's own roll call list and presses the
+  app's own buttons, so the two can never disagree. The view no longer steps aside for a roll call.
+
+Test: `node tests/simple-view.js` (23).
+
+## Simulated riders and test rides in the R1 database (2026-11-29)
+
+Five accounts that are not people, for testing: Maya, Diego, Priya, Kenji and Zoe, each named "(sim)", with addresses
+at `r1-test.invalid` and passwords nobody knows (they cannot be logged into). They follow the owner's account, so a
+ride the owner creates with TELL FOLLOWERS on invites all five. They never answer, move or ride by themselves: their
+answers and positions are whatever was written for them. Two scheduled rides were made with them: "Sunday Canyon Run
+(test)" (the owner leads) and "Coast Cruise (test)" (Maya (sim) leads, the owner rides), both meeting in downtown
+San Diego. Removing them is a delete, so it needs the owner's say.
 
 ## Deploy
 

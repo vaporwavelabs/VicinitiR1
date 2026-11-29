@@ -59,3 +59,25 @@
 #sv-sim button{min-height:44px;padding:0 14px;border:0;border-radius:14px;font-weight:800;font-size:12.5px;font-family:inherit;letter-spacing:.08em;color:#fff;background:rgba(40,43,52,.92);box-shadow:0 4px 14px rgba(0,0,0,.55);touch-action:manipulation}
 #sv-sim button[hidden]{display:none}
 #sv-sim button[data-k="ride"]{background:#2fb24f}
+/* ROLL CALL in this view: a sheet over the map. The turn, the speed, the bottom lines and the SIM bar make way for it. */
+#sv.rc #sv-hud,#sv.rc #sv-dock,#sv.rc #sv-sim{display:none}
+#sv.rc #sv-me{top:37%}
+#sv-rc{position:absolute;left:0;right:0;bottom:0;max-height:53vh;display:flex;flex-direction:column;padding:16px 5vw calc(env(safe-area-inset-bottom,0px) + 14px);background:rgba(10,11,14,.93);border-radius:26px 26px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.7)}
+#sv-rc[hidden]{display:none}
+#sv-rc-head{display:grid;grid-template-columns:1fr auto;align-items:end;column-gap:12px;padding-bottom:10px}
+#sv-rc-head span{font-weight:800;font-size:13.5px;letter-spacing:.16em;color:#9a9da8}
+#sv-rc-head b{grid-row:span 2;font-weight:700;font-size:44px;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#sv-rc.all #sv-rc-head b{color:#39e75f}
+#sv-rc-head em{font-style:normal;font-weight:600;font-size:14.5px;color:#6d7079;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sv-rc-list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 0 12px}
+.sv-rc-row{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:10px;padding:10px 12px;border-radius:14px;background:#1b1d24;min-width:0}
+.sv-rc-row u{grid-row:span 2;width:14px;height:14px;border-radius:50%;background:#4a4d57}
+.sv-rc-row b{font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-rc-row i{font-style:normal;font-weight:600;font-size:12.5px;letter-spacing:.04em;color:#8a8d98;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-rc-row.in u{background:#39e75f;box-shadow:0 0 10px rgba(57,231,95,.8)}
+.sv-rc-row.in i{color:#39e75f}
+#sv-rc-keys{display:flex;gap:10px;flex-wrap:wrap}
+#sv-rc-keys button{flex:1 1 30%;min-height:54px;padding:0 12px;border:0;border-radius:16px;font-weight:800;font-size:14px;font-family:inherit;letter-spacing:.09em;color:#fff;background:#2a2d36;touch-action:manipulation}
+#sv-rc-keys button[hidden]{display:none}
+#sv-rc-keys #sv-rc-here,#sv-rc-keys #sv-rc-ride{background:#2fb24f}
+#sv-rc-keys #sv-rc-back{background:transparent;box-shadow:inset 0 0 0 2px #3a3d47;color:#c9cbd3}

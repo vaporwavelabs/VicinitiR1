@@ -22,20 +22,28 @@
       + '<div id="sv-next"><b id="sv-dist"></b><span id="sv-street"></span></div><div id="sv-spd"><b id="sv-speed">0</b><i id="sv-limit" hidden></i></div></div>'
       + '<svg id="sv-me" viewBox="0 0 120 112" preserveAspectRatio="none" aria-label="You"><g></g></svg>'
       + '<div id="sv-zoom"><button id="sv-zin" type="button" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button><button id="sv-zout" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button></div>'
-      + '<div id="sv-sim" hidden><b>SIM</b><button type="button" data-k="ride">RIDE</button><button type="button" data-k="pit">PIT STOP</button><button type="button" data-k="end">FINISH</button><button type="button" data-k="speed">×1</button><button type="button" data-k="exit" aria-label="Exit simulation">✕</button></div>'
+      + '<div id="sv-rc" hidden><div id="sv-rc-head"><span>ROLL CALL</span><b id="sv-rc-count">0/0</b><em id="sv-rc-sub"></em></div><div id="sv-rc-list"></div>'
+      + '<div id="sv-rc-keys"><button type="button" id="sv-rc-here">I’M HERE</button><button type="button" id="sv-rc-call">CALL ROLL</button><button type="button" id="sv-rc-ride">START RIDE</button><button type="button" id="sv-rc-back">BACK</button></div></div>'
+      + '<div id="sv-sim" hidden><b>SIM</b><button type="button" data-k="rc">ROLL CALL</button><button type="button" data-k="ride">RIDE</button><button type="button" data-k="pit">PIT STOP</button><button type="button" data-k="end">FINISH</button><button type="button" data-k="speed">×1</button><button type="button" data-k="exit" aria-label="Exit simulation">✕</button></div>'
       + '<div id="sv-bar"><button id="sv-full" type="button">FULL VIEW</button><button id="sv-sos" type="button">SOS</button></div>'
       + '<div id="sv-dock"><div id="sv-form"><u></u><span id="sv-form-t"></span><em id="sv-count"></em></div><div id="sv-gap"><span id="sv-gap-b"></span><div id="sv-gap-bar"><i></i><b id="sv-gap-dot"></b></div><span id="sv-gap-a"></span></div></div>';
     d.body.appendChild(root);
-    ['map', 'turn', 'dist', 'street', 'spd', 'speed', 'limit', 'me', 'form', 'form-t', 'count', 'gap', 'gap-a', 'gap-b', 'gap-dot', 'full', 'sos', 'zin', 'zout', 'sim'].forEach((k) => (el[k] = d.getElementById('sv-' + k)));
+    ['map', 'turn', 'dist', 'street', 'spd', 'speed', 'limit', 'me', 'form', 'form-t', 'count', 'gap', 'gap-a', 'gap-b', 'gap-dot', 'full', 'sos', 'zin', 'zout', 'sim', 'rc', 'rc-count', 'rc-sub', 'rc-list', 'rc-here', 'rc-call', 'rc-ride', 'rc-back'].forEach((k) => (el[k] = d.getElementById('sv-' + k)));
     { const g = el.me.querySelector('g'), p0 = 'M60 14 L104 92 L60 74 L16 92 Z', NS = 'http://www.w3.org/2000/svg';   // the arrow, stacked so it has an edge
       for (let i = 9; i >= 0; i--) { const p = d.createElementNS(NS, 'path'), v = Math.round(246 - i * 4.5), c = i === 0 ? '#ffffff' : 'rgb(' + v + ',' + v + ',' + v + ')'; p.setAttribute('d', p0); p.setAttribute('transform', 'translate(0,' + i * 1.5 + ')'); p.setAttribute('fill', c); p.setAttribute('stroke', c); p.setAttribute('stroke-width', 13); p.setAttribute('stroke-linejoin', 'round'); g.appendChild(p); } }
-    root.addEventListener('click', (e) => { if (e.target.closest('#sv-bar, #sv-zoom, #sv-sim')) return; root.classList.add('tapped'); clearTimeout(X.tapT); X.tapT = setTimeout(() => root.classList.remove('tapped'), 4500); });
+    root.addEventListener('click', (e) => { if (e.target.closest('#sv-bar, #sv-zoom, #sv-sim, #sv-rc')) return; root.classList.add('tapped'); clearTimeout(X.tapT); X.tapT = setTimeout(() => root.classList.remove('tapped'), 4500); });
     // + and −: a wider or closer look. Only the height of the camera changes: you stay where you are on the screen, followed.
     X.adj = Math.max(ZMIN, Math.min(ZMAX, parseFloat(localStorage.getItem(ZKEY)) || 0));
     X.zoomBy = (n) => { X.adj = Math.max(ZMIN, Math.min(ZMAX, Math.round((X.adj + n * ZSTEP) * 2) / 2)); try { localStorage.setItem(ZKEY, String(X.adj)); } catch (_) {} zoomPaint(); };
     el.zin.onclick = () => X.zoomBy(1); el.zout.onclick = () => X.zoomBy(-1); zoomPaint();
     // a practice run's own controls (ROLL CALL lives on the full screen), passed on to the app's SIM bar under this view
-    el.sim.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const t = d.querySelector('#sim-bar [data-sim="' + b.dataset.k + '"]'); if (t) t.click(); });
+    // ROLL CALL in this view: who is here, on a sheet over the map. It is the app's own roll call (same count, same
+    // buttons underneath), opened from the menu, by a leader's call, or from a practice run's SIM bar.
+    const tap = (id) => { const t = d.getElementById(id); if (t) t.click(); };
+    el['rc-here'].onclick = () => tap('btn-here'); el['rc-call'].onclick = () => tap('btn-rc-call');
+    el['rc-ride'].onclick = () => { X.rc = false; const t = d.querySelector('#sim-bar [data-sim="ride"]'); if (t) t.click(); };
+    el['rc-back'].onclick = () => { X.rc = false; if (screen() === 'rollcall') tap('btn-rc-back'); };
+    el.sim.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k === 'rc') { X.rc = true; return; } const t = d.querySelector('#sim-bar [data-sim="' + b.dataset.k + '"]'); if (t) t.click(); });
     el.full.onclick = () => X.set(false);
     el.sos.onclick = () => { X.set(false); const b = d.getElementById('btn-sos'); if (b) b.click(); };
   }
@@ -75,7 +83,9 @@
     if (!imp()) return m >= 1000 ? (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km' : (m >= 100 ? Math.round(m / 10) * 10 : Math.max(10, Math.round(m / 5) * 5)) + ' m';
     const ft = m * 3.28084; return ft < 1000 ? Math.max(50, Math.round(ft / 50) * 50) + ' ft' : (m / 1609.344).toFixed(m < 16093 ? 1 : 0) + ' mi';
   }
-  const wants = () => { const s = S(), scr = d.querySelector('.screen.active'); return X.on && !!(s.ride || s.solo) && !!s.startedAt && !!s.me && s.me.lat != null && scr && scr.dataset.screen === 'ride' && !s.sos && !s.rollcall && !(s.launch && s.launch.cdAt) && !d.body.classList.contains('sr-sumon'); };   // (the 3-2-1 at roll-out is the full screen's)
+  const screen = () => { const a = d.querySelector('.screen.active'); return a ? a.dataset.screen : ''; };
+  // on the ride screen while riding, and on the app's roll call screen (before or during a ride)
+  const wants = () => { const s = S(), scr = screen(); return X.on && !!s.me && s.me.lat != null && ((scr === 'ride' && !!(s.ride || s.solo) && !!s.startedAt) || (scr === 'rollcall' && !!s.ride && !s.solo)) && !s.sos && !(s.launch && s.launch.cdAt) && !d.body.classList.contains('sr-sumon'); };   // (the 3-2-1 at roll-out is the full screen's)
   function riders(s, me, h) {   // everyone else, ordered front to back along the way you are heading, with the gap to the rider in front
     const out = [], lead = (() => { try { return V().leaderId && V().leaderId(); } catch (_) { return null; } })(), sin = Math.sin(h * R), cos = Math.cos(h * R), mx = 111320 * Math.cos(me.lat * R);
     const add = (id, p, m) => { const dx = (p.lng - me.lng) * mx, dy = (p.lat - me.lat) * 110540; out.push({ id, p, m, along: dx * sin + dy * cos, me: id === (s.user && s.user.id) }); };
@@ -117,7 +127,7 @@
       m.e.className = 'sv-rd' + (r.lead ? ' lead' : '') + (far ? ' far' : '') + (old ? ' old' : '');
       set(m.nm, name(r.id)); set(m.gp, r.lead && r.gap == null ? 'lead' : gapText(r)); });
     X.mk.forEach((m, id) => { if (!seen.has(id)) { m.mk.remove(); X.mk.delete(id); } });
-    if (now - hudT > 250) { hudT = now; hud(s, me, list); }
+    if (now - hudT > 250) { hudT = now; hud(s, me, list); rollcall(s); }
   }
   function hud(s, me, list) {
     const I = s.navInfo, st = I && I.step, T = s.target;
@@ -128,7 +138,7 @@
     } else { el.turn.hidden = true; set(el.dist, fmt(s.trip || 0)); set(el.street, s.solo ? 'Just Ride' : (s.ride && s.ride.name) || ''); }
     el.street.classList.toggle('long', el.street.textContent.length > 11);   // a long street name gets smaller type instead of being cut
     const Z = s.sim; el.sim.hidden = !Z;
-    if (Z) { const q = (k) => el.sim.querySelector('[data-k="' + k + '"]'), roll = Z.phase === 'rollcall'; q('ride').hidden = !roll; q('pit').hidden = q('end').hidden = roll; set(q('speed'), '×' + (Z.mult || 1)); }
+    if (Z) { const q = (k) => el.sim.querySelector('[data-k="' + k + '"]'), roll = Z.phase === 'rollcall'; q('ride').hidden = q('rc').hidden = !roll; q('pit').hidden = q('end').hidden = roll; set(q('speed'), '×' + (Z.mult || 1)); }
     const sp = Math.round((me.speed || 0) * (imp() ? 2.23694 : 3.6)), L = w.Limit && w.Limit.now, lim = L ? (imp() ? L.m : L.k) : null;
     set(el.speed, String(sp)); el.limit.hidden = !lim; if (lim) set(el.limit, String(Math.round(lim))); el.spd.classList.toggle('over', !!lim && sp > Math.round(lim));
     const others = list.filter((r) => !r.me), i = list.findIndex((r) => r.me), ahead = list[i - 1], behind = list[i + 1], mine = list[i];
@@ -144,11 +154,30 @@
     }
   }
 
+  // the roll call sheet: filled from the app's own list, so the count and who is IN can never disagree with it
+  let rcT = 0;
+  function rollcall(s) {
+    if (X.rc && (!s.ride || s.solo || (s.sim && s.sim.phase !== 'rollcall' && screen() !== 'rollcall'))) X.rc = false;   // a practice run that has rolled out closes it
+    const on = !s.solo && !!s.ride && (screen() === 'rollcall' || !!X.rc);
+    if (on === el.rc.hidden) { el.rc.hidden = !on; root.classList.toggle('rc', on); }
+    if (!on || Date.now() - rcT < 700) return; rcT = Date.now();
+    try { V().renderRollcall && V().renderRollcall(); } catch (_) {}
+    const rows = [...d.querySelectorAll('#rc-list .member')].map((r) => { const n = r.querySelector('.name'), b = r.querySelector('.badge'), sm = r.querySelector('.st small'); return { name: n && n.childNodes[0] ? n.childNodes[0].textContent.trim() : 'Rider', in: !!(b && b.classList.contains('in')), where: sm ? sm.textContent.trim() : '' }; });
+    const key = rows.map((r) => r.name + (r.in ? '+' : '-') + r.where).join('|');
+    if (key !== X.rcKey) { X.rcKey = key; el['rc-list'].innerHTML = ''; rows.sort((a, b) => a.in - b.in).forEach((r) => { const e = d.createElement('div'); e.className = 'sv-rc-row' + (r.in ? ' in' : ''); const u = d.createElement('u'), b = d.createElement('b'), i = d.createElement('i'); b.textContent = r.name; i.textContent = r.in ? 'HERE' : (r.where || 'not here'); e.append(u, b, i); el['rc-list'].appendChild(e); }); }
+    const cnt = d.getElementById('rc-count'), sub = d.getElementById('rc-sub'), inN = rows.filter((r) => r.in).length;
+    set(el['rc-count'], cnt && cnt.textContent ? cnt.textContent : inN + '/' + rows.length); set(el['rc-sub'], sub ? sub.textContent : '');
+    el.rc.classList.toggle('all', rows.length > 0 && inN === rows.length);
+    const me = s.user && s.user.id, mine = s.members && s.members.get(me), here = !!(s.responses && s.responses.has(me)) || !!(mine && mine.rsvp === 'checked_in') || rows.some((r) => r.in && r.name === name(me)),   // answered, checked in, or counted because you are at the meet spot
+       call = d.getElementById('btn-rc-call');
+    el['rc-here'].hidden = here; el['rc-call'].hidden = !!s.demo || !call || call.hidden; el['rc-ride'].hidden = !(s.sim && s.sim.phase === 'rollcall');
+  }
+
   /* ---- on and off ---- */
   X.set = (on, quiet) => {
     build(); X.on = !!on; paint();
     if (X.on) { if (!X.raf) X.raf = requestAnimationFrame(frame); if (!quiet && !wants()) { try { V().toast && V().toast('SIMPLE VIEW is on. It shows while you ride.', 3000); } catch (_) {} } }
-    else { root.hidden = true; root.classList.remove('tapped'); mapDown(); }
+    else { root.hidden = true; root.classList.remove('tapped'); X.rc = false; mapDown(); }
   };
   function paint() { const b = d.getElementById('mn-simple'); if (b) { b.classList.toggle('on', X.on); b.setAttribute('aria-pressed', X.on ? 'true' : 'false'); } const c = d.getElementById('st-simple'); if (c) c.checked = pref(); }
   function wire() {
