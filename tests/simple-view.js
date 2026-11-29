@@ -43,10 +43,10 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
 
   // it steps aside for what needs an answer
   // roll call: the app's roll call screen, shown as a sheet in this view
-  await E(() => { __V.S.ride.meeting_lat = 32.64; __V.S.ride.meeting_lng = -116.97; __V.S.ride.checkin_radius_ft = 150; __V.S.rollcall = { user_id: 'nora' }; __V.go('rollcall'); __V.renderRollcall(); }); await pg.waitForTimeout(1600);
+  await E(() => { __V.S.ride.meeting_lat = 32.64 + 60 / 110540; __V.S.ride.meeting_lng = -116.97; __V.S.ride.checkin_radius_ft = 150;   /* the meet spot 60 m ahead: only Nora is inside 150 ft of it */ __V.S.rollcall = { user_id: 'nora' }; __V.go('rollcall'); __V.renderRollcall(); }); await pg.waitForTimeout(1600);
   const rc = await E(() => { const q = (s) => document.querySelector(s); return { shown: !q('#sv').hidden, sheet: !q('#sv-rc').hidden, count: q('#sv-rc-count').textContent, app: q('#rc-count').textContent, sub: q('#sv-rc-sub').textContent, rows: [...document.querySelectorAll('#sv-rc-list .sv-rc-row')].map((r) => (r.classList.contains('in') ? '+' : '-') + r.querySelector('b').textContent + ':' + r.querySelector('i').textContent), hud: getComputedStyle(q('#sv-hud')).display, keys: [...document.querySelectorAll('#sv-rc-keys button')].filter((x) => !x.hidden).map((x) => x.textContent) }; });
-  check('a roll call shows in this view as a sheet over the map: the app’s own count, who is HERE and how far the others are', rc.shown && rc.sheet && rc.count === rc.app && rc.count === '3/4' && rc.rows.length === 4 && rc.rows.filter((r) => /^\+.*:HERE$/.test(r)).length === 3 && /^-Ivo:\d+ ft$/.test(rc.rows[0]) && rc.hud === 'none' && /Called by Nora/.test(rc.sub), rc);
-  check('…with I’M HERE and BACK (CALL ROLL only for the leader)', rc.keys.join() === 'I’M HERE,BACK', rc.keys);
+  check('a roll call shows in this view as a sheet over the map: the app’s own count, who is HERE and how far the others are', rc.shown && rc.sheet && rc.count === rc.app && rc.count === '1/4' && rc.rows.length === 4 && rc.rows.filter((r) => /^\+.*:HERE$/.test(r)).join() === '+Nora:HERE' && rc.rows.filter((r) => /^-\w+:\d+ ft$/.test(r)).length === 3 && rc.hud === 'none' && /Called by Nora/.test(rc.sub), rc);
+  check('…with I’M HERE (you are not counted yet) and BACK (CALL ROLL only for the leader)', rc.keys.join() === 'I’M HERE,BACK', rc.keys);
   await E(() => document.getElementById('sv-rc-here').click()); await pg.waitForTimeout(1200);
   const rc2 = await E(() => ({ here: document.getElementById('sv-rc-here').hidden, mine: __V.S.responses.has(__V.S.user.id) }));
   check('I’M HERE answers the roll call (the app’s own answer) and the button goes', rc2.here && rc2.mine, rc2);
