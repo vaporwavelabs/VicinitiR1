@@ -67,6 +67,16 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   check('+ comes back in, to half a level closer than the start at most, and that is remembered', Math.abs(z3.z - z0.z - 0.5) < 0.03 && z3.inOff && z3.saved === '0.5', { z: z3.z, saved: z3.saved });
   await E(() => { SimpleView.zoomBy(-1); }); await pg.waitForTimeout(900);
 
+  // the arrow's size (Settings)
+  const aw = () => E(() => Math.round(document.getElementById('sv-me').getBoundingClientRect().width));
+  const w0 = await aw(), on0 = await E(() => document.querySelector('#st-sv-arrow button.on').dataset.a), sizes = {};
+  for (const k of ['s', 'm', 'l', 'xl']) { await E((k) => document.querySelector('#st-sv-arrow button[data-a="' + k + '"]').click(), k); await pg.waitForTimeout(400); sizes[k] = await aw(); }
+  check('your arrow has four sizes in Settings; XL is the one it always was and is the one that is on to begin with', on0 === 'xl' && sizes.xl === w0 && sizes.s < sizes.m && sizes.m < sizes.l && sizes.l < sizes.xl && Math.abs(sizes.s / sizes.xl - 0.55) < 0.04, { start: on0, sizes });
+  await E(() => document.querySelector('#st-sv-arrow button[data-a="m"]').click()); await pg.waitForTimeout(400);
+  const am = await E(() => { const r = document.getElementById('sv-me').getBoundingClientRect(), p = SimpleView.map.project([__V.S.me.lng, __V.S.me.lat]); return { saved: localStorage.getItem('simpleViewArrow'), dx: Math.round(r.left + r.width / 2 - p.x), dy: Math.round(r.top + r.height / 2 - p.y) }; });
+  check('a smaller arrow stays centred on where you are, and the choice is remembered', am.saved === 'm' && Math.abs(am.dx) <= 3 && Math.abs(am.dy) <= 3, am);
+  await E(() => document.querySelector('#st-sv-arrow button[data-a="xl"]').click());
+
   // the way out
   const bar0 = await E(() => getComputedStyle(document.getElementById('sv-bar')).pointerEvents);
   await pg.mouse.click(195, 500); await pg.waitForTimeout(500);

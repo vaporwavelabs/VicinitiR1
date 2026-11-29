@@ -12,6 +12,9 @@
   const X = { on: false, map: null, mk: new Map(), disp: null, bearing: 0, raf: 0, navRt: null, tapT: 0 };
   const KEY = 'simpleView', ZKEY = 'simpleViewZoom', ZMIN = -4, ZMAX = 0.5, ZSTEP = 0.5, R = Math.PI / 180;   // zoom: steps out from (or half a step in past) the close view
   const pref = () => localStorage.getItem(KEY) === '1';
+  // your arrow comes in four sizes (Settings); XL is the size it always was
+  const AKEY = 'simpleViewArrow', ASIZE = { s: 0.55, m: 0.7, l: 0.85, xl: 1 };
+  const arrow = () => { const v = localStorage.getItem(AKEY); return ASIZE[v] ? v : 'xl'; };
   let root = null, el = {};
 
   function build() {
@@ -112,7 +115,7 @@
     const H = root.clientHeight || w.innerHeight, Wd = root.clientWidth || w.innerWidth;
     const zt = (H > Wd ? 18.95 : 18.7) + (X.adj || 0); X.z = X.z == null ? zt : X.z + (zt - X.z) * Math.min(1, dt * 6);   // eased, so a tap glides
     X.map.jumpTo({ center: [X.disp.lng, X.disp.lat], bearing: X.bearing, pitch: 66, zoom: X.z, padding: { top: H * 0.23, bottom: 0, left: 0, right: 0 } });
-    el.me.style.transform = 'translate(-50%,-50%) rotate(' + ((((h - X.bearing) % 360) + 540) % 360 - 180).toFixed(1) + 'deg)';
+    el.me.style.transform = 'translate(-50%,-50%) rotate(' + ((((h - X.bearing) % 360) + 540) % 360 - 180).toFixed(1) + 'deg) scale(' + ASIZE[arrow()] + ')';
     // the blue line: the directions being followed
     // (following the leader is a straight line to them, not a road: then the ride's planned route is the line, when it has one)
     const nv = s.nav && s.nav.rt && s.nav.rt.geometry ? s.nav.rt : null, plan = s.ride && s.ride.route_geojson && s.ride.route_geojson.geometry && s.ride.route_geojson.geometry.type === 'LineString' ? s.ride.route_geojson : null;
@@ -179,18 +182,21 @@
     if (X.on) { if (!X.raf) X.raf = requestAnimationFrame(frame); if (!quiet && !wants()) { try { V().toast && V().toast('SIMPLE VIEW is on. It shows while you ride.', 3000); } catch (_) {} } }
     else { root.hidden = true; root.classList.remove('tapped'); X.rc = false; mapDown(); }
   };
-  function paint() { const b = d.getElementById('mn-simple'); if (b) { b.classList.toggle('on', X.on); b.setAttribute('aria-pressed', X.on ? 'true' : 'false'); } const c = d.getElementById('st-simple'); if (c) c.checked = pref(); }
+  function paint() { const b = d.getElementById('mn-simple'); if (b) { b.classList.toggle('on', X.on); b.setAttribute('aria-pressed', X.on ? 'true' : 'false'); } const c = d.getElementById('st-simple'); if (c) c.checked = pref();
+    d.querySelectorAll('#st-sv-arrow button').forEach((x) => x.classList.toggle('on', x.dataset.a === arrow())); }
   function wire() {
     const b = d.getElementById('mn-simple'); if (b) b.onclick = () => { try { V().menu && V().menu(false); } catch (_) {} X.set(!X.on); };
     const c = d.getElementById('st-simple'); if (c) c.onchange = () => { localStorage.setItem(KEY, c.checked ? '1' : '0'); X.set(c.checked, true); };
     // PRACTICE IN SIMPLE VIEW (ride setup): the app's own practice run of the ride being set up (its meet spot, stops, end,
     // radius, and leader or follower), shown in this view. The view goes away again with the run unless the setting is on.
     const ps = d.getElementById('cr-sim-simple'); if (ps) ps.onclick = () => { const go = d.getElementById('cr-sim-go'); if (!go) return; X.simRun = true; X.set(true, true); go.click(); };
+    d.querySelectorAll('#st-sv-arrow button').forEach((x) => (x.onclick = () => { try { localStorage.setItem(AKEY, x.dataset.a); } catch (_) {} paint(); }));
     paint(); if (pref()) X.set(true, true);
     // a new ride starts in it when the setting is on (FULL VIEW only lasts for the ride it was tapped in)
     let was = false; setInterval(() => { const s = S(), riding = !!((s.ride || s.solo) && s.startedAt); if (riding && !was && pref() && !X.on) X.set(true, true); was = riding;
       if (X.simRun && !s.sim && !riding) { X.simRun = false; if (!pref() && X.on) X.set(false); } }, 1500);
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', wire); else wire();
+  X.arrow = arrow; X.ASIZE = ASIZE;
   w.SimpleView = X;
 })(window);

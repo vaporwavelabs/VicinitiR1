@@ -697,6 +697,7 @@ ride screen and reads what that screen knows; nothing underneath is changed.
 - Bottom: IN FORMATION, or who is falling back, and your spacing between the rider behind and the rider ahead.
 - **+** and **−** on the right (v142): a closer or wider look, from half a zoom level closer to four levels out, in
   half-level steps, remembered. Only the camera's height changes; you stay followed in the same place on the screen.
+- Your arrow has four sizes in Settings (v145): SMALL, MEDIUM, LARGE and XL, which is the size it always was.
 - A tap brings up FULL VIEW and SOS. It steps aside by itself for an SOS, a roll call and the trip card with START.
 - Gaps are measured along the way you are heading, so on a tight bend they are approximate. The extra map is only
   alive while the view is showing.
@@ -712,7 +713,7 @@ ride screen and reads what that screen knows; nothing underneath is changed.
   the leader, START RIDE in a practice run, BACK. It is filled from the app's own roll call list and presses the
   app's own buttons, so the two can never disagree. The view no longer steps aside for a roll call.
 
-Test: `node tests/simple-view.js` (23).
+Test: `node tests/simple-view.js` (25).
 
 ## Simulated riders and test rides in the R1 database (2026-11-29)
 
