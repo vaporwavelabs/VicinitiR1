@@ -701,7 +701,13 @@ ride screen and reads what that screen knows; nothing underneath is changed.
 - Gaps are measured along the way you are heading, so on a tight bend they are approximate. The extra map is only
   alive while the view is showing.
 
-Test: `node tests/simple-view.js` (16).
+- **Practice run in it (v143).** Ride setup → Practice first? → PRACTICE IN SIMPLE VIEW runs the app's own simulation of
+  the ride being set up (its meet spot, stops, end, radius, as leader or follower, 10 simulated riders, nothing saved or
+  sent) in this view. The SIM controls are on the view (RIDE, then PIT STOP, FINISH, the speed, ✕); the 3-2-1 at
+  roll-out is shown on the full screen. The ride's planned route is the blue line when you are following the leader.
+  The view goes away with the run unless the setting is on. Test: `node tests/simple-sim.js` (9).
+
+Test: `node tests/simple-view.js` (20).
 
 ## Deploy
 

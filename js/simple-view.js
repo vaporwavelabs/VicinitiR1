@@ -22,17 +22,20 @@
       + '<div id="sv-next"><b id="sv-dist"></b><span id="sv-street"></span></div><div id="sv-spd"><b id="sv-speed">0</b><i id="sv-limit" hidden></i></div></div>'
       + '<svg id="sv-me" viewBox="0 0 120 112" preserveAspectRatio="none" aria-label="You"><g></g></svg>'
       + '<div id="sv-zoom"><button id="sv-zin" type="button" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button><button id="sv-zout" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button></div>'
+      + '<div id="sv-sim" hidden><b>SIM</b><button type="button" data-k="ride">RIDE</button><button type="button" data-k="pit">PIT STOP</button><button type="button" data-k="end">FINISH</button><button type="button" data-k="speed">×1</button><button type="button" data-k="exit" aria-label="Exit simulation">✕</button></div>'
       + '<div id="sv-bar"><button id="sv-full" type="button">FULL VIEW</button><button id="sv-sos" type="button">SOS</button></div>'
       + '<div id="sv-dock"><div id="sv-form"><u></u><span id="sv-form-t"></span><em id="sv-count"></em></div><div id="sv-gap"><span id="sv-gap-b"></span><div id="sv-gap-bar"><i></i><b id="sv-gap-dot"></b></div><span id="sv-gap-a"></span></div></div>';
     d.body.appendChild(root);
-    ['map', 'turn', 'dist', 'street', 'spd', 'speed', 'limit', 'me', 'form', 'form-t', 'count', 'gap', 'gap-a', 'gap-b', 'gap-dot', 'full', 'sos', 'zin', 'zout'].forEach((k) => (el[k] = d.getElementById('sv-' + k)));
+    ['map', 'turn', 'dist', 'street', 'spd', 'speed', 'limit', 'me', 'form', 'form-t', 'count', 'gap', 'gap-a', 'gap-b', 'gap-dot', 'full', 'sos', 'zin', 'zout', 'sim'].forEach((k) => (el[k] = d.getElementById('sv-' + k)));
     { const g = el.me.querySelector('g'), p0 = 'M60 14 L104 92 L60 74 L16 92 Z', NS = 'http://www.w3.org/2000/svg';   // the arrow, stacked so it has an edge
       for (let i = 9; i >= 0; i--) { const p = d.createElementNS(NS, 'path'), v = Math.round(246 - i * 4.5), c = i === 0 ? '#ffffff' : 'rgb(' + v + ',' + v + ',' + v + ')'; p.setAttribute('d', p0); p.setAttribute('transform', 'translate(0,' + i * 1.5 + ')'); p.setAttribute('fill', c); p.setAttribute('stroke', c); p.setAttribute('stroke-width', 13); p.setAttribute('stroke-linejoin', 'round'); g.appendChild(p); } }
-    root.addEventListener('click', (e) => { if (e.target.closest('#sv-bar, #sv-zoom')) return; root.classList.add('tapped'); clearTimeout(X.tapT); X.tapT = setTimeout(() => root.classList.remove('tapped'), 4500); });
+    root.addEventListener('click', (e) => { if (e.target.closest('#sv-bar, #sv-zoom, #sv-sim')) return; root.classList.add('tapped'); clearTimeout(X.tapT); X.tapT = setTimeout(() => root.classList.remove('tapped'), 4500); });
     // + and −: a wider or closer look. Only the height of the camera changes: you stay where you are on the screen, followed.
     X.adj = Math.max(ZMIN, Math.min(ZMAX, parseFloat(localStorage.getItem(ZKEY)) || 0));
     X.zoomBy = (n) => { X.adj = Math.max(ZMIN, Math.min(ZMAX, Math.round((X.adj + n * ZSTEP) * 2) / 2)); try { localStorage.setItem(ZKEY, String(X.adj)); } catch (_) {} zoomPaint(); };
     el.zin.onclick = () => X.zoomBy(1); el.zout.onclick = () => X.zoomBy(-1); zoomPaint();
+    // a practice run's own controls (ROLL CALL lives on the full screen), passed on to the app's SIM bar under this view
+    el.sim.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const t = d.querySelector('#sim-bar [data-sim="' + b.dataset.k + '"]'); if (t) t.click(); });
     el.full.onclick = () => X.set(false);
     el.sos.onclick = () => { X.set(false); const b = d.getElementById('btn-sos'); if (b) b.click(); };
   }
@@ -72,7 +75,7 @@
     if (!imp()) return m >= 1000 ? (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km' : (m >= 100 ? Math.round(m / 10) * 10 : Math.max(10, Math.round(m / 5) * 5)) + ' m';
     const ft = m * 3.28084; return ft < 1000 ? Math.max(50, Math.round(ft / 50) * 50) + ' ft' : (m / 1609.344).toFixed(m < 16093 ? 1 : 0) + ' mi';
   }
-  const wants = () => { const s = S(), scr = d.querySelector('.screen.active'); return X.on && !!(s.ride || s.solo) && !!s.startedAt && !!s.me && s.me.lat != null && scr && scr.dataset.screen === 'ride' && !s.sos && !s.rollcall && !d.body.classList.contains('sr-sumon'); };
+  const wants = () => { const s = S(), scr = d.querySelector('.screen.active'); return X.on && !!(s.ride || s.solo) && !!s.startedAt && !!s.me && s.me.lat != null && scr && scr.dataset.screen === 'ride' && !s.sos && !s.rollcall && !(s.launch && s.launch.cdAt) && !d.body.classList.contains('sr-sumon'); };   // (the 3-2-1 at roll-out is the full screen's)
   function riders(s, me, h) {   // everyone else, ordered front to back along the way you are heading, with the gap to the rider in front
     const out = [], lead = (() => { try { return V().leaderId && V().leaderId(); } catch (_) { return null; } })(), sin = Math.sin(h * R), cos = Math.cos(h * R), mx = 111320 * Math.cos(me.lat * R);
     const add = (id, p, m) => { const dx = (p.lng - me.lng) * mx, dy = (p.lat - me.lat) * 110540; out.push({ id, p, m, along: dx * sin + dy * cos, me: id === (s.user && s.user.id) }); };
@@ -101,7 +104,9 @@
     X.map.jumpTo({ center: [X.disp.lng, X.disp.lat], bearing: X.bearing, pitch: 66, zoom: X.z, padding: { top: H * 0.23, bottom: 0, left: 0, right: 0 } });
     el.me.style.transform = 'translate(-50%,-50%) rotate(' + ((((h - X.bearing) % 360) + 540) % 360 - 180).toFixed(1) + 'deg)';
     // the blue line: the directions being followed
-    const rt = s.nav && s.nav.rt && s.nav.rt.geometry ? s.nav.rt : null;
+    // (following the leader is a straight line to them, not a road: then the ride's planned route is the line, when it has one)
+    const nv = s.nav && s.nav.rt && s.nav.rt.geometry ? s.nav.rt : null, plan = s.ride && s.ride.route_geojson && s.ride.route_geojson.geometry && s.ride.route_geojson.geometry.type === 'LineString' ? s.ride.route_geojson : null;
+    const rt = nv && !nv.direct ? nv : plan || nv;
     if (rt !== X.navRt && X.map.getSource('r')) { X.navRt = rt; X.map.getSource('r').setData({ type: 'FeatureCollection', features: rt ? [{ type: 'Feature', properties: {}, geometry: rt.geometry }] : [] }); }
     // riders
     const list = riders(s, me, h), seen = new Set();
@@ -122,13 +127,15 @@
       set(el.dist, fmt(arrive ? I.remaining : I.toNext)); set(el.street, arrive ? (T.label || 'Destination') : (st.name || (T.label || '')));
     } else { el.turn.hidden = true; set(el.dist, fmt(s.trip || 0)); set(el.street, s.solo ? 'Just Ride' : (s.ride && s.ride.name) || ''); }
     el.street.classList.toggle('long', el.street.textContent.length > 11);   // a long street name gets smaller type instead of being cut
+    const Z = s.sim; el.sim.hidden = !Z;
+    if (Z) { const q = (k) => el.sim.querySelector('[data-k="' + k + '"]'), roll = Z.phase === 'rollcall'; q('ride').hidden = !roll; q('pit').hidden = q('end').hidden = roll; set(q('speed'), '×' + (Z.mult || 1)); }
     const sp = Math.round((me.speed || 0) * (imp() ? 2.23694 : 3.6)), L = w.Limit && w.Limit.now, lim = L ? (imp() ? L.m : L.k) : null;
     set(el.speed, String(sp)); el.limit.hidden = !lim; if (lim) set(el.limit, String(Math.round(lim))); el.spd.classList.toggle('over', !!lim && sp > Math.round(lim));
     const others = list.filter((r) => !r.me), i = list.findIndex((r) => r.me), ahead = list[i - 1], behind = list[i + 1], mine = list[i];
     set(el.count, others.length ? (others.length + 1) + ' RIDERS' : '');
     const myM = mine && mine.m, out = others.find((r) => r.m && FAR[r.m.status]), meOut = !!(myM && FAR[myM.status]);
     el.form.classList.toggle('warn', meOut || !!out);
-    set(el['form-t'], s.solo ? 'SOLO RIDE' : !others.length ? 'WAITING FOR RIDERS’ POSITIONS' : meOut ? 'CLOSE THE GAP' : out ? name(out.id).toUpperCase() + ' IS FALLING BACK' : 'IN FORMATION');
+    set(el['form-t'], Z && Z.phase === 'rollcall' ? 'RIDERS ARE ARRIVING · TAP RIDE' : s.solo ? 'SOLO RIDE' : !others.length ? 'WAITING FOR RIDERS’ POSITIONS' : meOut ? 'CLOSE THE GAP' : out ? name(out.id).toUpperCase() + ' IS FALLING BACK' : 'IN FORMATION');
     el.gap.hidden = !(ahead || behind);
     if (ahead || behind) {
       set(el['gap-a'], ahead ? name(ahead.id) + ' ' + gapText(mine) : 'FRONT'); set(el['gap-b'], behind ? name(behind.id) + ' ' + gapText(behind) : 'LAST');
@@ -147,9 +154,13 @@
   function wire() {
     const b = d.getElementById('mn-simple'); if (b) b.onclick = () => { try { V().menu && V().menu(false); } catch (_) {} X.set(!X.on); };
     const c = d.getElementById('st-simple'); if (c) c.onchange = () => { localStorage.setItem(KEY, c.checked ? '1' : '0'); X.set(c.checked, true); };
+    // PRACTICE IN SIMPLE VIEW (ride setup): the app's own practice run of the ride being set up (its meet spot, stops, end,
+    // radius, and leader or follower), shown in this view. The view goes away again with the run unless the setting is on.
+    const ps = d.getElementById('cr-sim-simple'); if (ps) ps.onclick = () => { const go = d.getElementById('cr-sim-go'); if (!go) return; X.simRun = true; X.set(true, true); go.click(); };
     paint(); if (pref()) X.set(true, true);
     // a new ride starts in it when the setting is on (FULL VIEW only lasts for the ride it was tapped in)
-    let was = false; setInterval(() => { const s = S(), riding = !!((s.ride || s.solo) && s.startedAt); if (riding && !was && pref() && !X.on) X.set(true, true); was = riding; }, 1500);
+    let was = false; setInterval(() => { const s = S(), riding = !!((s.ride || s.solo) && s.startedAt); if (riding && !was && pref() && !X.on) X.set(true, true); was = riding;
+      if (X.simRun && !s.sim && !riding) { X.simRun = false; if (!pref() && X.on) X.set(false); } }, 1500);
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', wire); else wire();
   w.SimpleView = X;
