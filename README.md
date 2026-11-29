@@ -724,6 +724,29 @@ answers and positions are whatever was written for them. Two scheduled rides wer
 (test)" (the owner leads) and "Coast Cruise (test)" (Maya (sim) leads, the owner rides), both meeting in downtown
 San Diego. Removing them is a delete, so it needs the owner's say.
 
+## Shared leading: co-leaders, a stand-in leader, abandoned rides (v146)
+
+What happens when the ride's creator signs out, their phone sleeps, or their signal drops: the ride itself always
+carried on (it lives on the server), but only the creator could start or end it and nobody took their place.
+
+- **Co-leaders.** The creator names them in GROUPS (role "co-leader": the `subhost` role with no team). A co-leader can
+  start, end and edit the ride, run the countdown, share a destination, clear an SOS, manage teams and roles. Only the
+  creator can cancel the ride, change its join codes, hand it over, or name and un-name co-leaders. A team leader is not
+  a co-leader. The server enforces all of it (`is_ride_host`, `guard_ride_update`, `guard_member_update`:
+  `db/r1/r1_04_co_leaders_abandoned_rides.sql`). STOP for a co-leader asks: end it or call a stop, or just leave.
+- **Stand-in leader.** In a ride under way, when the leader has not been heard from for two minutes (or has left), the
+  next rider who is being heard from becomes the group's reference point on every phone: the creator, then co-leaders,
+  then the sweep, then the others in the order they joined (`leaderId` in `js/app.js`). Everyone is told once
+  ("Cam is leading for now. Nora's phone is quiet."), and the leader has it back the moment they are heard from
+  ("Nora is back in the lead."). Standing in gives no extra powers: those are the creator's and co-leaders'.
+- **Abandoned rides.** A ride under way for over two hours with no position from anyone for two hours is ended by the
+  server (`end_abandoned_rides`, every hour at :23).
+- Not done: signing out mid-ride still neither leaves the ride nor warns you are leading one; the creator's own
+  navigation does not pick up a destination a co-leader shares while the creator has one set.
+
+Tests: `node tests/lead.js` (14, the app). The server rules were checked with 17 SQL cases as each kind of rider, then
+rolled back.
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name

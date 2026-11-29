@@ -632,6 +632,7 @@
     setStep(meetCoords ? 7 : 2);   // straight to the summary; tap a line there to change it
   }
   $('#btn-cancel-ride').onclick = async () => {
+    if (S.ride && !isCreator()) return toast('Only the ride’s creator can cancel it.', 4000);
     if (!S.editing || !confirm('Cancel this ride for everyone?')) return;
     await sb.from('rides').update({ status: 'cancelled' }).eq('id', S.editing); await event('ride_updated', { text: 'Ride cancelled' });
     S.editing = null; leaveRide(); toast('Ride cancelled'); go('home');
@@ -1165,7 +1166,7 @@
     $('#lb-row-notes').hidden = !r.notes; $('#lb-notes').textContent = r.notes || '';
     const rt = routeText(r); $('#lb-row-route').hidden = !rt.length; $('#lb-route').textContent = rt.join('\n');
     $('#lb-row-end').hidden = !r.end_label && r.end_lat == null; $('#lb-end').textContent = r.end_label || 'End point set';
-    const host = r.host_id === S.user?.id; $$('#lobby-keys-dummy, .host-only').forEach((b) => (b.hidden = !host)); $('#btn-start').hidden = !host;
+    const host = isMainLead(S.user?.id); $$('#lobby-keys-dummy, .host-only').forEach((b) => (b.hidden = !host)); $('#btn-start').hidden = !host;
     const me = S.members.get(S.user?.id); const rs = me?.rsvp || 'going';
     $('#lb-mystatus').textContent = RSVP_TXT[rs] + (me?.rsvp_note && rs === 'late' ? ' · ' + me.rsvp_note : ''); $('#lb-mystatus').style.color = RSVP_COL[rs];
     const el = $('#lb-members'); el.innerHTML = '';
@@ -1284,7 +1285,7 @@
       const d = document.createElement('div'); d.className = 'member'; const g = S.groups.get(m.subgroup_id);
       d.innerHTML = `<span class="av av-sm" data-card="${esc(m.user_id)}" role="button" tabindex="0" aria-label="Open ${esc(m.profile?.display_name || 'Rider')}’s profile" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}</span>
         <select data-grp="${m.user_id}"><option value="">No group</option>${[...S.groups.values()].map((x) => `<option value="${x.id}"${x.id === m.subgroup_id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
-        <select data-role="${m.user_id}">${['rider', 'subhost', 'medic', 'mechanic', 'sweep', 'spectator'].map((r) => `<option value="${r}"${r === m.role ? ' selected' : ''}>${r === 'subhost' ? 'sub-officer' : r}</option>`).join('')}</select>`;
+        <select data-role="${m.user_id}"${!isCreator() && m.role === 'subhost' ? ' disabled' : ''}>${['rider', 'subhost', 'medic', 'mechanic', 'sweep', 'spectator'].filter((r) => r !== 'subhost' || isCreator() || m.role === 'subhost').map((r) => `<option value="${r}"${r === m.role ? ' selected' : ''}>${r === 'subhost' ? (m.subgroup_id ? 'team leader' : 'co-leader') : r}</option>`).join('')}</select>`;   // co-leaders are named by the creator only
       ml.appendChild(d);
     }
     $$('[data-grp]').forEach((s) => (s.onchange = async () => { await sb.from('ride_members').update({ subgroup_id: s.value || null }).eq('ride_id', S.ride.id).eq('user_id', s.dataset.grp); const m = S.members.get(s.dataset.grp); if (m) m.subgroup_id = s.value || null; renderGroups(); }));
@@ -1296,7 +1297,7 @@
     const g = S.groups.get(m.subgroup_id), rs = m.rsvp || 'going', pos = S.positions.get(m.user_id);
     const dm = pos ? distToMeet(pos.lat, pos.lng) : null;
     const where = rs === 'checked_in' ? 'AT MEET' : dm != null ? fmtDist(dm) + ' away' : '';
-    const role = m.role === 'subhost' ? 'SUB-OFFICER' : m.role.toUpperCase();
+    const role = m.role === 'subhost' ? (leadsTeam(m.user_id) ? 'TEAM LEADER' : 'CO-LEADER') : m.role.toUpperCase();
     d.innerHTML = `<span class="av av-sm" data-card="${esc(m.user_id)}" role="button" tabindex="0" aria-label="Open ${esc(m.profile?.display_name || 'Rider')}’s profile" style="${avStyle(avOf(m))};box-shadow:0 0 0 2px ${g ? g.color : 'transparent'}" title="${g ? esc(g.name) : ''}"></span><span class="name">${esc(m.profile?.display_name || 'Rider')}<br><small class="role" style="color:${ROLE_COLORS[m.role]}">${role}${g ? ' · ' + esc(g.name) : ''}</small></span><span class="st" style="text-align:right"><b style="color:${RSVP_COL[rs]}">${RSVP_TXT[rs]}</b><br><small class="dim">${where}</small>${seenLine(m.user_id)}</span>`;
     return d;
   }
@@ -1456,9 +1457,35 @@
     navUpdate(); hudTape();
     if (sb && !S.demo && !S.solo && shouldShareLobby() && now - S.lastUpsert > 2000) { S.lastUpsert = now; posSend({ ride_id: S.ride.id, user_id: S.user.id, lat: c.latitude, lng: c.longitude, speed_mph: Geo.mpsToMph(speed), heading, accuracy_m: c.accuracy, battery: S.battery, recorded_at: new Date().toISOString() }).then(({ error }) => $('#led-sync').classList.toggle('blue', !error)); }
   }
-  function leaderId() {
+  function baseLeaderId() {
     const me = S.members.get(S.user?.id); if (me?.subgroup_id) { for (const m of S.members.values()) if (m.subgroup_id === me.subgroup_id && m.role === 'subhost') return m.user_id; }
     return S.ride?.host_id;
+  }
+  /* WHO LEADS RIGHT NOW. Normally the ride's leader (your team's, in a team). When their phone has been quiet for two
+     minutes during a ride under way (asleep, signed out, no signal, or they left), the next rider who IS being heard from
+     stands in, the same on every phone: the ride's creator, then co-leaders, then the sweep, then the others in the order
+     they joined. The leader takes it back the moment they are heard from again. Standing in is being the group's
+     reference point (the radius, FOLLOW THE LEADER); what a rider may do to the ride is still down to creator and co-leader. */
+  const HANDOVER_MS = 120e3;
+  function quietLead(id) {
+    if (id === S.user?.id) return false; const m = S.members.get(id); if (!m || m.status === 'left') return true;
+    const a = ageOf(id); if (a == null) { const st = Date.parse(S.ride?.started_at || '') || S.startedAt || Date.now(); return Date.now() - st > HANDOVER_MS; }   // never heard from since the ride began
+    return a > HANDOVER_MS;
+  }
+  function leaderId() {
+    const base = baseLeaderId(); if (!S.ride || S.demo || S.solo || S.ride.status !== 'live' || !base || !quietLead(base)) return base;
+    const rank = (m) => (m.user_id === S.ride.host_id ? 0 : isMainLead(m.user_id) ? 1 : m.role === 'sweep' ? 2 : 3);
+    const c = [...S.members.values()].filter((m) => m.user_id !== base && m.status !== 'left' && m.role !== 'spectator' && !quietLead(m.user_id))
+      .sort((a, b) => rank(a) - rank(b) || String(a.joined_at || '').localeCompare(String(b.joined_at || '')) || String(a.user_id).localeCompare(String(b.user_id)));
+    return c.length ? c[0].user_id : base;
+  }
+  // said once on each phone when the lead changes hands
+  function leadWatch(lead) {
+    if (!S.ride || S.demo || S.solo || S.ride.status !== 'live') { S.actLead = undefined; return; }
+    const was = S.actLead; S.actLead = lead; if (was === undefined || was === lead) return;
+    const base = baseLeaderId(), me = S.user?.id;
+    if (lead === base) { const t = lead === me ? 'You have the lead again.' : firstOf(lead) + ' is back in the lead.'; toast(t, 4000); say(t); }
+    else { const t = lead === me ? 'You are leading for now. ' + firstOf(base) + '’s phone is quiet.' : firstOf(lead) + ' is leading for now. ' + firstOf(base) + '’s phone is quiet.'; toast(t, 6000); say(t); }
   }
   function tick() {
     try { applyCam(); renderVPanel(); renderTbt(); chatUpdate(); if (OV.poi) poiScan(false); } catch (e) { console.warn(e); }
@@ -1466,7 +1493,7 @@
     try { miniTick(); } catch (e) { console.warn(e); }
     if (S.solo) return soloTick();
     if (!S.ride) return;
-    const lead = leaderId(); const lp = S.positions.get(lead); const amLead = lead === S.user?.id;
+    const lead = leaderId(); const lp = S.positions.get(lead); const amLead = lead === S.user?.id; leadWatch(lead);
     let leadM = null; if (S.me && lp && !amLead) leadM = Geo.distanceMeters(S.me.lat, S.me.lng, lp.lat, lp.lng);
     let meetM = null; if (S.me && S.ride.meeting_lat) meetM = Geo.distanceMeters(S.me.lat, S.me.lng, S.ride.meeting_lat, S.ride.meeting_lng);
     // left-behind logic
@@ -1747,7 +1774,7 @@
     if (t.kind !== 'leader' && !t.addr && navigator.onLine && !S.demo) Nav.reverse(t.lat, t.lng).then((a) => { if (S.target === t && a.label) t.addr = a.label; }).catch(() => {});
     if (!o.quiet) Voice.sfx('lock');
     renderNavNote();
-    if (o.share && S.ride && !S.demo && !S.solo && S.ride.host_id === S.user?.id) shareDest(t);
+    if (o.share && S.ride && !S.demo && !S.solo && isMainLead(S.user?.id)) shareDest(t);
     await navRoute(o.quiet ? null : 'acquired');
   }
   async function navRoute(why) {
@@ -1878,7 +1905,7 @@
   if ($('#nav-go')) $('#nav-go').onclick = navSearch;
   $('#nav-meet').onclick = () => { menu(false); navTo({ lat: S.ride.meeting_lat, lng: S.ride.meeting_lng, label: S.ride.meeting_label || 'MEET SPOT', kind: 'meet' }); };
   $('#nav-lead').onclick = () => { const lp = S.positions.get(leaderId()); if (!lp) { toast('Leader position not available yet'); return; } menu(false); setTarget({ lat: lp.lat, lng: lp.lng, label: 'LEADER', kind: 'leader' }); cue('following', 'Tracking leader.'); };
-  $('#nav-clear').onclick = () => { const host = S.ride && S.ride.host_id === S.user?.id && S.ride.route_geojson?.properties?.dest; setTarget(null); if (host && !S.demo) { S.ride.route_geojson = null; sb.from('rides').update({ route_geojson: null }).eq('id', S.ride.id).then(() => {}, () => {}); } say('Target cleared.'); };
+  $('#nav-clear').onclick = () => { const host = S.ride && isMainLead(S.user?.id) && S.ride.route_geojson?.properties?.dest; setTarget(null); if (host && !S.demo) { S.ride.route_geojson = null; sb.from('rides').update({ route_geojson: null }).eq('id', S.ride.id).then(() => {}, () => {}); } say('Target cleared.'); };
   // menu sheet
   const menu = (open) => { $('#menu-sheet').hidden = !open; $('#menu-bg').hidden = !open; };
   function renderNavRoute() {
@@ -1923,11 +1950,16 @@
     return d <= R ? { ok: true, d, R, ref, what } : { ok: false, d, R, ref, what, far: true, msg: `You’re ${fmtDist(d)} from the ${what}. Get within ${fmtDist(R)} to check in.` };
   }
   $('#btn-here').onclick = async () => { const gate = checkInGate(); if (!gate.ok) { fx('tap'); return toast(gate.msg, 4500); } S.responses.add(S.user.id); if (!S.demo) { await event('roll_call_response'); if (S.ride?.status !== 'live') { await setRsvp('checked_in'); await event('check_in'); } } renderRollcall(); toast('Checked in'); };
-  $('#btn-stop').onclick = async () => { if (S.solo) { if (confirm('Stop recording and show stats?')) showEnd(); return; } menu(false); if (S.ride.host_id !== S.user?.id) { if (confirm('Leave this ride?')) { await markLeft(); fx('end'); leaveRide(); go('home'); } return; } if (confirm('End the ride for everyone?\n(Cancel = group stop only)')) { await sb.from('rides').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', S.ride.id); showEnd(); } else { await event('stop'); showAlert('GROUP STOP', 'warn'); } };
+  $('#btn-stop').onclick = async () => { if (S.solo) { if (confirm('Stop recording and show stats?')) showEnd(); return; } menu(false); const colead = !isCreator() && isMainLead(S.user?.id);
+    if (!isCreator() && !(colead && confirm('You are a co-leader of this ride.\n\nOK = end the ride or call a group stop\nCancel = just leave it yourself'))) { if (confirm('Leave this ride?')) { await markLeft(); fx('end'); leaveRide(); go('home'); } return; } if (confirm('End the ride for everyone?\n(Cancel = group stop only)')) { await sb.from('rides').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', S.ride.id); showEnd(); } else { await event('stop'); showAlert('GROUP STOP', 'warn'); } };
   /* ROLL CALL BY TEAM. Riders are listed under their team, each team with its own count. A team's lead (and the main
      leaders) get a CHECK IN button on that team's riders and ALL HERE for the whole team; the main leaders see every
      team and its numbers at the top. A lead checks in only their own team; riders still answer for themselves. */
-  const isMainLead = (uid) => !!S.ride && (S.ride.host_id === uid || (S.members.get(uid)?.role === 'subhost' && !leadsTeam(uid)));
+  // the ride's creator, or a CO-LEADER: a rider the creator made 'subhost' who leads no team (the server agrees: is_ride_host,
+  // db/r1/r1_04_co_leaders_abandoned_rides.sql). A co-leader can start, end and edit the ride, run the countdown, share a
+  // destination and manage teams; cancelling, the join codes and naming co-leaders stay with the creator.
+  const isMainLead = (uid) => !!S.ride && (S.ride.host_id === uid || (S.members.get(uid)?.role === 'subhost' && S.members.get(uid)?.status !== 'left' && !leadsTeam(uid)));
+  const isCreator = () => !!S.ride && S.ride.host_id === S.user?.id;
   const leadsTeam = (uid) => { for (const g of S.groups.values()) if (g.leader_id === uid) return g.id; const m = S.members.get(uid); return m && m.role === 'subhost' && m.subgroup_id ? m.subgroup_id : null; };
   const canCheckIn = (by, who) => { if (!S.members.has(who)) return false; if (by === who || isMainLead(by)) return true; const t = leadsTeam(by); return !!t && S.members.get(who)?.subgroup_id === t; };
   async function checkInFor(ids) {
@@ -2004,7 +2036,7 @@
     if (e.user_id !== S.user?.id && S.ride && !S.demo && sb) { const who = e.user_id; sb.rpc('sos_info', { p_ride: S.ride.id, p_user: who }).then(({ data }) => { if (data && S.sos && S.sos.user_id === who) em(data); }, () => {}); }
     else if (S.demo) em(p);
     $('#btn-navigate').onclick = () => e.lat && window.open(`https://maps.apple.com/?daddr=${e.lat},${e.lng}`, '_blank'); $('#btn-call911').onclick = () => (location.href = 'tel:911');
-    $('#btn-sos-clear').hidden = !(e.user_id === S.user?.id || S.ride?.host_id === S.user?.id);
+    $('#btn-sos-clear').hidden = !(e.user_id === S.user?.id || isMainLead(S.user?.id));
   }
   $('#btn-sos-clear').onclick = async () => { S.sos = null; $('#led-sos').classList.remove('bad'); if (!S.demo && S.ride && !S.solo) { try { await event('sos_cleared'); await setStatus('synced'); } catch (er) { console.warn('sos clear', er); } } go('ride'); };
 
@@ -2060,6 +2092,7 @@
   }
   function leaveRide() {
     // leaving a ride takes your last position with it, so nobody keeps a pin of where you were
+    S.actLead = undefined;
     try { localStorage.removeItem('liveRide'); } catch (_) {}   // left on purpose (ended, left, switched): do not go back in by itself
     try { if (S.ride && !S.demo && S.user && sb && S.leftRideId !== S.ride.id) blankMyPos(); } catch (_) {}   // (a rider who left took it down already)
     S.behind.clear(); S.lost.clear(); S.seenLive.clear(); S.left = false; S.farT = 0;
@@ -2113,7 +2146,7 @@
   /* ---------- launch: roll call → READY → slide to start → 10 s countdown (real rides and simulation) ---------- */
   function freshLaunch() { return { leaderReady: false, ready: new Set(), checked: new Set(), cdAt: null, sliding: false, allChecked: false, cued: false }; }
   S.launch = freshLaunch();
-  const amHost = () => !!S.ride && S.ride.host_id === S.user?.id;
+  const amHost = () => !!S.ride && isMainLead(S.user?.id);   // the creator or a co-leader: either can get the ride rolling
   const preLive = () => !!S.ride && S.ride.status !== 'live' && S.ride.status !== 'ended' && S.ride.status !== 'cancelled';
   const riderList = () => [...S.members.values()].filter((m) => m.status !== 'left' && m.role !== 'spectator');
   const firstName = (m) => (m?.profile?.display_name || 'Rider').split(' ')[0];
@@ -2708,7 +2741,7 @@
   }
   try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, beforeReload, popBottom, snapToRoute: g(() => snapToRoute), voiceSaved: () => (S.user && S.user.user_metadata && S.user.user_metadata.voice) || null,
       // keep the chosen voice with the account (not for a practice run or signed out; never awaited inside an auth callback)
-      saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), resubscribe: () => { try { if (S.ride && !S.demo && !S.solo && sb) subscribe(); } catch (e) { console.warn(e); } }, joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), enterRide: g(() => enterRide), joinCode: g(() => joinCode), askJoin: g(() => askJoin), renderLobby: g(() => renderLobby), renderRollcall: g(() => renderRollcall), leadsTeam: g(() => leadsTeam), isMainLead: g(() => isMainLead), crTeams: () => crTeams, teamName: g(() => teamName), loadRides: g(() => loadRides), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
+      saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), baseLeaderId: g(() => baseLeaderId), isCreator: g(() => isCreator), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), resubscribe: () => { try { if (S.ride && !S.demo && !S.solo && sb) subscribe(); } catch (e) { console.warn(e); } }, joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), enterRide: g(() => enterRide), joinCode: g(() => joinCode), askJoin: g(() => askJoin), renderLobby: g(() => renderLobby), renderRollcall: g(() => renderRollcall), leadsTeam: g(() => leadsTeam), isMainLead: g(() => isMainLead), crTeams: () => crTeams, teamName: g(() => teamName), loadRides: g(() => loadRides), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
   boot();
 })();
 ;
