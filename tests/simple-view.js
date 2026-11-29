@@ -48,6 +48,18 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   await E(() => document.body.classList.add('sr-sumon')); await pg.waitForTimeout(400); const y3 = await look(); await E(() => document.body.classList.remove('sr-sumon')); await pg.waitForTimeout(400);
   check('…and so does the trip card (START must be reachable)', !y3.shown && (await look()).shown);
 
+  // + and −
+  const cam = () => E(() => { const m = SimpleView.map, c = m.getCenter(), me = __V.S.me, r = document.getElementById('sv-me').getBoundingClientRect(), p = m.project([me.lng, me.lat]); return { z: +m.getZoom().toFixed(2), off: Math.round(Math.hypot((c.lng - me.lng) * 93000, (c.lat - me.lat) * 110540)), arrow: [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)], meAt: [Math.round(p.x), Math.round(p.y)], bar: document.getElementById('sv').classList.contains('tapped'), inOff: document.getElementById('sv-zin').disabled, outOff: document.getElementById('sv-zout').disabled, saved: localStorage.getItem('simpleViewZoom') }; });
+  const z0 = await cam();
+  await pg.tap('#sv-zout'); await pg.tap('#sv-zout'); await pg.waitForTimeout(1500); const z1 = await cam();
+  check('− takes the camera up for a wider look (two taps: one whole zoom level) and does not bring up FULL VIEW', Math.abs(z0.z - z1.z - 1) < 0.03 && !z1.bar && z1.saved === '-1', { from: z0.z, to: z1.z });
+  check('…and you are still followed in the same place on the screen', z1.off <= 2 && Math.abs(z1.meAt[0] - z1.arrow[0]) <= 3 && Math.abs(z1.meAt[1] - z1.arrow[1]) <= 3 && z1.arrow[0] === z0.arrow[0] && z1.arrow[1] === z0.arrow[1], { arrow: z1.arrow, youOnMap: z1.meAt });
+  for (let i = 0; i < 8; i++) await pg.tap('#sv-zout').catch(() => {}); await pg.waitForTimeout(1500); const z2 = await cam();
+  check('− stops at its widest (4 levels out) and greys out', Math.abs(z0.z - z2.z - 4) < 0.03 && z2.outOff && !z2.inOff, { z: z2.z });
+  for (let i = 0; i < 12; i++) await E(() => document.getElementById('sv-zin').click()); await pg.waitForTimeout(1500); const z3 = await cam();
+  check('+ comes back in, to half a level closer than the start at most, and that is remembered', Math.abs(z3.z - z0.z - 0.5) < 0.03 && z3.inOff && z3.saved === '0.5', { z: z3.z, saved: z3.saved });
+  await E(() => { SimpleView.zoomBy(-1); }); await pg.waitForTimeout(900);
+
   // the way out
   const bar0 = await E(() => getComputedStyle(document.getElementById('sv-bar')).pointerEvents);
   await pg.mouse.click(195, 500); await pg.waitForTimeout(500);

@@ -10,7 +10,7 @@
   'use strict';
   const d = w.document, V = () => w.__V || {}, S = () => V().S || {};
   const X = { on: false, map: null, mk: new Map(), disp: null, bearing: 0, raf: 0, navRt: null, tapT: 0 };
-  const KEY = 'simpleView', R = Math.PI / 180;
+  const KEY = 'simpleView', ZKEY = 'simpleViewZoom', ZMIN = -4, ZMAX = 0.5, ZSTEP = 0.5, R = Math.PI / 180;   // zoom: steps out from (or half a step in past) the close view
   const pref = () => localStorage.getItem(KEY) === '1';
   let root = null, el = {};
 
@@ -21,16 +21,23 @@
       + '<g><path class="tn" d="M20 146V78c0-22 16-38 38-38h20V14l40 39-40 39V66H58c-8 0-12 5-12 12v68z" fill="url(#sv-tg)"/><path class="st" d="M47 146V52H22L60 8l38 44H73v94z" fill="url(#sv-tg)"/></g></svg>'
       + '<div id="sv-next"><b id="sv-dist"></b><span id="sv-street"></span></div><div id="sv-spd"><b id="sv-speed">0</b><i id="sv-limit" hidden></i></div></div>'
       + '<svg id="sv-me" viewBox="0 0 120 112" preserveAspectRatio="none" aria-label="You"><g></g></svg>'
+      + '<div id="sv-zoom"><button id="sv-zin" type="button" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button><button id="sv-zout" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button></div>'
       + '<div id="sv-bar"><button id="sv-full" type="button">FULL VIEW</button><button id="sv-sos" type="button">SOS</button></div>'
       + '<div id="sv-dock"><div id="sv-form"><u></u><span id="sv-form-t"></span><em id="sv-count"></em></div><div id="sv-gap"><span id="sv-gap-b"></span><div id="sv-gap-bar"><i></i><b id="sv-gap-dot"></b></div><span id="sv-gap-a"></span></div></div>';
     d.body.appendChild(root);
-    ['map', 'turn', 'dist', 'street', 'spd', 'speed', 'limit', 'me', 'form', 'form-t', 'count', 'gap', 'gap-a', 'gap-b', 'gap-dot', 'full', 'sos'].forEach((k) => (el[k] = d.getElementById('sv-' + k)));
+    ['map', 'turn', 'dist', 'street', 'spd', 'speed', 'limit', 'me', 'form', 'form-t', 'count', 'gap', 'gap-a', 'gap-b', 'gap-dot', 'full', 'sos', 'zin', 'zout'].forEach((k) => (el[k] = d.getElementById('sv-' + k)));
     { const g = el.me.querySelector('g'), p0 = 'M60 14 L104 92 L60 74 L16 92 Z', NS = 'http://www.w3.org/2000/svg';   // the arrow, stacked so it has an edge
       for (let i = 9; i >= 0; i--) { const p = d.createElementNS(NS, 'path'), v = Math.round(246 - i * 4.5), c = i === 0 ? '#ffffff' : 'rgb(' + v + ',' + v + ',' + v + ')'; p.setAttribute('d', p0); p.setAttribute('transform', 'translate(0,' + i * 1.5 + ')'); p.setAttribute('fill', c); p.setAttribute('stroke', c); p.setAttribute('stroke-width', 13); p.setAttribute('stroke-linejoin', 'round'); g.appendChild(p); } }
-    root.addEventListener('click', (e) => { if (e.target.closest('#sv-bar')) return; root.classList.add('tapped'); clearTimeout(X.tapT); X.tapT = setTimeout(() => root.classList.remove('tapped'), 4500); });
+    root.addEventListener('click', (e) => { if (e.target.closest('#sv-bar, #sv-zoom')) return; root.classList.add('tapped'); clearTimeout(X.tapT); X.tapT = setTimeout(() => root.classList.remove('tapped'), 4500); });
+    // + and −: a wider or closer look. Only the height of the camera changes: you stay where you are on the screen, followed.
+    X.adj = Math.max(ZMIN, Math.min(ZMAX, parseFloat(localStorage.getItem(ZKEY)) || 0));
+    X.zoomBy = (n) => { X.adj = Math.max(ZMIN, Math.min(ZMAX, Math.round((X.adj + n * ZSTEP) * 2) / 2)); try { localStorage.setItem(ZKEY, String(X.adj)); } catch (_) {} zoomPaint(); };
+    el.zin.onclick = () => X.zoomBy(1); el.zout.onclick = () => X.zoomBy(-1); zoomPaint();
     el.full.onclick = () => X.set(false);
     el.sos.onclick = () => { X.set(false); const b = d.getElementById('btn-sos'); if (b) b.click(); };
   }
+
+  function zoomPaint() { if (el.zin) { el.zin.disabled = X.adj >= ZMAX; el.zout.disabled = X.adj <= ZMIN; } }
 
   /* ---- the map: dark, roads, buildings, the line ---- */
   const PXM = (lat) => 1 / (78271.517 * Math.cos(lat * R) / Math.pow(2, 22));
@@ -55,7 +62,7 @@
     X.map = new w.maplibregl.Map({ container: el.map, interactive: false, attributionControl: false, fadeDuration: 0, maxPitch: 78, pitch: 66, zoom: 18.95, center: [me.lng, me.lat], bearing: X.bearing, style: s });
     X.navRt = null;
   }
-  function mapDown() { X.mk.forEach((m) => m.mk.remove()); X.mk.clear(); if (X.map) { try { X.map.remove(); } catch (_) {} X.map = null; } X.disp = null; }
+  function mapDown() { X.mk.forEach((m) => m.mk.remove()); X.mk.clear(); if (X.map) { try { X.map.remove(); } catch (_) {} X.map = null; } X.disp = null; X.z = null; }
 
   /* ---- what to show ---- */
   const FAR = { at_risk: 1, lost: 1, missing: 1, distress: 1, critical: 1 };
@@ -90,7 +97,8 @@
     const h = me.heading != null && isFinite(me.heading) && (me.speed || 0) > 1.2 ? me.heading : (X.head == null ? X.bearing : X.head); X.head = h;
     X.bearing += ((((h - X.bearing) % 360) + 540) % 360 - 180) * Math.min(1, dt * 3);
     const H = root.clientHeight || w.innerHeight, Wd = root.clientWidth || w.innerWidth;
-    X.map.jumpTo({ center: [X.disp.lng, X.disp.lat], bearing: X.bearing, pitch: 66, zoom: H > Wd ? 18.95 : 18.7, padding: { top: H * 0.23, bottom: 0, left: 0, right: 0 } });
+    const zt = (H > Wd ? 18.95 : 18.7) + (X.adj || 0); X.z = X.z == null ? zt : X.z + (zt - X.z) * Math.min(1, dt * 6);   // eased, so a tap glides
+    X.map.jumpTo({ center: [X.disp.lng, X.disp.lat], bearing: X.bearing, pitch: 66, zoom: X.z, padding: { top: H * 0.23, bottom: 0, left: 0, right: 0 } });
     el.me.style.transform = 'translate(-50%,-50%) rotate(' + ((((h - X.bearing) % 360) + 540) % 360 - 180).toFixed(1) + 'deg)';
     // the blue line: the directions being followed
     const rt = s.nav && s.nav.rt && s.nav.rt.geometry ? s.nav.rt : null;

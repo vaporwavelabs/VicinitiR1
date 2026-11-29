@@ -695,6 +695,8 @@ ride screen and reads what that screen knows; nothing underneath is changed.
   (distance beyond 10 s). The leader is marked; a rider the app has falling behind is orange; one not heard from for
   a minute is dimmed.
 - Bottom: IN FORMATION, or who is falling back, and your spacing between the rider behind and the rider ahead.
+- **+** and **−** on the right (v142): a closer or wider look, from half a zoom level closer to four levels out, in
+  half-level steps, remembered. Only the camera's height changes; you stay followed in the same place on the screen.
 - A tap brings up FULL VIEW and SOS. It steps aside by itself for an SOS, a roll call and the trip card with START.
 - Gaps are measured along the way you are heading, so on a tight bend they are approximate. The extra map is only
   alive while the view is showing.
