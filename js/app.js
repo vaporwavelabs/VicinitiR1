@@ -455,6 +455,7 @@
         const { data: mine } = await sb.from('ride_members').select('status, rides!inner(id,name,status)').eq('user_id', S.user.id).eq('ride_id', m.id).limit(1); const x = mine?.[0];
         if (x && x.rides && x.rides.status === 'live' && x.status !== 'left') { if (!S.ride && !S.solo) { toast('Back in “' + (x.rides.name || 'your ride') + '”', 3000); enterRide(m.id); } }
         else if (x || mine) localStorage.removeItem('liveRide');   // over, or left: nothing to go back to (no answer at all: keep it for next time)
+        else if (navigator.onLine === false) { const sn = lsJSON('rideSnap', {}); if (sn.ride && sn.ride.id === m.id && !S.ride && !S.solo) enterRide(m.id); }   // no signal: back in from what this phone kept
       } catch (_) {} } else if (m.id) localStorage.removeItem('liveRide'); }
   }
 
@@ -1070,7 +1071,11 @@
   }
   async function enterRide(id, toLobby = false) {
     if (!(await endSessionFor(id, 'open this ride'))) return;
-    const { data: ride, error } = await sb.from('rides').select('*').eq('id', id).single();
+    S.fromSnap = false;
+    let { data: ride, error } = await sb.from('rides').select('*').eq('id', id).single();
+    // No signal: a ride under way that this phone was in opens from what it kept (rideSnap), so the plan, the roster and
+    // the regroup points are still there. It catches up by itself when the signal is back.
+    if ((error || !ride) && navigator.onLine === false) { const sn = lsJSON('rideSnap', {}); if (sn.ride && sn.ride.id === id) { ride = sn.ride; error = null; S.fromSnap = true; toast('No signal. Showing the ride as this phone last had it.', 5000); } }
     if (error || !ride) return toast('Could not open ride');
     S.ride = ride; S.launch = freshLaunch(); await loadMembers();
     // A rider who left can come back: opening the ride again (RESUME, MY RIDES, an invite) asks, and yes puts them back in.
@@ -1088,7 +1093,9 @@
     if (ride.status === 'live' && !toLobby) startRideUI(); else if (ride.status === 'live') startRideUI(); else renderLobby();
   }
   async function loadMembers() {
-    const { data } = await sb.from('ride_members').select('*, profile:profiles(*)').eq('ride_id', S.ride.id);
+    let { data } = await sb.from('ride_members').select('*, profile:profiles(*)').eq('ride_id', S.ride.id);
+    if ((!data || (S.fromSnap && !data.length)) && navigator.onLine === false) { const sn = lsJSON('rideSnap', {}); if (sn.ride && sn.ride.id === S.ride.id && Array.isArray(sn.members)) data = sn.members; }   // no signal: the roster this phone kept
+    else if (data && data.length && S.ride.status === 'live') { try { localStorage.setItem('rideSnap', JSON.stringify({ at: Date.now(), ride: S.ride, members: data })); } catch (_) {} }
     S.members.clear(); (data || []).forEach((m) => S.members.set(m.user_id, m));
     const { data: pos } = await sb.from('positions').select('*').eq('ride_id', S.ride.id);
     S.positions.clear(); (pos || []).forEach((p) => { if (!isHiddenPos(p)) S.positions.set(p.user_id, p); });
@@ -1124,6 +1131,11 @@
     // a rider answers for themself; a team lead may check in a rider of their own team, a main leader anyone (payload.for)
     if (e.type === 'roll_call_response') { const f = e.payload?.for; S.responses.add(f && canCheckIn(e.user_id, f) ? f : e.user_id); renderRollcall(); }
     if (e.type === 'left_behind' && e.user_id !== S.user?.id) { const mtr = +e.payload?.meters || 0; S.behind.set(e.user_id, { t: Date.now(), m: mtr }); alertUI({ kind: 'behind', icon: '↩', title: firstOf(e.user_id).toUpperCase() + ' FELL BEHIND', sub: mtr ? fmtDist(mtr) + ' BEHIND THE LEADER' : 'OUTSIDE THE GROUP RADIUS', color: '#ffb020', uid: e.user_id, say: firstOf(e.user_id) + ' fell behind' }); renderRiders(); }
+    if (e.type === 'rider_silent' && e.user_id !== S.user?.id) {   // from the ride manager: not heard from, away from the group
+      const mine = S.members.get(S.user?.id), tell = isMainLead(S.user?.id) || (mine && (mine.role === 'sweep' || mine.role === 'subhost'));
+      if (tell) { const rg = window.Regroup && Regroup.nextFor ? Regroup.nextFor(e.lat, e.lng) : null, t = 'No word from ' + firstOf(e.user_id) + ' for ' + (e.payload?.minutes || 5) + ' minutes.' + (rg ? ' Their phone sends them to ' + rg.label + '.' : '');
+        toast(t, 8000); say(t); alertUI({ title: 'NO WORD FROM ' + firstOf(e.user_id).toUpperCase(), sub: 'LAST SEEN ' + (e.payload?.minutes || 5) + ' MIN AGO', uid: e.user_id, color: '#ffb020', icon: '📡' }); }
+    }
     if (e.type === 'rejoined' && e.user_id !== S.user?.id) { S.behind.delete(e.user_id); toast(who + ' is back with the group'); alertUI({ clear: e.user_id }); renderRiders(); }
     if (e.type === 'stop') { cue('ride_paused', 'Group stop'); showAlert('GROUP STOP', 'warn'); }
     if (e.type === 'resume') { hideAlert(); toast('Rolling again'); cue('ride_resumed', 'Rolling again'); }
@@ -1473,7 +1485,12 @@
     return a > HANDOVER_MS;
   }
   function leaderId() {
-    const base = baseLeaderId(); if (!S.ride || S.demo || S.solo || S.ride.status !== 'live' || !base || !quietLead(base)) return base;
+    const base = baseLeaderId(); if (!S.ride || S.demo || S.solo || S.ride.status !== 'live' || !base) return base;
+    // The ride manager on the server decides for everyone (rides.acting_lead, once a minute: db/r1/r1_05_ride_manager.sql).
+    // This phone follows it while it is online and the ride's own leader is its leader; with no signal it works it out
+    // itself by the same rule, so the group still has a reference point.
+    if (base === S.ride.host_id && 'acting_lead' in S.ride && navigator.onLine !== false) { const a = S.ride.acting_lead, m = a && S.members.get(a); return a && m && m.status !== 'left' ? a : base; }
+    if (!quietLead(base)) return base;
     const rank = (m) => (m.user_id === S.ride.host_id ? 0 : isMainLead(m.user_id) ? 1 : m.role === 'sweep' ? 2 : 3);
     const c = [...S.members.values()].filter((m) => m.user_id !== base && m.status !== 'left' && m.role !== 'spectator' && !quietLead(m.user_id))
       .sort((a, b) => rank(a) - rank(b) || String(a.joined_at || '').localeCompare(String(b.joined_at || '')) || String(a.user_id).localeCompare(String(b.user_id)));

@@ -747,6 +747,39 @@ carried on (it lives on the server), but only the creator could start or end it 
 Tests: `node tests/lead.js` (14, the app). The server rules were checked with 17 SQL cases as each kind of rider, then
 rolled back.
 
+## The ride manager and the phone's fallback (v147)
+
+Two halves, because neither can cover a lost signal alone: the server cannot reach a phone with no signal, and a phone
+with no signal cannot see the others.
+
+**On the server: the ride manager** (`run_ride_manager`, every minute, `db/r1/r1_05_ride_manager.sql`). It looks after
+every ride under way, whoever's phone is on.
+
+- **One stand-in leader for everyone** (`rides.acting_lead`). The creator quiet for two minutes, or gone: co-leaders,
+  then the sweep, then the others as they joined; back to the creator when they are heard from. Phones follow it while
+  they are online. Riders cannot set it.
+- **A silent rider is reported once** to the creator, co-leaders, team leaders and the sweep, in the app and as a
+  notification ("No word from Ivo for 5 minutes"): not heard from for five minutes, and their last position over 300 m
+  from every rider who is being heard from. Riders who went quiet together (a stop, the end of the ride) are not
+  reported, and nothing is sent when nobody at all is being heard from.
+- "Heard from" is the server's own clock (`positions.seen_at`), not the phone's.
+
+**On the phone: regroup** (`js/regroup.js`). Needs no server.
+
+- **Regroup points** are the ride's own planned stops and its end, in order (ride setup: STOPS and END).
+- **No contact for three minutes** in a ride under way (nothing heard from any other rider, or the phone itself offline
+  for a minute): it is said once, and a bar across the top of every view names the next regroup point ahead of you and
+  how far, with GO for directions. It moves on as you pass a point and goes when the group is heard from again.
+  Every phone applies the same rule to the same plan, so a split group waits at the same place.
+- **With no signal the phone picks the stand-in leader itself**, by the server's rule.
+- **A ride under way is kept on the phone** (`rideSnap`): opened again with no signal, it comes up with its roster,
+  plan and regroup points, and catches up when the signal is back.
+
+Not possible in a web app: phones talking to each other with no signal, working with the screen locked or the app in
+the background, and a notification reaching a phone with no signal.
+
+Tests: `node tests/regroup.js` (20, the app). The server job was checked with 9 SQL cases on a test ride, then rolled back.
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name
