@@ -326,6 +326,7 @@
   const T = O.trail = Object.assign({ ride: null, pts: [] }, ls.get('owTrail', {}));
   const hiddenRow = (r) => !r || r.accuracy_m === -1 || r.lat == null || (r.lat === 0 && r.lng === 0);
   const linkDown = () => navigator.onLine === false || Q.fails >= 1;
+  O.linkDown = linkDown;   // read by js/app.js and js/regroup.js: a phone with no signal often still says it is online
   let trailSaveT = 0;
   const saveTrail = (force) => { if (force || now() - trailSaveT > 5000) { trailSaveT = now(); ls.set('owTrail', T.pts.length ? { ride: T.ride, pts: T.pts } : null); } };
   /* Which points to keep: SQUISH (Muckell et al.). The buffer holds 200 points; when it is full the point that matters

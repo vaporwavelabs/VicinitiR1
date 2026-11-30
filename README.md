@@ -780,6 +780,17 @@ the background, and a notification reaching a phone with no signal.
 
 Tests: `node tests/regroup.js` (20, the app). The server job was checked with 9 SQL cases on a test ride, then rolled back.
 
+## Fixes from the review (v149)
+
+- **A team leader who loses their team is a rider, not a co-leader.** A co-leader is a `subhost` with no team, so a team
+  leader whose team was deleted (or who was moved to "No group") used to become a co-leader, able to end the ride,
+  without anyone choosing it. The server now makes them a rider (`db/r1/r1_06_team_leader_stays_leader.sql`), the
+  team screen does the same, and a change the server refuses is now shown instead of looking done.
+- **No signal is noticed even when the phone says it is online** (iPhones often do). The link also counts as down when
+  position uploads are failing (`Overwatch.linkDown`). For 30 seconds of that, the phone works out the stand-in leader
+  itself; for a minute, the regroup bar shows; and a ride opens from what the phone kept whenever the server cannot be
+  reached. The phone's own "offline" still counts at once.
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name

@@ -455,7 +455,7 @@
         const { data: mine } = await sb.from('ride_members').select('status, rides!inner(id,name,status)').eq('user_id', S.user.id).eq('ride_id', m.id).limit(1); const x = mine?.[0];
         if (x && x.rides && x.rides.status === 'live' && x.status !== 'left') { if (!S.ride && !S.solo) { toast('Back in “' + (x.rides.name || 'your ride') + '”', 3000); enterRide(m.id); } }
         else if (x || mine) localStorage.removeItem('liveRide');   // over, or left: nothing to go back to (no answer at all: keep it for next time)
-        else if (navigator.onLine === false) { const sn = lsJSON('rideSnap', {}); if (sn.ride && sn.ride.id === m.id && !S.ride && !S.solo) enterRide(m.id); }   // no signal: back in from what this phone kept
+        else { const sn = lsJSON('rideSnap', {}); if (sn.ride && sn.ride.id === m.id && !S.ride && !S.solo) enterRide(m.id); }   // no answer at all (no signal): back in from what this phone kept
       } catch (_) {} } else if (m.id) localStorage.removeItem('liveRide'); }
   }
 
@@ -1075,7 +1075,7 @@
     let { data: ride, error } = await sb.from('rides').select('*').eq('id', id).single();
     // No signal: a ride under way that this phone was in opens from what it kept (rideSnap), so the plan, the roster and
     // the regroup points are still there. It catches up by itself when the signal is back.
-    if ((error || !ride) && navigator.onLine === false) { const sn = lsJSON('rideSnap', {}); if (sn.ride && sn.ride.id === id) { ride = sn.ride; error = null; S.fromSnap = true; toast('No signal. Showing the ride as this phone last had it.', 5000); } }
+    if ((error || !ride) && (netFail(error) || noSignal())) { const sn = lsJSON('rideSnap', {}); if (sn.ride && sn.ride.id === id) { ride = sn.ride; error = null; S.fromSnap = true; toast('No signal. Showing the ride as this phone last had it.', 5000); } }
     if (error || !ride) return toast('Could not open ride');
     S.ride = ride; S.launch = freshLaunch(); await loadMembers();
     // A rider who left can come back: opening the ride again (RESUME, MY RIDES, an invite) asks, and yes puts them back in.
@@ -1093,8 +1093,8 @@
     if (ride.status === 'live' && !toLobby) startRideUI(); else if (ride.status === 'live') startRideUI(); else renderLobby();
   }
   async function loadMembers() {
-    let { data } = await sb.from('ride_members').select('*, profile:profiles(*)').eq('ride_id', S.ride.id);
-    if ((!data || (S.fromSnap && !data.length)) && navigator.onLine === false) { const sn = lsJSON('rideSnap', {}); if (sn.ride && sn.ride.id === S.ride.id && Array.isArray(sn.members)) data = sn.members; }   // no signal: the roster this phone kept
+    let { data, error: merr } = await sb.from('ride_members').select('*, profile:profiles(*)').eq('ride_id', S.ride.id);
+    if ((!data || (S.fromSnap && !data.length)) && (S.fromSnap || netFail(merr) || noSignal())) { const sn = lsJSON('rideSnap', {}); if (sn.ride && sn.ride.id === S.ride.id && Array.isArray(sn.members)) data = sn.members; }   // no signal: the roster this phone kept
     else if (data && data.length && S.ride.status === 'live') { try { localStorage.setItem('rideSnap', JSON.stringify({ at: Date.now(), ride: S.ride, members: data })); } catch (_) {} }
     S.members.clear(); (data || []).forEach((m) => S.members.set(m.user_id, m));
     const { data: pos } = await sb.from('positions').select('*').eq('ride_id', S.ride.id);
@@ -1290,7 +1290,13 @@
       if (uid) await sb.from('ride_members').update({ role: 'subhost', subgroup_id: gid }).eq('ride_id', S.ride.id).eq('user_id', uid);
       await loadMembers(); renderGroups(); toast(uid ? 'Sub-officer assigned' : 'Leader removed');
     }));
-    $$('[data-delg]').forEach((b) => (b.onclick = async () => { if (!confirm('Delete this group?')) return; await sb.from('ride_members').update({ subgroup_id: null }).eq('ride_id', S.ride.id).eq('subgroup_id', b.dataset.delg); await sb.from('subgroups').delete().eq('id', b.dataset.delg); await loadMembers(); renderGroups(); }));
+    // a team's leader goes back to rider with the team (db/r1/r1_06): only the creator makes someone a co-leader
+    const refused = (error) => { if (!error) return false; toast(/creator/i.test(error.message || '') ? error.message : 'Could not change that: ' + (error.message || 'try again'), 4500); return true; };
+    $$('[data-delg]').forEach((b) => (b.onclick = async () => { if (!confirm('Delete this group?')) return; const gid = b.dataset.delg;
+      let r = await sb.from('ride_members').update({ subgroup_id: null, role: 'rider' }).eq('ride_id', S.ride.id).eq('subgroup_id', gid).eq('role', 'subhost');
+      if (!refused(r.error)) r = await sb.from('ride_members').update({ subgroup_id: null }).eq('ride_id', S.ride.id).eq('subgroup_id', gid);
+      if (!refused(r.error)) refused((await sb.from('subgroups').delete().eq('id', gid)).error);
+      await loadMembers(); renderGroups(); }));
     const ml = $('#gr-members'); ml.innerHTML = '<div class="share-title">RIDERS</div>';
     for (const m of S.members.values()) {
       if (m.status === 'left' || m.role === 'host') continue;
@@ -1300,8 +1306,12 @@
         <select data-role="${m.user_id}"${!isCreator() && m.role === 'subhost' ? ' disabled' : ''}>${['rider', 'subhost', 'medic', 'mechanic', 'sweep', 'spectator'].filter((r) => r !== 'subhost' || isCreator() || m.role === 'subhost').map((r) => `<option value="${r}"${r === m.role ? ' selected' : ''}>${r === 'subhost' ? (m.subgroup_id ? 'team leader' : 'co-leader') : r}</option>`).join('')}</select>`;   // co-leaders are named by the creator only
       ml.appendChild(d);
     }
-    $$('[data-grp]').forEach((s) => (s.onchange = async () => { await sb.from('ride_members').update({ subgroup_id: s.value || null }).eq('ride_id', S.ride.id).eq('user_id', s.dataset.grp); const m = S.members.get(s.dataset.grp); if (m) m.subgroup_id = s.value || null; renderGroups(); }));
-    $$('[data-role]').forEach((s) => (s.onchange = async () => { await sb.from('ride_members').update({ role: s.value }).eq('ride_id', S.ride.id).eq('user_id', s.dataset.role); const m = S.members.get(s.dataset.role); if (m) m.role = s.value; }));
+    $$('[data-grp]').forEach((s) => (s.onchange = async () => { const m = S.members.get(s.dataset.grp), gid = s.value || null, upd = { subgroup_id: gid };
+      if (m && m.role === 'subhost' && m.subgroup_id && !gid) upd.role = 'rider';   // a team leader with no team is a rider, not a co-leader
+      const { error } = await sb.from('ride_members').update(upd).eq('ride_id', S.ride.id).eq('user_id', s.dataset.grp);
+      if (refused(error)) { await loadMembers(); return renderGroups(); } if (m) Object.assign(m, upd); renderGroups(); }));
+    $$('[data-role]').forEach((s) => (s.onchange = async () => { const { error } = await sb.from('ride_members').update({ role: s.value }).eq('ride_id', S.ride.id).eq('user_id', s.dataset.role);
+      if (refused(error)) { await loadMembers(); return renderGroups(); } const m = S.members.get(s.dataset.role); if (m) m.role = s.value; }));
   }
 
   function memberRow(m) {
@@ -1479,6 +1489,17 @@
      they joined. The leader takes it back the moment they are heard from again. Standing in is being the group's
      reference point (the radius, FOLLOW THE LEADER); what a rider may do to the ride is still down to creator and co-leader. */
   const HANDOVER_MS = 120e3;
+  /* NO SIGNAL. A phone that loses its mobile signal often still says it is online (iPhones above all), so the phone's own
+     flag is not enough: the link is also down when position uploads are failing (js/overwatch.js). It has to stay down
+     for `ms` before this answers yes, so one failed upload does not flip the leader back and forth. */
+  let downSince = 0;
+  function noSignal(ms) {
+    if (navigator.onLine === false) return true;   // the phone itself says so: no doubt about it
+    const d = !!(window.Overwatch && Overwatch.linkDown && Overwatch.linkDown());
+    if (!d) { downSince = 0; return false; } downSince = downSince || Date.now(); return Date.now() - downSince >= (ms || 0);
+  }
+  // a request that failed for want of a network (not "not found" or "not allowed"): the server never answered
+  const netFail = (error) => !!error && (!error.code || /fetch|network|load failed|timeout/i.test(String(error.message || '')));
   function quietLead(id) {
     if (id === S.user?.id) return false; const m = S.members.get(id); if (!m || m.status === 'left') return true;
     const a = ageOf(id); if (a == null) { const st = Date.parse(S.ride?.started_at || '') || S.startedAt || Date.now(); return Date.now() - st > HANDOVER_MS; }   // never heard from since the ride began
@@ -1489,7 +1510,7 @@
     // The ride manager on the server decides for everyone (rides.acting_lead, once a minute: db/r1/r1_05_ride_manager.sql).
     // This phone follows it while it is online and the ride's own leader is its leader; with no signal it works it out
     // itself by the same rule, so the group still has a reference point.
-    if (base === S.ride.host_id && 'acting_lead' in S.ride && navigator.onLine !== false) { const a = S.ride.acting_lead, m = a && S.members.get(a); return a && m && m.status !== 'left' ? a : base; }
+    if (base === S.ride.host_id && 'acting_lead' in S.ride && !noSignal(30e3)) { const a = S.ride.acting_lead, m = a && S.members.get(a); return a && m && m.status !== 'left' ? a : base; }
     if (!quietLead(base)) return base;
     const rank = (m) => (m.user_id === S.ride.host_id ? 0 : isMainLead(m.user_id) ? 1 : m.role === 'sweep' ? 2 : 3);
     const c = [...S.members.values()].filter((m) => m.user_id !== base && m.status !== 'left' && m.role !== 'spectator' && !quietLead(m.user_id))

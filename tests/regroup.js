@@ -77,6 +77,27 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   await E(([M, LAT, LNG]) => { const S = __V.S; S.members.get(S.user.id).role = 'rider'; document.getElementById('toast').textContent = ''; __V.onEvent({ id: 9002, ride_id: 'r-rg', user_id: 'cam', type: 'rider_silent', payload: { minutes: 5 }, lat: LAT, lng: LNG, created_at: new Date().toISOString() }); }, [M, LAT, LNG]); await pg.waitForTimeout(500);
   check('an ordinary rider is not', !/No word from Cam/.test(await E(() => (document.getElementById('toast') || {}).textContent || '')));
 
+  // ---- no signal while the phone still says it is online (iPhones above all) ----
+  await E(() => { __V.S.ride.acting_lead = null; __V.S.members.get(__V.S.user.id).role = 'sweep'; __pos('nora', 3000, 300); __pos('cam', 2950, 300); __pos('ivo', 2900, 300);
+    window.__ld = Overwatch.linkDown; Overwatch.linkDown = () => true; });   // uploads failing
+  const n1 = await look();
+  check('uploads failing but the phone says it is online: at first the server’s last answer still stands (no flapping on one failed upload)', n1.lead === 'nora' && (await E(() => navigator.onLine)), n1.lead);
+  await E(() => { window.__realNow = Date.now; const t0 = Date.now(); Date.now = () => window.__realNow() + 70000; Regroup.tick(); });
+  const n2 = await look();
+  check('…after 30 seconds of it, the phone works out the stand-in itself (nobody else heard from: you, the sweep)', n2.lead === (await E(() => __V.S.user.id)), n2.lead);
+  check('…and after a minute it counts as no contact: the regroup bar shows', n2.bar && /^REGROUP AT /.test(n2.text), n2);
+  await E(() => { Date.now = window.__realNow; Overwatch.linkDown = window.__ld; __pos('nora', 3000, 0); __pos('cam', 2950, 0); __pos('ivo', 2900, 0); }); await pg.waitForTimeout(300);
+  const n3 = await look();
+  check('uploads go through again: the bar goes and the server’s answer is followed again', !n3.bar && n3.lead === 'nora', n3);
+
+  // reopening while the phone says online but the server cannot be reached
+  await E(() => { const S = __V.S; localStorage.setItem('rideSnap', JSON.stringify({ at: Date.now(), ride: S.ride, members: [...S.members.values()] })); S.ride = null; S.members.clear(); S.startedAt = null; });
+  await pg.route('**/rest/v1/**', (r) => r.abort('internetdisconnected'));
+  await E(() => __V.enterRide('r-rg')); await pg.waitForTimeout(3500);
+  const o2 = await E(() => { const S = __V.S; return { ride: S.ride && S.ride.id, members: S.members.size, online: navigator.onLine }; });
+  check('the server cannot be reached though the phone says it is online: the ride opens from what the phone kept', o2.online && o2.ride === 'r-rg' && o2.members === 4, o2);
+  await pg.unroute('**/rest/v1/**');
+
   // ---- a ride kept on the phone opens with no signal ----
   await E(() => { const S = __V.S; localStorage.setItem('rideSnap', JSON.stringify({ at: Date.now(), ride: S.ride, members: [...S.members.values()] })); S.ride = null; S.members.clear(); S.startedAt = null; });
   await ctx.setOffline(true); await pg.waitForTimeout(300);

@@ -39,6 +39,18 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   const lr = await lobby('rider'), lc = await lobby('subhost');
   check('before the ride: a co-leader gets START, EDIT RIDE and GROUPS like the creator; a rider does not', lc.start && lc.edit && lc.groups && !lr.start && !lr.edit && !lr.groups, { rider: lr, coLeader: lc });
 
+  // ---- teams: a team leader who loses their team is a rider, not a co-leader ----
+  await E(() => document.getElementById('btn-just-ride').click()); await pg.waitForFunction(() => __V.S.solo && __V.S.startedAt, null, { timeout: 20000 }).catch(() => {});
+  await setup('rider'); writes.members.length = 0;
+  await E(() => { const S = __V.S; S.ride.host_id = S.user.id; S.members.get(S.user.id).role = 'host'; S.members.get('nora').role = 'rider'; S.ride.status = 'scheduled'; S.startedAt = null; document.getElementById('btn-groups').click(); });
+  await pg.waitForTimeout(800);
+  const g0 = await E(() => { const sel = document.querySelector('[data-grp="dee"]'); if (!sel) return null; sel.value = ''; sel.dispatchEvent(new Event('change')); return true; }); await pg.waitForTimeout(1200);
+  check('moving a team leader to No group sends them back to rider (the creator names co-leaders separately)', g0 && writes.members.length === 1 && writes.members[0].subgroup_id === null && writes.members[0].role === 'rider' && (await E(() => __V.S.members.get('dee').role)) === 'rider', writes.members);
+  writes.members.length = 0; await E(() => { const S = __V.S, m = S.members.get('dee'); m.role = 'subhost'; m.subgroup_id = 'g1'; document.getElementById('btn-groups').click(); }); await pg.waitForTimeout(600);
+  await E(() => { window.confirm = () => true; const b = document.querySelector('[data-delg="g1"]'); if (b) b.click(); }); await pg.waitForTimeout(1500);
+  check('deleting a team sends its leader back to rider first, then empties the team', writes.members.length >= 2 && writes.members[0].role === 'rider' && writes.members[0].subgroup_id === null && writes.members[1].subgroup_id === null && !('role' in writes.members[1]), writes.members);
+  await E(() => document.getElementById('btn-just-ride').click()); await pg.waitForFunction(() => __V.S.solo && __V.S.startedAt, null, { timeout: 20000 }).catch(() => {});
+
   // ---- the stand-in leader ----
   await E(() => document.getElementById('btn-just-ride').click()); await pg.waitForFunction(() => __V.S.solo && __V.S.startedAt, null, { timeout: 20000 }).catch(() => {});
   await setup('rider'); await pg.waitForTimeout(2500);

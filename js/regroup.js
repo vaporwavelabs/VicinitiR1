@@ -51,7 +51,9 @@
   function tick() {
     const s = S(), live = !!(s.ride && !s.solo && !s.demo && !s.sim && s.ride.status === 'live' && s.startedAt);
     let lost = false;
-    if (live) { const c = G.contact(), off = G.offAt && Date.now() - G.offAt > OFFLINE_MS, settled = Date.now() - s.startedAt > LOST_MS; lost = c.others > 0 && settled && (off || !c.heard); }
+    // the link counts as down when the phone says so, or when position uploads are failing (a phone with no signal often still says it is online)
+    const ow = w.Overwatch && w.Overwatch.linkDown ? w.Overwatch.linkDown() : false; if (ow) G.downAt = G.downAt || Date.now(); else G.downAt = 0;
+    if (live) { const c = G.contact(), off = (G.offAt && Date.now() - G.offAt > OFFLINE_MS) || (G.downAt && Date.now() - G.downAt > OFFLINE_MS), settled = Date.now() - s.startedAt > LOST_MS; lost = c.others > 0 && settled && (off || !c.heard); }
     if (!live && !G.lost) return;
     build();
     if (lost) {
