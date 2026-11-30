@@ -29,6 +29,7 @@
   const practice = () => !!S.demo;                       // demo ride or practice run
   const mine = () => !!(S.sos && S.sos.user_id === meId());
   const here = () => (S.me && S.me.lat != null ? S.me : null);
+  const offline = () => navigator.onLine === false || !!(window.Overwatch && Overwatch.linkDown && Overwatch.linkDown());
   const coord = (p) => p.lat.toFixed(5) + ', ' + p.lng.toFixed(5);
   const mapUrl = (p) => 'https://maps.google.com/?q=' + p.lat.toFixed(5) + ',' + p.lng.toFixed(5);
   const acc = (p) => (p && p.acc ? ' (±' + Math.round(S.units === 'kmh' ? p.acc : p.acc * 3.281) + (S.units === 'kmh' ? ' m)' : ' ft)') : '');
@@ -87,7 +88,7 @@
     if (!(S.ride || S.solo)) return toast('SOS is available during a ride');
     try { if (U.setState) U.setState('peek'); } catch (_) {}   // the bar stays in view under the menu, with the switch on it
     const ec = prof().emergency_contact_name || '';
-    $('#so-note').textContent = practice() ? 'Practice run: 911 will NOT be called.' : inGroup() ? 'Calls 911 from this phone and alerts your riders with your location.' : 'Calls 911 from this phone. Your name, number and GPS position are shown to read out.';
+    $('#so-note').textContent = practice() ? 'Practice run: 911 will NOT be called.' : inGroup() ? (offline() ? 'No data signal: 911 can still be called. Your riders are alerted the moment the signal is back.' : 'Calls 911 from this phone and alerts your riders with your location.') : 'Calls 911 from this phone. Your name, number and GPS position are shown to read out.';
     $('#so-lbl').textContent = inGroup() ? 'NOT AN EMERGENCY · TELL YOUR RIDERS' : 'NOT AN EMERGENCY · TEXT YOUR EMERGENCY CONTACT';
     const cb = $('[data-so=contact] span', menu); cb.textContent = ec ? 'CALL ' + ec.toUpperCase().slice(0, 22) : 'CALL EMERGENCY CONTACT';
     knobHome(); X.open = true; menu.hidden = false; document.body.classList.add('sos-open'); X.paint(); address();
@@ -137,7 +138,7 @@
     if (card.hidden) return;
     const p = here(), ph = X.phone(), pr = !!X.practice;
     $('#sc-title').textContent = pr ? 'PRACTICE RUN · 911 NOT CALLED' : 'CALLING 911';
-    $('#sc-sub').textContent = pr ? 'In a real emergency this screen calls 911. Use the red button to call for real.' : 'Tell the dispatcher these details.' + (inGroup() ? ' Your riders have been alerted.' : '');
+    $('#sc-sub').textContent = pr ? 'In a real emergency this screen calls 911. Use the red button to call for real.' : 'Tell the dispatcher these details.' + (inGroup() ? (offline() ? ' No data signal: your riders are alerted the moment it is back. A text can still get through.' : ' Your riders have been alerted.') : '');
     $('#sc-name').textContent = myName();
     $('#sc-phone').innerHTML = ph ? esc(ph) : `<button type='button' id='sc-addph'>ADD YOUR NUMBER IN PROFILE</button>`;
     const ap = $('#sc-addph'); if (ap) ap.onclick = () => { hideCard(); try { S.backTo = 'ride'; V.go('profile'); window.ProfileCard && ProfileCard.to('pf-phone'); } catch (_) {} };

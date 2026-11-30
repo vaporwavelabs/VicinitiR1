@@ -800,6 +800,23 @@ screen that pops up taller (profile, settings) covers the rest. Sideways the men
 Map framings that used to leave room for the menu (the trip preview, the orbit view) now leave only what is still under
 it (`UI2.cover`). `css/ui2.css`, `applyH` in `js/ui2.js`. Test: `node tests/mapcut.js` (6).
 
+## No signal during a group ride: outbox, low battery, signing out (v151)
+
+- **Outbox.** With no signal, what a rider tells the group is kept on the phone instead of failing: an SOS, the SOS
+  menu's WAIT FOR ME / I'M LOST / MECHANICAL ISSUE, messages, roll call answers, falling behind and back, check-ins,
+  stops. It goes in order the moment the signal is back, each marked with when it really happened
+  (`payload.queued_at`), and the rider is told both times. Kept through a reload for 3 hours. Not kept: timed things
+  (the countdown, READY) and automatic statuses such as the fuel report, which the next one replaces. One the server
+  turns down (the ride is over) is dropped. (`event` and `flushOutbox` in `js/app.js`.)
+- **The SOS screens** say, with no data signal, that a call to 911 can still get through (any network carries it) and
+  that the riders are alerted when the signal is back. The texts to 911 and to your emergency contact were already there.
+- **Low battery.** The creator, co-leaders, team leaders and the sweep are told once per rider when a phone drops to
+  15% ("Zed's phone battery is at 12%."), since a phone about to die is a rider about to go quiet.
+- **Signing out during a ride** asks first and says what it means: a rider's position stops; for a leader the ride
+  carries on and another rider stands in after two minutes; a solo ride ends and is saved.
+
+Test: `node tests/outbox.js` (16).
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name

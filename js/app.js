@@ -435,7 +435,13 @@
   });
   // Sign-in is email only for now (password, emailed link, or password reset). Google/Facebook were removed until
   // those providers are set up in Supabase; see git history for the oauth() helper.
-  $('#btn-signout').onclick = async () => { await sb.auth.signOut(); S.demo = false; go('welcome'); };
+  // signing out during a ride under way says what it means first (the ride carries on without you)
+  $('#btn-signout').onclick = async () => {
+    const k = sessionKind(), name = S.ride ? '“' + (S.ride.name || 'this ride') + '”' : '';
+    if (k === 'solo' && !confirm('You are on a solo ride.\n\nSign out? It ends and is saved to your rides.')) return;
+    if (k === 'live' && !confirm(isMainLead(S.user?.id) ? 'You are leading ' + name + '.\n\nSign out? The ride carries on: your position stops, and after two minutes another rider stands in as leader.' : 'You are riding with ' + name + '.\n\nSign out? Your position stops, so the group sees you as quiet. Signing back in takes you back to the ride.')) return;
+    if (k === 'solo') endSoloQuiet();
+    await sb.auth.signOut(); S.demo = false; go('welcome'); };
 
   /* ---------- home ---------- */
   async function refreshHome() {
@@ -1163,7 +1169,31 @@
   }
   // sends at once and returns a promise. (The database call only goes out when something waits on it, so callers that
   // did not wait, such as falling behind, leader ready and the start countdown, were never actually reaching the group.)
-  const event = (type, payload = {}) => { try { return sb.from('ride_events').insert({ ride_id: S.ride.id, user_id: S.user.id, type, payload, lat: S.me?.lat ?? null, lng: S.me?.lng ?? null }).then((r) => r, (error) => ({ error })); } catch (error) { return Promise.resolve({ error }); } };
+  /* OUTBOX. With no signal, what a rider tells the group (an SOS, WAIT FOR ME and the other alerts, a message, a roll call
+     answer, falling behind or back) is kept on the phone, in order, and sent the moment the signal is back, marked with
+     when it really happened (payload.queued_at). Timed things (the countdown, READY) are not kept: late they would be wrong.
+     Kept through a reload, for 3 hours at most. */
+  const OUTBOX = 'rideOutbox', KEEP = ['sos', 'sos_cleared', 'message', 'left_behind', 'rejoined', 'roll_call_response', 'check_in', 'on_way', 'late', 'cancel', 'stop', 'resume', 'note', 'pit_stop'];
+  const outbox = () => lsJSON(OUTBOX, []).filter((r) => r && Date.now() - (r.at || 0) < 3 * 3600e3);
+  const keepOut = (row) => { try { const q = outbox(); q.push(Object.assign({}, row, { at: Date.now() })); localStorage.setItem(OUTBOX, JSON.stringify(q.slice(-40))); } catch (_) {}
+    toast(row.type === 'sos' ? 'No signal. Your SOS goes to your riders the moment the signal is back. A call to 911 can still get through.' : 'No signal. Sent to your riders when the signal is back.', 5000); };
+  let flushing = false;
+  async function flushOutbox() {
+    if (flushing || !sb || !S.user) return; let q = outbox(); if (!q.length) { localStorage.removeItem(OUTBOX); return; } flushing = true; let sent = 0;
+    try { while (q.length) { const r = q[0], row = { ride_id: r.ride_id, user_id: r.user_id, type: r.type, payload: Object.assign({}, r.payload, { queued_at: new Date(r.at).toISOString() }), lat: r.lat, lng: r.lng };
+        if (row.user_id !== S.user.id) { q.shift(); continue; }
+        let res; try { res = await sb.from('ride_events').insert(row); } catch (error) { res = { error }; }
+        if (res && res.error && netFail(res.error)) break;   // still no signal: try again later
+        q.shift(); if (!res || !res.error) sent++; localStorage.setItem(OUTBOX, JSON.stringify(q)); }   // (refused for another reason, e.g. the ride is over: dropped)
+    } finally { flushing = false; }
+    if (!q.length) localStorage.removeItem(OUTBOX); if (sent) toast('Signal back: ' + sent + (sent === 1 ? ' alert' : ' alerts') + ' sent to your riders.', 3500);
+  }
+  window.addEventListener('online', () => setTimeout(flushOutbox, 1500)); setInterval(() => { if (lsJSON(OUTBOX, []).length && !noSignal()) flushOutbox(); }, 15000);
+  const event = (type, payload = {}) => {
+    const row = { ride_id: S.ride.id, user_id: S.user.id, type, payload, lat: S.me?.lat ?? null, lng: S.me?.lng ?? null }, keep = KEEP.includes(type) && !S.demo && !(type === 'message' && payload && !payload.text && !payload.alert);   // (an automatic status, e.g. fuel, is replaced by the next one: not kept)
+    const out = (error) => { if (keep && netFail(error)) { keepOut(row); return { error: null, queued: true }; } return { error }; };
+    try { if (keep && lsJSON(OUTBOX, []).length && navigator.onLine === false) { keepOut(row); return Promise.resolve({ error: null, queued: true }); }   // keep the order: behind what is already waiting
+      return sb.from('ride_events').insert(row).then((r) => (r && r.error ? out(r.error) : r), out); } catch (error) { return Promise.resolve(out(error)); } };
 
   /* ---------- lobby ---------- */
   const fmtT = (d) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -1532,6 +1562,10 @@
     if (S.solo) return soloTick();
     if (!S.ride) return;
     const lead = leaderId(); const lp = S.positions.get(lead); const amLead = lead === S.user?.id; leadWatch(lead);
+    // LOW BATTERY: the creator, co-leaders, team leaders and the sweep are told once per rider when a phone drops to 15%
+    // (every position carries its battery). A phone about to die is a rider about to go quiet.
+    { const mine = S.members.get(S.user?.id); if (!S.demo && (isMainLead(S.user?.id) || (mine && (mine.role === 'sweep' || mine.role === 'subhost')))) { S.lowBatt = S.lowBatt || new Set();
+      for (const [id, m] of S.members) { if (id === S.user?.id || m.status === 'left' || S.lowBatt.has(id)) continue; const b = battOf(id); if (b != null && b <= 0.15) { S.lowBatt.add(id); const t = firstOf(id) + '’s phone battery is at ' + Math.round(b * 100) + '%.'; toast(t, 6000); say(t); } } } }
     let leadM = null; if (S.me && lp && !amLead) leadM = Geo.distanceMeters(S.me.lat, S.me.lng, lp.lat, lp.lng);
     let meetM = null; if (S.me && S.ride.meeting_lat) meetM = Geo.distanceMeters(S.me.lat, S.me.lng, S.ride.meeting_lat, S.ride.meeting_lng);
     // left-behind logic
@@ -2130,7 +2164,7 @@
   }
   function leaveRide() {
     // leaving a ride takes your last position with it, so nobody keeps a pin of where you were
-    S.actLead = undefined; try { localStorage.removeItem('rideSnap'); } catch (_) {}   // the roster kept for no-signal use goes with the ride
+    S.actLead = undefined; S.lowBatt = null; try { localStorage.removeItem('rideSnap'); } catch (_) {}   // the roster kept for no-signal use goes with the ride
     try { localStorage.removeItem('liveRide'); } catch (_) {}   // left on purpose (ended, left, switched): do not go back in by itself
     try { if (S.ride && !S.demo && S.user && sb && S.leftRideId !== S.ride.id) blankMyPos(); } catch (_) {}   // (a rider who left took it down already)
     S.behind.clear(); S.lost.clear(); S.seenLive.clear(); S.left = false; S.farT = 0;
@@ -2779,7 +2813,7 @@
   }
   try { const g = (f) => { try { return f(); } catch (_) { return null; } }; window.__V = { S, go, beforeReload, popBottom, snapToRoute: g(() => snapToRoute), voiceSaved: () => (S.user && S.user.user_metadata && S.user.user_metadata.voice) || null,
       // keep the chosen voice with the account (not for a practice run or signed out; never awaited inside an auth callback)
-      saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), baseLeaderId: g(() => baseLeaderId), isCreator: g(() => isCreator), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), resubscribe: () => { try { if (S.ride && !S.demo && !S.solo && sb) subscribe(); } catch (e) { console.warn(e); } }, joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), enterRide: g(() => enterRide), joinCode: g(() => joinCode), askJoin: g(() => askJoin), renderLobby: g(() => renderLobby), renderRollcall: g(() => renderRollcall), leadsTeam: g(() => leadsTeam), isMainLead: g(() => isMainLead), crTeams: () => crTeams, teamName: g(() => teamName), loadRides: g(() => loadRides), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
+      saveVoice: (v) => { if (S.demo || !S.user || !sb || !sb.auth || !sb.auth.updateUser) return; setTimeout(() => { try { sb.auth.updateUser({ data: { voice: v } }).then(() => {}, () => {}); } catch (_) {} }, 0); }, applyCam: g(() => applyCam), camInit: g(() => camInit), setHudTheme: g(() => setHudTheme), HUD_T: g(() => HUD_T), HUD_N: g(() => HUD_N), HUD_HELP: g(() => HUD_HELP), openOV: g(() => openOV), menu: g(() => menu), get OV() { return g(() => OV); }, saveOV: g(() => saveOV), applyOV: g(() => applyOV), fx: g(() => fx), toast: g(() => toast), setFollowUI: g(() => setFollowUI), posOf: g(() => posOf), nameOf: g(() => nameOf), avOf: g(() => avOf), avStyle: g(() => avStyle), fmtDist: g(() => fmtDist), preLive: g(() => preLive), leaderId: g(() => leaderId), baseLeaderId: g(() => baseLeaderId), isCreator: g(() => isCreator), simStart: g(() => simStart), setTarget: g(() => setTarget), sb: g(() => sb), resubscribe: () => { try { if (S.ride && !S.demo && !S.solo && sb) subscribe(); } catch (e) { console.warn(e); } }, joinUrl: g(() => joinUrl), eventText: g(() => eventText), event: g(() => event), say: g(() => say), cue: g(() => cue), mustShare: g(() => mustShare), hiddenByMe: g(() => hiddenByMe), setVisible: g(() => setVisible), syncShare: g(() => syncShare), visFrom: g(() => visFrom), checkInGate: g(() => checkInGate), startRideUI: g(() => startRideUI), onEvent: g(() => onEvent), rideRow: g(() => rideRow), navTo: g(() => navTo), rideTrip: g(() => rideTrip), tripCard: g(() => tripCard), sendSOS: g(() => sendSOS), showEmergency: g(() => showEmergency), behindStep: g(() => behindStep), renderRiders: g(() => renderRiders), enterRide: g(() => enterRide), flushOutbox: g(() => flushOutbox), joinCode: g(() => joinCode), askJoin: g(() => askJoin), renderLobby: g(() => renderLobby), renderRollcall: g(() => renderRollcall), leadsTeam: g(() => leadsTeam), isMainLead: g(() => isMainLead), crTeams: () => crTeams, teamName: g(() => teamName), loadRides: g(() => loadRides), seen: { ageOf, isStale, agoTxt, battOf, battTxt, pinTag, seenLine } }; } catch (e) { console.warn('expose', e); }
   boot();
 })();
 ;
