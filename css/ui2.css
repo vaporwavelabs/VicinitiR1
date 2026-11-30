@@ -5,6 +5,9 @@ body.ui2 #device{max-width:none!important;width:auto!important;margin:0!importan
 body.ui2 #topbar,body.ui2 #cluster-wrap,body.ui2 #deck,body.ui2 .land-ctl,body.ui2 #fs-exit,body.ui2 #menu-bg,body.ui2 #mn-close,body.ui2 #mapwrap .vf-hud,body.ui2 #hud,body.ui2 #mh{display:none!important}
 body.ui2 #mapwrap{position:fixed!important;inset:0!important;z-index:1!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;display:block!important;background:#e4e4e1!important;transform:none!important;flex:none!important}
 body.ui2 #map{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;border-radius:0!important;filter:none!important}
+/* the menu up: the map gets shorter and ends just under the menu's top (its rounded corners still sit on map), so the whole
+   map, and you on it, stay in view above the menu. Sideways the menu is beside the map, so nothing changes. (js/ui2.js applyH) */
+body.ui2:not(.u2-side) #map{inset:0 0 auto 0!important;height:calc(100% - var(--map-cut,0px))!important}
 body.ui2:not(.u2-live) #mapwrap>:not(#map){display:none!important}
 body.ui2 .maplibregl-ctrl-bottom-right{top:calc(var(--safe-t) + 4px);bottom:auto!important}
 body.ui2 .maplibregl-ctrl-bottom-left{display:none}

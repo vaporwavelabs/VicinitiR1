@@ -791,6 +791,15 @@ Tests: `node tests/regroup.js` (20, the app). The server job was checked with 9 
   itself; for a minute, the regroup bar shows; and a ride opens from what the phone kept whenever the server cannot be
   reached. The phone's own "offline" still counts at once.
 
+## The map makes room for the menu (v150)
+
+With the menu up, the map used to stay full screen underneath it, so you (and most of the map) were hidden behind the
+menu. Now the map gets shorter with the menu: it ends 28 px under the menu's top (so its rounded corners still sit on
+map), and the camera puts you back in the middle of what is showing. It never gets shorter than 38% of the screen: a
+screen that pops up taller (profile, settings) covers the rest. Sideways the menu is beside the map, so nothing changes.
+Map framings that used to leave room for the menu (the trip preview, the orbit view) now leave only what is still under
+it (`UI2.cover`). `css/ui2.css`, `applyH` in `js/ui2.js`. Test: `node tests/mapcut.js` (6).
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name

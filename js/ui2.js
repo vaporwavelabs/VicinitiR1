@@ -144,6 +144,11 @@
     sh.style.transition = anim ? 'height .34s cubic-bezier(.2,.8,.2,1)' : 'none';
     sh.style.height = h + 'px';
     document.documentElement.style.setProperty('--sh-h', h + 'px');
+    // the map ends just under the menu's top (28 px under its rounded corners), and never gets shorter than 38% of the
+    // screen: a menu taller than that (a screen popped up over the map) covers the rest. U.cover: how much of the map is under the menu.
+    const cut = side ? 0 : Math.round(Math.max(0, Math.min(h, VH() * 0.62) - 28));
+    if (cut !== U.cut) { U.cut = cut; document.documentElement.style.setProperty('--map-cut', cut + 'px'); }
+    U.cover = side ? 0 : Math.max(0, h - cut);
     // sideways the menu is beside the map, not over it: nothing is "tall", and nothing has to step aside
     document.body.classList.toggle('u2-tall', !side && h > VH() * 0.62); document.body.classList.toggle('u2-pop', !side && isPop() && h > VH() * 0.62);
     tight(h);
@@ -160,6 +165,7 @@
     if (st !== 'peek' && U.screen === 'ride') refreshMenu();
     const h = st === 'peek' ? peekH() : st === 'half' ? Math.max(peekH() + 120, Math.round(VH() * 0.46)) : fitH();
     applyH(h, anim !== false);
+    clearTimeout(U.camT); U.camT = setTimeout(() => cam(true), 140);   // once the map has its new size, put you back in its middle
   }
   function toggle() { tap(); setState(U.state === 'peek' ? 'open' : 'peek'); }
   U.toggle = toggle; U.setState = (st, anim) => setState(st, anim);
@@ -332,7 +338,7 @@
       U.ob = ((U.ob == null ? m.getBearing() : U.ob) + ORBIT_DPS * dt + 360) % 360;
       // glide the centre toward the rider so it stays smooth while they move
       const k = 1 - Math.exp(-dt * 3), c = U.oc || [S.me.lng, S.me.lat]; U.oc = [c[0] + (S.me.lng - c[0]) * k, c[1] + (S.me.lat - c[1]) * k];
-      try { m.jumpTo({ center: U.oc, bearing: U.ob, pitch: 55, zoom: 16.6, padding: { top: 0, bottom: isSide() ? 0 : Math.round(sh.offsetHeight * 0.9), left: 0, right: 0 } }); } catch (_) {}
+      try { m.jumpTo({ center: U.oc, bearing: U.ob, pitch: 55, zoom: 16.6, padding: { top: 0, bottom: Math.round((U.cover || 0) * 0.9), left: 0, right: 0 } }); } catch (_) {}
     }
     requestAnimationFrame(orbitLoop);
   }
@@ -340,7 +346,7 @@
     if (U.orbit === on) return; U.orbit = on; if (!on) return;
     const m = S.map && S.map.map; S.camFocus = null; S.camFree = true; U.ob = null; U.ot = 0; U.oc = S.me ? [S.me.lng, S.me.lat] : null; U.orbitAt = performance.now() + 750;
     try { const flat = (window.MapView && MapView.view !== '3d') || (window.Saver && Saver.save) || (window.Layers && Layers.on && Layers.on.sat); if (m && m.getLayer('buildings-3d') && !flat) m.setLayoutProperty('buildings-3d', 'visibility', 'visible'); } catch (_) {}
-    try { if (m && S.me) m.easeTo({ center: [S.me.lng, S.me.lat], pitch: 55, zoom: 16.6, bearing: m.getBearing(), padding: { top: 0, bottom: isSide() ? 0 : Math.round(sh.offsetHeight * 0.9), left: 0, right: 0 }, duration: 700, u2raw: true }); } catch (_) {}
+    try { if (m && S.me) m.easeTo({ center: [S.me.lng, S.me.lat], pitch: 55, zoom: 16.6, bearing: m.getBearing(), padding: { top: 0, bottom: Math.round((U.cover || 0) * 0.9), left: 0, right: 0 }, duration: 700, u2raw: true }); } catch (_) {}
     requestAnimationFrame(orbitLoop);
   }
   U.setOrbit = setOrbit; U.syncRail = () => syncRail(); U.look = look;
