@@ -23,7 +23,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
     S.members.clear(); mem('nora', 'Nora', 'host'); mem(me, 'Tess', 'sweep'); mem('cam', 'Cam', 'subhost'); mem('ivo', 'Ivo', 'rider');
     window.__pos = (id, m, agoS) => S.positions.set(id, { user_id: id, lat: LAT + m * M, lng: LNG, speed_mph: 33.5, heading: 0, recorded_at: new Date(Date.now() - (agoS || 0) * 1000).toISOString() });
     S.positions.clear(); __pos('nora', 1100); __pos('cam', 1050); __pos('ivo', 900); }, [M, LAT, LNG]);
-  const look = () => E(() => { const q = (s) => document.querySelector(s), bar = q('#rg-bar'); Regroup.tick(); return { bar: !!bar && !bar.hidden, text: bar ? q('#rg-text').textContent : '', go: bar ? !q('#rg-go').hidden : false, toast: (q('#toast') || {}).textContent || '', target: __V.S.target && __V.S.target.label, lead: __V.leaderId() }; });
+  const look = () => E(() => { const q = (s) => document.querySelector(s), bar = q('#rg-bar'); Regroup.tick(); return { bar: !!bar && !bar.hidden, text: bar ? q('#rg-text').textContent : '', go: bar ? !q('#rg-go').hidden : false, toast: Regroup.said || '', lead_said: __V.S.leadSaid || '', target: __V.S.target && __V.S.target.label, lead: __V.leaderId() }; });
 
   // ---- regroup points ----
   const pts = await E(([M, LAT, LNG]) => ({ all: Regroup.points().map((p) => p.label), at1: Regroup.nextFor(LAT + 1000 * M, LNG), at3: Regroup.nextFor(LAT + 3050 * M, LNG), at8: Regroup.nextFor(LAT + 8000 * M, LNG), at10: Regroup.nextFor(LAT + 9990 * M, LNG) }), [M, LAT, LNG]);
@@ -66,7 +66,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   check('online, the server’s answer is followed: it says the creator still leads, so she does (even if this phone has not heard her)', (await look()).lead === 'nora');
   await E(() => { __V.S.ride.acting_lead = 'cam'; }); await pg.waitForTimeout(2500);
   const sv = await look();
-  check('the server names Cam: Cam leads on this phone, and it is said', sv.lead === 'cam' && sv.toast === 'Cam is leading for now. Nora’s phone is quiet.', sv);
+  check('the server names Cam: Cam leads on this phone, and it is said', sv.lead === 'cam' && sv.lead_said === 'Cam is leading for now. Nora’s phone is quiet.', sv);
   await E(() => { __V.S.ride.acting_lead = 'gone'; }); check('a stand-in who is not in the ride is ignored', (await look()).lead === 'nora');
 
   // ---- the manager's report of a silent rider ----

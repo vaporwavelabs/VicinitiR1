@@ -59,10 +59,10 @@
       d.getElementById('rg-text').textContent = p ? 'REGROUP AT ' + p.label.toUpperCase() + ' · ' + fmt(p.meters) : 'KEEP TO THE PLAN · YOUR POSITION IS SENT WHEN SIGNAL RETURNS';
       d.getElementById('rg-go').hidden = !p || !!(s.target && Math.abs(s.target.lat - p.lat) < 1e-6 && Math.abs(s.target.lng - p.lng) < 1e-6);
       if (!G.lost) { G.lost = true; bar.hidden = false; const t = 'No contact with the group for three minutes. ' + (p ? 'Carry on to the regroup point, ' + p.label + ', ' + fmt(p.meters) + ' away, and wait there.' : 'Keep to the plan. Your position is sent when the signal returns.');
-        try { V().say && V().say(t); } catch (_) {} try { V().toast && V().toast(t, 8000); } catch (_) {} }
+        G.said = t; try { V().say && V().say(t); } catch (_) {} try { V().toast && V().toast(t, 8000); } catch (_) {} }
     } else if (G.lost) {
       G.lost = false; G.point = null; bar.hidden = true;
-      if (live) { const t = 'Back in contact with the group.'; try { V().say && V().say(t); } catch (_) {} try { V().toast && V().toast(t, 4000); } catch (_) {} }
+      if (live) { const t = 'Back in contact with the group.'; G.said = t; try { V().say && V().say(t); } catch (_) {} try { V().toast && V().toast(t, 4000); } catch (_) {} }
     }
   }
   setInterval(() => { try { tick(); } catch (e) { console.warn('regroup', e); } }, 3000);

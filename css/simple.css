@@ -89,3 +89,5 @@
 #rg-bar i{font-style:normal;font-weight:700;font-size:14.5px;line-height:1.2}
 #rg-bar button{flex:none;min-width:56px;min-height:44px;border:0;border-radius:12px;background:#1a1200;color:#ffab2e;font-weight:800;font-size:15px;letter-spacing:.08em;font-family:inherit}
 #rg-bar button[hidden]{display:none}
+/* ride setup: START PRACTICE RUN and PRACTICE IN SIMPLE VIEW share one row */
+.cw .crw-simbtns{display:flex;gap:10px}.cw .crw-simbtns .cw-ghost{flex:1 1 0;min-width:0;line-height:1.25;padding:8px 10px}

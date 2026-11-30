@@ -20,7 +20,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
     S.members.clear(); mem('nora', 'Nora', 'host'); mem(me, 'Tess', myRole); mem('ivo', 'Ivo', 'sweep'); mem('cam', 'Cam', 'subhost'); mem('dee', 'Dee', 'subhost', { subgroup_id: 'g1' }); mem('zed', 'Zed', 'rider');
     window.__pos = (id, dy, agoS) => S.positions.set(id, { user_id: id, lat: LAT + dy * m, lng: LNG, speed_mph: 33.5, heading: 0, recorded_at: new Date(Date.now() - (agoS || 0) * 1000).toISOString() });
     S.positions.clear(); __pos('nora', 40); __pos('cam', 20); __pos('ivo', -80); __pos('dee', -30); __pos('zed', -50); }, myRole);
-  const who = () => E(() => ({ lead: __V.leaderId(), base: __V.baseLeaderId(), toast: (document.getElementById('toast') || {}).textContent || '' }));
+  const who = () => E(() => ({ lead: __V.leaderId(), base: __V.baseLeaderId(), toast: __V.S.leadSaid || '' }));   // what the lead watch last said (another toast may have followed it)
 
   // ---- co-leaders ----
   await setup('rider');
@@ -43,7 +43,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   await E(() => document.getElementById('btn-just-ride').click()); await pg.waitForFunction(() => __V.S.solo && __V.S.startedAt, null, { timeout: 20000 }).catch(() => {});
   await setup('rider'); await pg.waitForTimeout(2500);
   const a = await who();
-  check('everyone being heard from: Nora, who created the ride, leads', a.lead === 'nora' && a.base === 'nora', a);
+  check('everyone being heard from: Nora, who created the ride, leads', a.lead === 'nora' && a.base === 'nora' && !a.toast, a);
   await E(() => __pos('nora', 40, 90)); await pg.waitForTimeout(1500);
   check('quiet for 90 seconds is not long enough to hand over', (await who()).lead === 'nora');
   await E(() => __pos('nora', 40, 200)); await pg.waitForTimeout(2500);

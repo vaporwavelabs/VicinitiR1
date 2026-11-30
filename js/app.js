@@ -1410,7 +1410,7 @@
   /* ---------- in-ride ---------- */
   async function startRideUI() {
     // remembered while a group ride is under way, so the app goes straight back into it when it is opened again (refreshHome)
-    try { if (S.ride && !S.solo && !S.demo && !S.sim) localStorage.setItem('liveRide', JSON.stringify({ id: S.ride.id, at: Date.now() })); } catch (_) {}
+    try { if (S.ride && !S.solo && !S.demo && !S.sim) { localStorage.setItem('liveRide', JSON.stringify({ id: S.ride.id, at: Date.now() })); if (S.members.size && !S.fromSnap) localStorage.setItem('rideSnap', JSON.stringify({ at: Date.now(), ride: S.ride, members: [...S.members.values()] })); } } catch (_) {}
     go('ride'); S.startedAt = S.startedAt || Date.now(); S.slog = []; S.slogT = 0; S.street = ''; S.trip = 0; S.top = 0; S.speedSum = 0; S.speedN = 0; S.lastPos = null; S.track = [];
     if (navigator.getBattery) navigator.getBattery().then((b) => { S.battery = b.level; b.addEventListener('levelchange', () => (S.battery = b.level)); }).catch(() => {});
     document.body.classList.toggle('solo', S.solo);
@@ -1501,8 +1501,8 @@
     if (!S.ride || S.demo || S.solo || S.ride.status !== 'live') { S.actLead = undefined; return; }
     const was = S.actLead; S.actLead = lead; if (was === undefined || was === lead) return;
     const base = baseLeaderId(), me = S.user?.id;
-    if (lead === base) { const t = lead === me ? 'You have the lead again.' : firstOf(lead) + ' is back in the lead.'; toast(t, 4000); say(t); }
-    else { const t = lead === me ? 'You are leading for now. ' + firstOf(base) + '’s phone is quiet.' : firstOf(lead) + ' is leading for now. ' + firstOf(base) + '’s phone is quiet.'; toast(t, 6000); say(t); }
+    if (lead === base) { const t = lead === me ? 'You have the lead again.' : firstOf(lead) + ' is back in the lead.'; S.leadSaid = t; toast(t, 4000); say(t); }
+    else { const t = lead === me ? 'You are leading for now. ' + firstOf(base) + '’s phone is quiet.' : firstOf(lead) + ' is leading for now. ' + firstOf(base) + '’s phone is quiet.'; S.leadSaid = t; toast(t, 6000); say(t); }
   }
   function tick() {
     try { applyCam(); renderVPanel(); renderTbt(); chatUpdate(); if (OV.poi) poiScan(false); } catch (e) { console.warn(e); }
@@ -2109,7 +2109,7 @@
   }
   function leaveRide() {
     // leaving a ride takes your last position with it, so nobody keeps a pin of where you were
-    S.actLead = undefined;
+    S.actLead = undefined; try { localStorage.removeItem('rideSnap'); } catch (_) {}   // the roster kept for no-signal use goes with the ride
     try { localStorage.removeItem('liveRide'); } catch (_) {}   // left on purpose (ended, left, switched): do not go back in by itself
     try { if (S.ride && !S.demo && S.user && sb && S.leftRideId !== S.ride.id) blankMyPos(); } catch (_) {}   // (a rider who left took it down already)
     S.behind.clear(); S.lost.clear(); S.seenLive.clear(); S.left = false; S.farT = 0;
