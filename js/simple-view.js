@@ -19,7 +19,7 @@
 
   function build() {
     if (root) return; root = d.createElement('div'); root.id = 'sv'; root.hidden = true;
-    root.innerHTML = '<div id="sv-map"></div><div id="sv-fade"></div>'
+    root.innerHTML = '<div id="sv-map"></div><div id="sv-fade"></div><div id="sv-pace" hidden><b id="sv-pace-t"></b><span id="sv-pace-s"></span></div>'
       + '<div id="sv-hud"><svg id="sv-turn" viewBox="0 0 120 150" aria-hidden="true"><defs><linearGradient id="sv-tg" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>'
       + '<g><path class="tn" d="M20 146V78c0-22 16-38 38-38h20V14l40 39-40 39V66H58c-8 0-12 5-12 12v68z" fill="url(#sv-tg)"/><path class="st" d="M47 146V52H22L60 8l38 44H73v94z" fill="url(#sv-tg)"/></g></svg>'
       + '<div id="sv-next"><b id="sv-dist"></b><span id="sv-street"></span></div><div id="sv-spd"><b id="sv-speed">0</b><i id="sv-limit" hidden></i></div></div>'
@@ -31,10 +31,11 @@
       + '<div id="sv-bar"><button id="sv-full" type="button">FULL VIEW</button><button id="sv-sos" type="button">SOS</button></div>'
       + '<div id="sv-dock"><div id="sv-form"><u></u><span id="sv-form-t"></span><em id="sv-count"></em></div><div id="sv-gap"><span id="sv-gap-b"></span><div id="sv-gap-bar"><i></i><b id="sv-gap-dot"></b></div><span id="sv-gap-a"></span></div></div>';
     d.body.appendChild(root);
-    ['map', 'turn', 'dist', 'street', 'spd', 'speed', 'limit', 'me', 'form', 'form-t', 'count', 'gap', 'gap-a', 'gap-b', 'gap-dot', 'full', 'sos', 'zin', 'zout', 'sim', 'rc', 'rc-count', 'rc-sub', 'rc-list', 'rc-here', 'rc-call', 'rc-ride', 'rc-back'].forEach((k) => (el[k] = d.getElementById('sv-' + k)));
+    ['map', 'turn', 'dist', 'street', 'spd', 'speed', 'limit', 'me', 'form', 'form-t', 'count', 'gap', 'gap-a', 'gap-b', 'gap-dot', 'full', 'sos', 'zin', 'zout', 'sim', 'rc', 'rc-count', 'rc-sub', 'rc-list', 'rc-here', 'rc-call', 'rc-ride', 'rc-back', 'pace', 'pace-t', 'pace-s'].forEach((k) => (el[k] = d.getElementById('sv-' + k)));
     { const g = el.me.querySelector('g'), p0 = 'M60 14 L104 92 L60 74 L16 92 Z', NS = 'http://www.w3.org/2000/svg';   // the arrow, stacked so it has an edge
       for (let i = 9; i >= 0; i--) { const p = d.createElementNS(NS, 'path'), v = Math.round(246 - i * 4.5), c = i === 0 ? '#ffffff' : 'rgb(' + v + ',' + v + ',' + v + ')'; p.setAttribute('d', p0); p.setAttribute('transform', 'translate(0,' + i * 1.5 + ')'); p.setAttribute('fill', c); p.setAttribute('stroke', c); p.setAttribute('stroke-width', 13); p.setAttribute('stroke-linejoin', 'round'); g.appendChild(p); } }
-    root.addEventListener('click', (e) => { if (e.target.closest('#sv-bar, #sv-zoom, #sv-sim, #sv-rc')) return; root.classList.add('tapped'); clearTimeout(X.tapT); X.tapT = setTimeout(() => root.classList.remove('tapped'), 4500); });
+    root.addEventListener('click', (e) => { if (e.target.closest('#sv-bar, #sv-zoom, #sv-sim, #sv-rc')) return;
+      if (e.target.closest('#sv-pace')) { if (X.paceGo) X.paceGo(); return; } root.classList.add('tapped'); clearTimeout(X.tapT); X.tapT = setTimeout(() => root.classList.remove('tapped'), 4500); });
     // + and −: a wider or closer look. Only the height of the camera changes: you stay where you are on the screen, followed.
     X.adj = Math.max(ZMIN, Math.min(ZMAX, parseFloat(localStorage.getItem(ZKEY)) || 0));
     X.zoomBy = (n) => { X.adj = Math.max(ZMIN, Math.min(ZMAX, Math.round((X.adj + n * ZSTEP) * 2) / 2)); try { localStorage.setItem(ZKEY, String(X.adj)); } catch (_) {} zoomPaint(); };
@@ -104,7 +105,7 @@
   let last = 0, hudT = 0;
   function frame(now) {
     X.raf = 0; const show = wants();
-    if (show === root.hidden) { root.hidden = !show; if (!show) mapDown(); }
+    if (show === root.hidden) { root.hidden = !show; d.body.classList.toggle('sv-on', show); if (!show) mapDown(); }
     if (!X.on) return; X.raf = requestAnimationFrame(frame); if (!show) return;
     const s = S(), me = s.me, dt = Math.min(0.1, (now - last) / 1000) || 0.016; last = now;
     if (!X.disp) { X.disp = { lat: me.lat, lng: me.lng }; if (me.heading != null && isFinite(me.heading)) X.bearing = me.heading; }
@@ -120,7 +121,15 @@
     // (following the leader is a straight line to them, not a road: then the ride's planned route is the line, when it has one)
     const nv = s.nav && s.nav.rt && s.nav.rt.geometry ? s.nav.rt : null, plan = s.ride && s.ride.route_geojson && s.ride.route_geojson.geometry && s.ride.route_geojson.geometry.type === 'LineString' ? s.ride.route_geojson : null;
     const rt = nv && !nv.direct ? nv : plan || nv;
-    if (rt !== X.navRt && X.map.getSource('r')) { X.navRt = rt; X.map.getSource('r').setData({ type: 'FeatureCollection', features: rt ? [{ type: 'Feature', properties: {}, geometry: rt.geometry }] : [] }); }
+    // only the part still ahead of you: the line behind you goes as you ride (searched near where you were, so a route that
+    // passes the same place twice is not cut at the wrong pass)
+    if (rt !== X.navRt) { X.navRt = rt; X.lineAt = 0; X.lineT = 0; }
+    if (X.map.getSource('r') && now - (X.lineT || 0) > 900) { X.lineT = now; const co = rt && rt.geometry && rt.geometry.coordinates;
+      let f = [];
+      if (co && co.length > 1) { const i0 = Math.max(0, (X.lineAt || 0) - 5), i1 = Math.min(co.length - 1, (X.lineAt || 0) + 600), mx = Math.cos(me.lat * R); let bi = i0, bd = Infinity;
+        for (let i = i0; i <= i1; i++) { const dx = (co[i][0] - me.lng) * mx, dy = co[i][1] - me.lat, dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; bi = i; } }
+        X.lineAt = bi; const rest = co.slice(bi + 1); if (rest.length) f = [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[me.lng, me.lat]].concat(rest) } }]; }
+      X.map.getSource('r').setData({ type: 'FeatureCollection', features: f }); }
     // riders
     const list = riders(s, me, h), seen = new Set();
     list.forEach((r) => { if (r.me) return; seen.add(r.id); let m = X.mk.get(r.id);
@@ -146,6 +155,7 @@
     set(el.speed, String(sp)); el.limit.hidden = !lim; if (lim) set(el.limit, String(Math.round(lim))); el.spd.classList.toggle('over', !!lim && sp > Math.round(lim));
     const others = list.filter((r) => !r.me), i = list.findIndex((r) => r.me), ahead = list[i - 1], behind = list[i + 1], mine = list[i];
     set(el.count, others.length ? (others.length + 1) + ' RIDERS' : '');
+    pace(s, me, list, others, mine, Z);
     const myM = mine && mine.m, out = others.find((r) => r.m && FAR[r.m.status]), meOut = !!(myM && FAR[myM.status]);
     el.form.classList.toggle('warn', meOut || !!out);
     set(el['form-t'], Z && Z.phase === 'rollcall' ? 'RIDERS ARE ARRIVING · TAP RIDE' : s.solo ? 'SOLO RIDE' : !others.length ? 'WAITING FOR RIDERS’ POSITIONS' : meOut ? 'CLOSE THE GAP' : out ? name(out.id).toUpperCase() + ' IS FALLING BACK' : 'IN FORMATION');
@@ -176,11 +186,34 @@
     el['rc-here'].hidden = here; el['rc-call'].hidden = !!s.demo || !call || call.hidden; el['rc-ride'].hidden = !(s.sim && s.sim.phase === 'rollcall');
   }
 
+  /* THE PACE BAR, across the top: how you are doing with the group, in one word and one colour.
+       GOOD PACE (green)   in formation
+       SLOW PACE (orange)  you have fallen behind: directions to the leader take over until you are back (js/app.js catchUp)
+       CAUTION (yellow)    someone else is falling back, the leader's phone is quiet, or this phone has lost the group
+                           (no contact: tap the bar for directions to the regroup point)
+     Grey while riders are gathering or no one else is on the map yet; none on a solo ride. */
+  function pace(s, me, list, others, mine, Z) {
+    const lid = (() => { try { return V().leaderId(); } catch (_) { return null; } })(), base = (() => { try { return V().baseLeaderId(); } catch (_) { return lid; } })();
+    const myM = mine && mine.m, meOut = !!(s.left || (myM && FAR[myM.status])), out = others.find((r) => r.m && FAR[r.m.status]), rg = w.Regroup && w.Regroup.lost ? w.Regroup : null;
+    const lp = list.find((r) => r.id === lid), dl = lp && !lp.me ? Math.hypot((lp.p.lng - me.lng) * 111320 * Math.cos(me.lat * R), (lp.p.lat - me.lat) * 110540) : null;
+    let k = null, t = '', sub = ''; X.paceGo = null;
+    if (s.solo) k = null;
+    else if (Z && Z.phase === 'rollcall') { k = 'wait'; t = 'RIDERS ARRIVING'; sub = 'TAP RIDE TO ROLL OUT'; }
+    else if (rg) { k = 'caution'; t = 'CAUTION'; sub = rg.point ? 'NO CONTACT · REGROUP AT ' + rg.point.label.toUpperCase() + ' · ' + fmt(rg.point.meters) : 'NO CONTACT WITH THE GROUP'; if (rg.point) X.paceGo = () => rg.go(); }
+    else if (!others.length) { k = 'wait'; t = 'WAITING FOR RIDERS'; }
+    else if (meOut && lid && lid !== (s.user && s.user.id)) { k = 'slow'; t = 'SLOW PACE'; sub = (s.target && s.target.kind === 'catchup' ? 'FOLLOW DIRECTIONS TO ' : 'CLOSE THE GAP TO ') + name(lid).toUpperCase() + (dl != null ? ' · ' + fmt(dl) : ''); }
+    else if (out) { k = 'caution'; t = 'CAUTION'; sub = name(out.id).toUpperCase() + ' IS FALLING BACK'; }
+    else if (lid && base && lid !== base) { k = 'caution'; t = 'CAUTION'; sub = name(base).toUpperCase() + '’S PHONE IS QUIET · ' + name(lid).toUpperCase() + ' LEADS'; }
+    else { k = 'good'; t = 'GOOD PACE'; sub = 'IN FORMATION · ' + (others.length + 1) + ' RIDERS'; }
+    el.pace.hidden = !k; root.classList.toggle('paced', !!k); if (!k) return;
+    el.pace.className = 'p-' + k; el.pace.classList.toggle('tap', !!X.paceGo); set(el['pace-t'], t); set(el['pace-s'], sub);
+  }
+
   /* ---- on and off ---- */
   X.set = (on, quiet) => {
     build(); X.on = !!on; paint();
     if (X.on) { if (!X.raf) X.raf = requestAnimationFrame(frame); if (!quiet && !wants()) { try { V().toast && V().toast('SIMPLE VIEW is on. It shows while you ride.', 3000); } catch (_) {} } }
-    else { root.hidden = true; root.classList.remove('tapped'); X.rc = false; mapDown(); }
+    else { root.hidden = true; d.body.classList.remove('sv-on'); root.classList.remove('tapped'); X.rc = false; mapDown(); }
   };
   function paint() { const b = d.getElementById('mn-simple'); if (b) { b.classList.toggle('on', X.on); b.setAttribute('aria-pressed', X.on ? 'true' : 'false'); } const c = d.getElementById('st-simple'); if (c) c.checked = pref();
     d.querySelectorAll('#st-sv-arrow button').forEach((x) => x.classList.toggle('on', x.dataset.a === arrow())); }

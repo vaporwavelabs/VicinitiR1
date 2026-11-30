@@ -1572,8 +1572,8 @@
     const radiusM = (S.ride.radius_ft || 200) / 3.28084;
     if (leadM != null && !S.demo && S.ride.status === 'live' && !isStale(lead)) {   // a leader whose phone has gone quiet is not a fair yardstick
       const ev = behindStep(S, leadM, radiusM, Date.now());
-      if (ev === 'left') { event('left_behind', { meters: Math.round(leadM) }); cue('out_of_formation', vline('out_of_formation', 'You’re out of formation. Close the gap.')); cue(pk('drifting', leadM), 'Falling behind'); setStatus(leadM > radiusM * 4 ? 'lost' : 'at_risk'); }
-      if (ev === 'rejoined') { event('rejoined'); hideAlert(); setStatus('synced'); cue('in_formation', vline('in_formation', 'You’re in formation. Good pace.')); }
+      if (ev === 'left') { catchUp(true); event('left_behind', { meters: Math.round(leadM) }); cue('out_of_formation', vline('out_of_formation', 'You’re out of formation. Close the gap.')); cue(pk('drifting', leadM), 'Falling behind'); setStatus(leadM > radiusM * 4 ? 'lost' : 'at_risk'); }
+      if (ev === 'rejoined') { catchUp(false); event('rejoined'); hideAlert(); setStatus('synced'); cue('in_formation', vline('in_formation', 'You’re in formation. Good pace.')); }
       if (S.left) { showAlert('FALLING BEHIND · LEAD ' + fmtDist(leadM), 'warn'); if (leadM > radiusM * 4 && S.members.get(S.user.id)?.status !== 'lost') setStatus('lost'); }
     }
     $('#led-lead').className = 'led ' + (amLead ? 'on' : leadM == null ? '' : leadM > radiusM ? 'warn' : 'on');
@@ -1861,8 +1861,20 @@
     else if (why === 'reroute') cue(null, 'Route recalculated.', { pre: 'reroute', cat: 'reroute' });   // cat: an English voice pack's line for it (js/piper.js)
     renderNavNote();
   }
+  /* CATCHING UP. A rider who falls behind (out of the leader's radius for 8 s; the leaders are told at the same moment by
+     'left_behind', in the app and as a notification) gets directions to the leader (or the rider standing in for them) by
+     road, following them as they move. Back with the group, the directions they had before come back. */
+  function catchUp(on) {
+    if (on) { if (S.catchUp || S.solo || S.demo || (S.target && S.target.kind === 'leader')) return; const lid = leaderId(), lp = posOf(lid); if (!lp || lid === S.user?.id) return;
+      S.catchUp = { prev: S.target || null, lead: lid }; setTarget({ lat: lp.lat, lng: lp.lng, label: firstOf(lid).toUpperCase(), sub: 'CATCHING UP WITH THE GROUP', kind: 'catchup' }, { quiet: true });
+      say('Directions to ' + firstOf(lid) + ' to catch up with the group.'); return; }
+    const c = S.catchUp; S.catchUp = null; if (!c || !S.target || S.target.kind !== 'catchup') return;
+    setTarget(c.prev, { quiet: true }); toast(c.prev ? 'Back with the group. Directions to ' + String(c.prev.label || 'your destination').toLowerCase().replace(/^\w/, (x) => x.toUpperCase()) + ' again.' : 'Back with the group.', 3500);
+  }
   function navUpdate() {
     const T = S.target; if (!T || !S.me) return;
+    // catching up: the target moves with the leader; the road route is worked out again when they have moved 250 m (20 s at most)
+    if (T.kind === 'catchup') { const lid = leaderId(), lp = posOf(lid); if (lp && lid !== S.user?.id) { T.label = firstOf(lid).toUpperCase(); if (Geo.distanceMeters(lp.lat, lp.lng, T.lat, T.lng) > 250 && Date.now() - S.navLast > 20000 && !S.navBusy) { T.lat = lp.lat; T.lng = lp.lng; S.map?.setTarget && S.map.setTarget(lp.lat, lp.lng, T.label); navRoute(null); } } }
     if (T.kind === 'leader') { const lp = S.positions.get(leaderId()); if (lp) { T.lat = lp.lat; T.lng = lp.lng; S.map?.setTarget && S.map.setTarget(lp.lat, lp.lng, 'LEADER'); } if (!S.nav || Date.now() - S.navLast > 3000) { S.navLast = Date.now(); const rt = Nav.direct(S.me, T); S.nav = Nav.Session(rt, S.units); S.map?.setRoute && S.map.setRoute(rt.geometry); } }
     if (!S.nav) { if (!S.navBusy && Date.now() - S.navLast > 8000) navRoute(); return; }
     const I = S.navInfo = S.nav.update(S.me.lat, S.me.lng, S.me.speed || 0);
@@ -2164,7 +2176,7 @@
   }
   function leaveRide() {
     // leaving a ride takes your last position with it, so nobody keeps a pin of where you were
-    S.actLead = undefined; S.lowBatt = null; try { localStorage.removeItem('rideSnap'); } catch (_) {}   // the roster kept for no-signal use goes with the ride
+    S.actLead = undefined; S.lowBatt = null; S.catchUp = null; try { localStorage.removeItem('rideSnap'); } catch (_) {}   // the roster kept for no-signal use goes with the ride
     try { localStorage.removeItem('liveRide'); } catch (_) {}   // left on purpose (ended, left, switched): do not go back in by itself
     try { if (S.ride && !S.demo && S.user && sb && S.leftRideId !== S.ride.id) blankMyPos(); } catch (_) {}   // (a rider who left took it down already)
     S.behind.clear(); S.lost.clear(); S.seenLive.clear(); S.left = false; S.farT = 0;

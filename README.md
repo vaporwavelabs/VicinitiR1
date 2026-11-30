@@ -817,6 +817,21 @@ it (`UI2.cover`). `css/ui2.css`, `applyH` in `js/ui2.js`. Test: `node tests/mapc
 
 Test: `node tests/outbox.js` (16).
 
+## SIMPLE VIEW: the pace bar, catching up, the line ahead only (v152)
+
+- **The pace bar** across the top: GOOD PACE (green, in formation), SLOW PACE (orange, you have fallen behind),
+  CAUTION (yellow: another rider falling back, the leader's phone quiet, or this phone has lost the group; with no
+  contact it names the regroup point and a tap starts directions there). Grey while riders gather or before anyone else
+  is on the map; none on a solo ride. The turn and speed sit under it; the spacing bar is raised clear of the
+  browser's own bar at the bottom. The regroup bar is not shown on top of it.
+- **Falling behind** (outside the leader's radius for 8 s): the leaders are told at once (`left_behind`, in the app and
+  as a notification; kept in the outbox with no signal), and directions switch to the leader (or whoever stands in) by
+  road, following them as they ride on. Back inside the radius, the directions you had before come back
+  (`catchUp` in `js/app.js`). Not in a practice run (its riders are simulated).
+- **The blue line shows only what is ahead of you**: the part behind you goes as you ride.
+
+Test: `node tests/pace.js` (16).
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name

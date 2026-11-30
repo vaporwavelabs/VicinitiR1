@@ -91,3 +91,22 @@
 #rg-bar button[hidden]{display:none}
 /* ride setup: START PRACTICE RUN and PRACTICE IN SIMPLE VIEW share one row */
 .cw .crw-simbtns{display:flex;gap:10px}.cw .crw-simbtns .cw-ghost{flex:1 1 0;min-width:0;line-height:1.25;padding:8px 10px}
+/* THE PACE BAR across the top (js/simple-view.js pace): one word, one colour. The turn and the speed sit under it, and the
+   spacing bar is raised clear of the browser's own bar at the bottom. */
+#sv-pace{position:absolute;left:3vw;right:3vw;top:calc(env(safe-area-inset-top,0px) + 1.2vh);z-index:3;min-height:8.4vh;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 14px;color:#0c1208;box-shadow:0 8px 26px rgba(0,0,0,.55);transition:background .35s;pointer-events:auto}
+#sv-pace[hidden]{display:none}
+#sv-pace b{font-weight:800;font-size:min(8.6vw,4.6vh);line-height:1;letter-spacing:.06em}
+#sv-pace span{font-weight:700;font-size:min(3.4vw,1.8vh);letter-spacing:.08em;opacity:.78;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#sv-pace span:empty{display:none}
+#sv-pace.p-good{background:#39e75f}
+#sv-pace.p-slow{background:#ff8a1f}
+#sv-pace.p-caution{background:#ffd23c}
+#sv-pace.p-wait{background:#3a3d47;color:#e9eaee}
+#sv-pace.tap span::after{content:'  ·  TAP FOR DIRECTIONS'}
+#sv.paced #sv-hud{top:calc(8.6vh + 1.2vh)}
+#sv.paced #sv-form{display:none}
+#sv #sv-dock{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 11vh);background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.6) 30%,rgba(0,0,0,.85))}
+#sv.paced #sv-dock #sv-gap{margin-top:3.5vh}
+#sv #sv-sim{bottom:calc(env(safe-area-inset-bottom,0px) + 19vh)}
+#sv.rc #sv-pace{display:none}
+body.sv-on #rg-bar{display:none}

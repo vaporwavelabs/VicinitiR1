@@ -46,7 +46,9 @@
     if (bar) return; bar = d.createElement('div'); bar.id = 'rg-bar'; bar.hidden = true; bar.setAttribute('role', 'alert');
     bar.innerHTML = '<span><b>NO CONTACT WITH THE GROUP</b><i id="rg-text"></i></span><button type="button" id="rg-go">GO</button>';
     d.body.appendChild(bar);
-    d.getElementById('rg-go').onclick = async () => { const p = G.point, v = V(); if (!p || !v.setTarget) return; try { await v.setTarget({ lat: p.lat, lng: p.lng, label: p.label.toUpperCase(), sub: 'REGROUP POINT', kind: 'route' }, {}); } catch (e) { console.warn('regroup', e); } };
+    d.getElementById('rg-go').onclick = () => G.go();
+  }
+  G.go = async () => { { const p = G.point, v = V(); if (!p || !v.setTarget) return; try { await v.setTarget({ lat: p.lat, lng: p.lng, label: p.label.toUpperCase(), sub: 'REGROUP POINT', kind: 'route' }, {}); } catch (e) { console.warn('regroup', e); } };
   }
   function tick() {
     const s = S(), live = !!(s.ride && !s.solo && !s.demo && !s.sim && s.ride.status === 'live' && s.startedAt);
