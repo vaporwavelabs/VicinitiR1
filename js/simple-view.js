@@ -20,7 +20,7 @@
   function build() {
     if (root) return; root = d.createElement('div'); root.id = 'sv'; root.hidden = true;
     root.innerHTML = '<div id="sv-map"></div><div id="sv-fade"></div><div id="sv-pace" hidden><b id="sv-pace-t"></b><span id="sv-pace-s"></span></div>'
-      + '<div id="sv-hud"><svg id="sv-turn" viewBox="0 0 120 150" aria-hidden="true"><defs><linearGradient id="sv-tg" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>'
+      + '<div id="sv-hud"><button type="button" id="sv-search" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg></button><svg id="sv-turn" viewBox="0 0 120 150" aria-hidden="true"><defs><linearGradient id="sv-tg" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>'
       + '<g><path class="tn" d="M20 146V78c0-22 16-38 38-38h20V14l40 39-40 39V66H58c-8 0-12 5-12 12v68z" fill="url(#sv-tg)"/><path class="st" d="M47 146V52H22L60 8l38 44H73v94z" fill="url(#sv-tg)"/></g></svg>'
       + '<div id="sv-next"><b id="sv-dist"></b><span id="sv-street"></span></div><div id="sv-spd"><b id="sv-speed">0</b><i id="sv-limit" hidden></i></div></div>'
       + '<svg id="sv-me" viewBox="0 0 120 112" preserveAspectRatio="none" aria-label="You"><g></g></svg>'
@@ -31,11 +31,12 @@
       + '<div id="sv-bar"><button id="sv-full" type="button">FULL VIEW</button><button id="sv-sos" type="button">SOS</button></div>'
       + '<div id="sv-dock"><div id="sv-form"><u></u><span id="sv-form-t"></span><em id="sv-count"></em></div><div id="sv-gap"><span id="sv-gap-b"></span><div id="sv-gap-bar"><i></i><b id="sv-gap-dot"></b></div><span id="sv-gap-a"></span></div></div>';
     d.body.appendChild(root);
-    ['map', 'turn', 'dist', 'street', 'spd', 'speed', 'limit', 'me', 'form', 'form-t', 'count', 'gap', 'gap-a', 'gap-b', 'gap-dot', 'full', 'sos', 'zin', 'zout', 'sim', 'rc', 'rc-count', 'rc-sub', 'rc-list', 'rc-here', 'rc-call', 'rc-ride', 'rc-back', 'pace', 'pace-t', 'pace-s'].forEach((k) => (el[k] = d.getElementById('sv-' + k)));
+    ['map', 'turn', 'dist', 'street', 'spd', 'speed', 'limit', 'me', 'form', 'form-t', 'count', 'gap', 'gap-a', 'gap-b', 'gap-dot', 'full', 'sos', 'zin', 'zout', 'sim', 'rc', 'rc-count', 'rc-sub', 'rc-list', 'rc-here', 'rc-call', 'rc-ride', 'rc-back', 'pace', 'pace-t', 'pace-s', 'search'].forEach((k) => (el[k] = d.getElementById('sv-' + k)));
     { const g = el.me.querySelector('g'), p0 = 'M60 14 L104 92 L60 74 L16 92 Z', NS = 'http://www.w3.org/2000/svg';   // the arrow, stacked so it has an edge
       for (let i = 9; i >= 0; i--) { const p = d.createElementNS(NS, 'path'), v = Math.round(246 - i * 4.5), c = i === 0 ? '#ffffff' : 'rgb(' + v + ',' + v + ',' + v + ')'; p.setAttribute('d', p0); p.setAttribute('transform', 'translate(0,' + i * 1.5 + ')'); p.setAttribute('fill', c); p.setAttribute('stroke', c); p.setAttribute('stroke-width', 13); p.setAttribute('stroke-linejoin', 'round'); g.appendChild(p); } }
     root.addEventListener('click', (e) => { if (e.target.closest('#sv-bar, #sv-zoom, #sv-sim, #sv-rc')) return;
-      if (e.target.closest('#sv-pace')) { if (X.paceGo) X.paceGo(); return; } root.classList.add('tapped'); clearTimeout(X.tapT); X.tapT = setTimeout(() => root.classList.remove('tapped'), 4500); });
+      if (e.target.closest('#sv-pace')) { if (X.paceGo) X.paceGo(); return; }
+      if (e.target.closest('#sv-search')) { try { V().fx('tap'); } catch (_) {} if (w.Search && Search.show) Search.show(true); else { const b = d.getElementById('sr-btn'); if (b) b.click(); } return; } root.classList.add('tapped'); clearTimeout(X.tapT); X.tapT = setTimeout(() => root.classList.remove('tapped'), 4500); });
     // + and −: a wider or closer look. Only the height of the camera changes: you stay where you are on the screen, followed.
     X.adj = Math.max(ZMIN, Math.min(ZMAX, parseFloat(localStorage.getItem(ZKEY)) || 0));
     X.zoomBy = (n) => { X.adj = Math.max(ZMIN, Math.min(ZMAX, Math.round((X.adj + n * ZSTEP) * 2) / 2)); try { localStorage.setItem(ZKEY, String(X.adj)); } catch (_) {} zoomPaint(); };
@@ -89,7 +90,7 @@
   }
   const screen = () => { const a = d.querySelector('.screen.active'); return a ? a.dataset.screen : ''; };
   // on the ride screen while riding, and on the app's roll call screen (before or during a ride)
-  const wants = () => { const s = S(), scr = screen(); return X.on && !!s.me && s.me.lat != null && ((scr === 'ride' && !!(s.ride || s.solo) && !!s.startedAt) || (scr === 'rollcall' && !!s.ride && !s.solo)) && !s.sos && !(s.launch && s.launch.cdAt) && !d.body.classList.contains('sr-sumon'); };   // (the 3-2-1 at roll-out is the full screen's)
+  const wants = () => { const s = S(), scr = screen(); return X.on && !!s.me && s.me.lat != null && ((scr === 'ride' && !!(s.ride || s.solo) && !!s.startedAt) || (scr === 'rollcall' && !!s.ride && !s.solo)) && !s.sos && !(s.launch && s.launch.cdAt) && !d.body.classList.contains('sr-sumon') && !d.body.classList.contains('sr-open'); };   // (the map search is the app's own: this view steps aside while it is open)   // (the 3-2-1 at roll-out is the full screen's)
   function riders(s, me, h) {   // everyone else, ordered front to back along the way you are heading, with the gap to the rider in front
     const out = [], lead = (() => { try { return V().leaderId && V().leaderId(); } catch (_) { return null; } })(), sin = Math.sin(h * R), cos = Math.cos(h * R), mx = 111320 * Math.cos(me.lat * R);
     const add = (id, p, m) => { const dx = (p.lng - me.lng) * mx, dy = (p.lat - me.lat) * 110540; out.push({ id, p, m, along: dx * sin + dy * cos, me: id === (s.user && s.user.id) }); };
@@ -196,14 +197,16 @@
     const lid = (() => { try { return V().leaderId(); } catch (_) { return null; } })(), base = (() => { try { return V().baseLeaderId(); } catch (_) { return lid; } })();
     const myM = mine && mine.m, meOut = !!(s.left || (myM && FAR[myM.status])), out = others.find((r) => r.m && FAR[r.m.status]), rg = w.Regroup && w.Regroup.lost ? w.Regroup : null;
     const lp = list.find((r) => r.id === lid), dl = lp && !lp.me ? Math.hypot((lp.p.lng - me.lng) * 111320 * Math.cos(me.lat * R), (lp.p.lat - me.lat) * 110540) : null;
-    let k = null, t = '', sub = ''; X.paceGo = null;
-    if (s.solo) k = null;
+    let k = null, t = '', sub = ''; X.paceGo = null; const gps = w.Accuracy && w.Accuracy.state ? w.Accuracy.state() : null;
+    if (s.solo) { if (gps && /lost|approx|weak/.test(gps.level)) { k = 'caution'; t = 'CAUTION'; sub = gps.text; } }
     else if (Z && Z.phase === 'rollcall') { k = 'wait'; t = 'RIDERS ARRIVING'; sub = 'TAP RIDE TO ROLL OUT'; }
     else if (rg) { k = 'caution'; t = 'CAUTION'; sub = rg.point ? 'NO CONTACT · REGROUP AT ' + rg.point.label.toUpperCase() + ' · ' + fmt(rg.point.meters) : 'NO CONTACT WITH THE GROUP'; if (rg.point) X.paceGo = () => rg.go(); }
+    else if (others.length && meOut && lid && lid !== (s.user && s.user.id)) { k = 'slow'; t = 'SLOW PACE'; sub = (s.target && s.target.kind === 'catchup' ? 'FOLLOW DIRECTIONS TO ' : 'CLOSE THE GAP TO ') + name(lid).toUpperCase() + (dl != null ? ' · ' + fmt(dl) : ''); }
+    else if (gps && (gps.level === 'lost' || gps.level === 'approx')) { k = 'caution'; t = 'CAUTION'; sub = gps.text; }
     else if (!others.length) { k = 'wait'; t = 'WAITING FOR RIDERS'; }
-    else if (meOut && lid && lid !== (s.user && s.user.id)) { k = 'slow'; t = 'SLOW PACE'; sub = (s.target && s.target.kind === 'catchup' ? 'FOLLOW DIRECTIONS TO ' : 'CLOSE THE GAP TO ') + name(lid).toUpperCase() + (dl != null ? ' · ' + fmt(dl) : ''); }
     else if (out) { k = 'caution'; t = 'CAUTION'; sub = name(out.id).toUpperCase() + ' IS FALLING BACK'; }
     else if (lid && base && lid !== base) { k = 'caution'; t = 'CAUTION'; sub = name(base).toUpperCase() + '’S PHONE IS QUIET · ' + name(lid).toUpperCase() + ' LEADS'; }
+    else if (gps && gps.level === 'weak') { k = 'caution'; t = 'CAUTION'; sub = gps.text; }
     else { k = 'good'; t = 'GOOD PACE'; sub = 'IN FORMATION · ' + (others.length + 1) + ' RIDERS'; }
     el.pace.hidden = !k; root.classList.toggle('paced', !!k); if (!k) return;
     el.pace.className = 'p-' + k; el.pace.classList.toggle('tap', !!X.paceGo); set(el['pace-t'], t); set(el['pace-s'], sub);

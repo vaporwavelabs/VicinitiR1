@@ -654,6 +654,7 @@
   }
   const runPoi = () => (X.poi.length ? nearby(X.poi.map((k) => KINDS[k].q), 'No places of those kinds', '📍', kindJobs(X.poi)) : (setItems([]), msg('Pick at least one kind of place above.')));
   btn.onclick = () => { tap(); show(true); };
+  X.show = (v, keep) => show(!!v, keep);   // (js/picks.js, js/simple-view.js)
   $('#sr-x').onclick = () => { tap(); if (X.picking && !Q.value && !X.items.length) return show(false); if (Q.value || X.items.length || X.mode !== 'addr') { X.busy++; Q.value = ''; setItems([]); setMode('addr'); RES.innerHTML = ''; mine(); Q.focus(); } else show(false); };
   $$('.sr-chips button', pan).forEach((b) => (b.onclick = () => {
     tap(); const k = b.dataset.k;

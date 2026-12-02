@@ -63,7 +63,7 @@ const path = require('path');
 
   await pg.click('#sr-btn'); await pg.waitForTimeout(500);
   const pan = { box: await box('#sr-pan'), focus: await pg.evaluate(() => document.activeElement && document.activeElement.id), chips: await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-pan .sr-chips button')).map((b) => b.textContent.trim())) };
-  check('magnifying glass opens a search box at the top with GAS / POI / CUSTOM', pan.box[4] === 'ok' && pan.box[1] <= 12 && pan.focus === 'sr-q' && pan.chips.join() === 'GAS,POI,CUSTOM,LAYERS', pan);
+  check('magnifying glass opens a search box at the top with GAS / POI / CUSTOM', pan.box[4] === 'ok' && pan.box[1] <= 12 && pan.focus === 'sr-q' && pan.chips.join() === 'GAS,POI,CUSTOM,LAYERS,PICKS', pan);   // (PICKS: Riders Pick, js/picks.js)
   await shot('search-open');
   await pg.click('#sr-pan [data-k=gas]'); await pg.waitForTimeout(1800);
   const gas = await pg.evaluate(() => ({ rows: Array.from(document.querySelectorAll('#sr-res .sr-row b')).map((b) => b.textContent), dist: Array.from(document.querySelectorAll('#sr-res .sr-row em')).map((b) => b.textContent), marks: document.querySelectorAll('#map .sr-mk').length }));

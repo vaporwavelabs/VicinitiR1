@@ -832,6 +832,34 @@ Test: `node tests/outbox.js` (16).
 
 Test: `node tests/pace.js` (16).
 
+## Riders Pick, the search in SIMPLE VIEW, location accuracy (v153)
+
+- **Riders Pick** (`js/picks.js`, `db/r1/r1_07_riders_pick.sql`). Known motorcycle roads (twisty, scenic), drawn in
+  lime on every map (home, ride, SIMPLE VIEW), listed under a PICKS chip in the map search with their kind, length,
+  distance and ratings. A road opens to its scores (overall, scenery, twisties), riders' notes, SHOW ON MAP, GO (the
+  trip to its nearer end) and RATE. Tapping a lime road on a map opens it.
+  - **The roads** come from OpenStreetMap (© OpenStreetMap contributors): the ways with the road's name in a box
+    around it, loaded on the database server (`pick_seed_ask` / `pick_seed_collect`; `pick_seed_tick` retries one road
+    every 5 minutes while the public Overpass servers are busy, then stops). First list: 13 roads in San Diego, Orange,
+    Riverside and Los Angeles counties (`pick_wanted`).
+  - **Rating needs a ride.** At the end of every ride (and every 10 minutes during one) the phone sends its own track
+    to `check_ridden`, which turns down an implausible track (times out of order, jumps faster than 70 m/s) and records
+    each pick the ride covered for at least 70% of its length within 60 m (`pick_ridden`: the pick, the rider, when).
+    The track is not kept. Only then can that rider rate it: the server refuses a rating otherwise, and nobody can
+    mark a road ridden by hand. The app says "Ride it with R1 to rate it" until then.
+  - The ratings are R1 riders' own: none are made up. A track sent by a modified app could still be faked; this is
+    the same trust as the positions a ride shares.
+- **SIMPLE VIEW** has the map search at top left (the same search, every feature in it: addresses, GAS, POI, CUSTOM,
+  LAYERS, PICKS; the view steps aside while it is open). The directions take the header under it, the speed at top
+  right; the warning bar (GOOD PACE / SLOW PACE / CAUTION) sits low, just above the spacing bar.
+- **Location accuracy** (`js/accuracy.js`). The estimating engine was already there (filtering, the route, the group's
+  path, the road, confirm where you are, calibration with DIAGNOSTICS: see "Positioning help" above). Added: one
+  answer for how sure the app is (good, fair, weak over 30 m, lost, approximate over 800 m); an approximate location
+  (Precise Location off) is said once with where to switch it on; a ride that starts on weak GPS says so; SIMPLE VIEW's
+  warning bar shows GPS WEAK (with how far out), GPS LOST and APPROXIMATE LOCATION. Falling behind still comes first.
+
+Test: `node tests/picks.js` (16). The server side was checked with 9 SQL cases on a real road, then rolled back.
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name

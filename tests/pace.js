@@ -21,7 +21,7 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
 
   // a group ride under way going north; you are the rider in the middle
   await E(([M, LAT, LNG]) => { const S = __V.S, me = S.user.id;
-    window.__me = { lat: LAT, lng: LNG, speed: 15, heading: 0 }; clearInterval(window.__hold); window.__hold = setInterval(() => { S.me = Object.assign({}, window.__me, { t: Date.now() }); for (const id of ['nora', 'cam', 'ivo']) { const p = S.positions.get(id); if (p && !p.frozen) p.recorded_at = new Date().toISOString(); } }, 200);
+    window.__me = { lat: LAT, lng: LNG, speed: 15, heading: 0, acc: 5 }; clearInterval(window.__hold); window.__hold = setInterval(() => { S.me = Object.assign({}, window.__me, { t: Date.now() }); if (window.Overwatch) { Overwatch.gps.state = 'ok'; Overwatch.gps.fixT = Date.now(); } if (window.Accuracy) Accuracy.since = 0; for (const id of ['nora', 'cam', 'ivo']) { const p = S.positions.get(id); if (p && !p.frozen) p.recorded_at = new Date().toISOString(); } }, 200);
     S.solo = false; document.body.classList.remove('solo'); S.startedAt = Date.now() - 600000; S.actLead = undefined; S.left = false; S.farT = 0;
     S.ride = { id: 'r-pace', name: 'Canyon Run', status: 'live', host_id: 'nora', radius_ft: 300, started_at: new Date(Date.now() - 600000).toISOString(), acting_lead: null };
     const mem = (id, name, role) => S.members.set(id, { user_id: id, role, status: 'synced', rsvp: 'going', joined_at: '2026-11-30T10:0' + S.members.size + ':00Z', profile: { display_name: name } });
@@ -32,8 +32,8 @@ const results = []; const check = (name, ok, detail) => { results.push(!!ok); co
   const g = await look();
   check('in formation: GOOD PACE across the top, in green', g.shown && g.pace === 'p-good' && g.t === 'GOOD PACE' && g.s === 'IN FORMATION · 4 RIDERS' && g.bg === 'rgb(57, 231, 95)', g);
   if (process.argv[2]) await pg.screenshot({ path: process.argv[2].replace(/(\.png)?$/, '-good.png') });
-  const lay = await E(() => { const p = document.getElementById('sv-pace').getBoundingClientRect(), d = document.getElementById('sv-dist').getBoundingClientRect(), gap = document.getElementById('sv-gap').getBoundingClientRect(); return { paceBottom: Math.round(p.bottom), distTop: Math.round(d.top), gapBottom: Math.round(gap.bottom), vh: innerHeight }; });
-  check('the turn and speed sit under the bar, and the spacing bar is raised well clear of the bottom of the screen', lay.distTop > lay.paceBottom && lay.gapBottom < lay.vh * 0.9, lay);
+  const lay = await E(() => { const p = document.getElementById('sv-pace').getBoundingClientRect(), me = document.getElementById('sv-me').getBoundingClientRect(), gap = document.getElementById('sv-gap').getBoundingClientRect(); return { paceTop: Math.round(p.top), paceBottom: Math.round(p.bottom), meBottom: Math.round(me.bottom), gapTop: Math.round(gap.top), gapBottom: Math.round(gap.bottom), vh: innerHeight }; });
+  check('the bar sits low, under your arrow and just above the spacing bar, which is raised clear of the bottom of the screen', lay.paceTop > lay.meBottom && lay.paceBottom < lay.gapTop && lay.gapBottom < lay.vh * 0.92, lay);
 
   // someone else falls back
   await E(() => { __V.S.members.get('ivo').status = 'at_risk'; }); await pg.waitForTimeout(800);

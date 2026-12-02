@@ -1057,6 +1057,7 @@
   function endSoloQuiet() {
     try { if (window.ProfileCard) ProfileCard.logRide({ meters: S.trip, name: 'Solo ride', solo: true, lead: false, track: S.track, secs: S.startedAt ? (Date.now() - S.startedAt) / 1000 : 0, avg: S.speedN ? S.speedSum / S.speedN : 0, gain: S.elev?.gain || 0 }); } catch (_) {}
     try { const mi = Geo.metersToMiles(S.trip); localStorage.setItem('odo', ((+localStorage.getItem('odo') || 0) + (S.units === 'kmh' ? S.trip / 1000 : mi)).toFixed(1)); } catch (_) {}
+    try { if (window.Picks) Picks.rode(S.track.slice()); } catch (_) {}
     let r = null; try { r = saveSoloRide(); } catch (_) {}
     leaveRide(); S.solo = false; document.body.classList.remove('solo');
     toast('Solo ride ended and saved' + (S.trip ? ' · ' + fmtDist(S.trip) : '') + '.', 3000);
@@ -2165,6 +2166,7 @@
     fx('end'); if (S.startedAt) cue('ride_complete_' + (1 + Math.floor(Math.random() * 3)), 'Ride complete.');
     try { if (!S.sim && !S.demo && window.ProfileCard) ProfileCard.logRide({ meters: S.trip, name: S.solo ? 'Solo ride' : S.ride?.name, solo: S.solo, lead: !S.solo && leaderId() === S.user?.id, track: S.track,
       secs: S.startedAt ? (Date.now() - S.startedAt) / 1000 : 0, avg: S.speedN ? S.speedSum / S.speedN : 0, gain: S.elev?.gain || 0 }); } catch (_) {}
+    try { if (!S.sim && !S.demo && window.Picks) Picks.rode(S.track.slice()); } catch (_) {}   // which picked roads this ride covered (js/picks.js)
     const mi = Geo.metersToMiles(S.trip); if (!S.sim) localStorage.setItem('odo', ((+localStorage.getItem('odo') || 0) + (S.units === 'kmh' ? S.trip / 1000 : mi)).toFixed(1));
     if (S.solo) { const r = saveSoloRide(); leaveRide(); S.solo = false; document.body.classList.remove('solo'); return showSoloStats(r); }
     $('#en-extra').hidden = true; $('#en-acts').hidden = true;
