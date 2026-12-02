@@ -39,7 +39,7 @@ const path = require('path');
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: F.map((s) => ({ geometry: { coordinates: [s.lng, s.lat] }, properties: { name: q, osm_type: s.t, osm_id: s.id, street: s.street } })) }) }); }
     if (/fallback/i.test(q)) return r.fulfill({ status: 500, body: 'down' });
     // a school named just "Elementary" on the other side of the country: the one near you must still come first
-    if (/^elementary$/i.test(q)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: [{ geometry: { coordinates: [-81.87, 36.16] }, properties: { name: 'Elementary', city: 'Banner Elk', state: 'North Carolina', osm_key: 'amenity', osm_value: 'school', osm_type: 'N', osm_id: 77 } }] }) });
+    if (/^elementary(, ?nc)?$/i.test(q)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: [{ geometry: { coordinates: [-81.87, 36.16] }, properties: { name: 'Elementary', city: 'Banner Elk', state: 'North Carolina', osm_key: 'amenity', osm_value: 'school', osm_type: 'N', osm_id: 77 } }] }) });
     if (/taco|elem|school|veteran/i.test(q)) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"features":[]}' });
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ features: [{ geometry: { coordinates: [-117.1490, 32.7353] }, properties: { name: 'Balboa Park', street: 'El Prado', housenumber: '1549', city: 'San Diego', state: 'California', osm_key: 'leisure', osm_value: 'park' } }, { geometry: { coordinates: [-118.25, 34.05] }, properties: { name: 'Balboa Boulevard', city: 'Los Angeles', state: 'California' } }] }) }); });
   const photonQ = [], brandQ = [], nomQ = [];
@@ -94,7 +94,10 @@ const path = require('path');
   check('CUSTOM finds whatever is typed, nearby', cus.join() === 'Tacos El Gordo' && /name~"taco"/.test(asked[asked.length - 1]), { cus, q: asked[asked.length - 1].slice(0, 90) });
   check('when the main place server is busy the search moves on to a mirror', hosts.slice(-2).join() === 'overpass-api.de,overpass.private.coffee' && (await pg.evaluate(() => Search.source)) === 'overpass.private.coffee', hosts.slice(-2));
   await shot('search-custom');
-  await pg.mouse.click(195, 600); await pg.waitForTimeout(400);
+  { // a bit of map with no pin on it (the pin can land anywhere on the shorter map, js/ui2.js)
+    const pt = await pg.evaluate(() => { const pins = [...document.querySelectorAll('#map .sr-mk')].map((e) => e.getBoundingClientRect()), m = document.getElementById('map').getBoundingClientRect();
+      for (const y of [m.bottom - 80, m.bottom - 140, 420, 360]) for (const x of [60, 195, 120]) if (!pins.some((r) => x > r.left - 20 && x < r.right + 20 && y > r.top - 20 && y < r.bottom + 20)) return [x, y]; return [60, m.bottom - 80]; });
+    await pg.mouse.click(pt[0], pt[1]); await pg.waitForTimeout(400); }
   check('tapping the map closes the panel but keeps the markers', (await box('#sr-pan'))[4] === 'NONE' && (await pg.evaluate(() => document.querySelectorAll('#map .sr-mk').length)) === 1);
 
   await pg.click('#sr-btn'); await pg.waitForTimeout(300); await pg.click('#sr-pan [data-k=custom]'); await pg.waitForTimeout(300);
@@ -119,7 +122,7 @@ const path = require('path');
   const rows = () => pg.evaluate(() => Array.from(document.querySelectorAll('#sr-res .sr-row')).map((r) => r.querySelector('b').textContent + ' | ' + r.querySelector('small').textContent));
   await pg.fill('#sr-q', 'elementary'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500);
   let kw = await rows();
-  check('ELEMENTARY lists Veterans Elementary School (the word is not at the start), before a school named “Elementary” far away', /^Veterans Elementary School \| SCHOOL/.test(kw[0]) && kw.length === 2 && /^Elementary \| SCHOOL · Banner Elk/.test(kw[1]), kw);
+  check('ELEMENTARY lists Veterans Elementary School (the word is not at the start); a school named “Elementary” 2,000 miles away is left out (no place named: within 100 miles only, v154)', /^Veterans Elementary School \| SCHOOL/.test(kw[0]) && kw.length === 1, kw);
   await pg.fill('#sr-q', 'school'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500); kw = await rows();
   check('SCHOOL lists it too (the kind of place)', kw.length === 1 && /^Veterans Elementary School/.test(kw[0]) && nomQ.some((u) => /[?&]q=school/.test(u) && /bounded=1/.test(u)), kw);
   await pg.fill('#sr-q', 'elem'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500); kw = await rows();
@@ -128,16 +131,19 @@ const path = require('path');
   await pg.fill('#sr-q', 'elementary'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500);
   const mv = await pg.evaluate(() => ({ bar: document.querySelector('#sr-res .sr-vbar').innerText.replace(/\s+/g, ' '), pins: document.querySelectorAll('#map .sr-mk').length, rows: document.querySelectorAll('#sr-res .sr-row').length,
     clear: document.getElementById('sr-pan').getBoundingClientRect().bottom < innerHeight * 0.62, pinBelow: Array.from(document.querySelectorAll('#map .sr-mk')).some((m) => m.getBoundingClientRect().top > document.getElementById('sr-pan').getBoundingClientRect().bottom) }));
-  check('a list of results puts every one on the map as a pin, and the map shows them below the list', mv.pins === mv.rows && mv.rows === 2 && /^2 PLACES 🗺 MAP$/.test(mv.bar) && mv.clear && mv.pinBelow, mv);
+  check('a list of results puts every one on the map as a pin, and the map shows them below the list', mv.pins === mv.rows && mv.rows === 1 && /^1 PLACE 🗺 MAP$/.test(mv.bar) && mv.clear && mv.pinBelow, mv);
   await pg.click('#sr-view'); await pg.waitForTimeout(500);
   const fold = await pg.evaluate(() => ({ bar: document.querySelector('#sr-res .sr-vbar').innerText.replace(/\s+/g, ' '), shown: Array.from(document.querySelectorAll('#sr-res .sr-row')).filter((r) => r.offsetHeight).length, h: Math.round(document.getElementById('sr-pan').getBoundingClientRect().height) }));
-  check('MAP folds the list away so the whole map shows', fold.shown === 0 && /2 PLACES · TAP A PIN ☰ LIST/.test(fold.bar) && fold.h < 220, fold);
+  check('MAP folds the list away so the whole map shows', fold.shown === 0 && /1 PLACE · TAP A PIN ☰ LIST/.test(fold.bar) && fold.h < 220, fold);
   await pg.evaluate(() => document.querySelectorAll('#map .sr-mk')[0].click()); await pg.waitForTimeout(600);
   const one = await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-res .sr-row')).filter((r) => r.offsetHeight).map((r) => r.querySelector('b').textContent + (r.querySelector('[data-go]') ? ' +GO' : '')));
   check('tapping a pin shows just that place, with GO', one.join() === 'Veterans Elementary School +GO', one);
   await pg.click('#sr-view'); await pg.waitForTimeout(400);
-  check('LIST brings the list back', (await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-res .sr-row')).filter((r) => r.offsetHeight).length)) === 2);
-  await pg.click('#sr-res .sr-row:nth-child(3)'); await pg.waitForTimeout(700);
+  check('LIST brings the list back', (await pg.evaluate(() => Array.from(document.querySelectorAll('#sr-res .sr-row')).filter((r) => r.offsetHeight).length)) === 1);
+  // naming the state searches there: the school called "Elementary" in North Carolina is found
+  await pg.fill('#sr-q', 'elementary, NC'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(2500); kw = await rows();
+  check('naming a state (", NC") searches there, past 100 miles', kw.some((x) => /^Elementary \| SCHOOL · Banner Elk/.test(x)), kw);
+  await pg.evaluate(() => { const r = [...document.querySelectorAll('#sr-res .sr-row')].find((x) => x.querySelector('b').textContent === 'Elementary'); if (r) r.click(); }); await pg.waitForTimeout(700);
   check('tapping a typed-search result shows it on the map (GO starts directions)', await pg.evaluate(() => document.querySelector('#sr-res .sr-row.on b').textContent === 'Elementary' && document.querySelector('#map .sr-mk.on') && document.getElementById('sr-sum').hidden && !__V.S.target));
   // ---- places near you with the main place server down: the other sources answer ----
   opDown = true; await pg.click('#sr-x'); await pg.waitForTimeout(300); await pg.click('#sr-pan [data-k=poi]'); await pg.waitForTimeout(2500);
@@ -146,7 +152,7 @@ const path = require('path');
   check('with Overpass down, POI still lists places from the other sources', cafes.some((r) => /^Nom Cafe \| CAFE/.test(r)) && nomQ.some((u) => /amenity=cafe/.test(u)), { kinds, cafes });
   await pg.click('#sr-pan [data-k=poi]'); await pg.waitForTimeout(300);
   await pg.fill('#sr-q', ''); await pg.type('#sr-q', 'balboa', { delay: 40 }); await pg.waitForTimeout(1800);
-  check('results appear as you type, without pressing search', (await pg.evaluate(() => document.querySelectorAll('#sr-res .sr-row').length)) === 2);
+  check('results appear as you type, without pressing search (Balboa Park; Balboa Boulevard in Los Angeles, 112 miles off, is left out: v154)', (await pg.evaluate(() => [...document.querySelectorAll('#sr-res .sr-row b')].map((b) => b.textContent).join())) === 'Balboa Park');
   await shot('search-address');
   await pg.click('#sr-res .sr-row [data-go]'); await pg.waitForTimeout(2500);
   const sm = await pg.evaluate(() => ({ shown: !document.getElementById('sr-sum').hidden, name: document.getElementById('sm-name').textContent, time: document.getElementById('sm-time').textContent, dist: document.getElementById('sm-dist').textContent, via: document.getElementById('sm-via').textContent, startBg: getComputedStyle(document.getElementById('sm-start')).backgroundColor, started: !!__V.S.target, scr: UI2.screen, route: __V.S.map.map.getSource('route')._data && JSON.stringify(__V.S.map.map.getSource('route')._data).length > 80 }));

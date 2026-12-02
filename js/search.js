@@ -168,8 +168,8 @@
   }
   const nomWide = async (p, o) => { const a = await nomNear(p, o, 0.1); return a.length >= 5 ? a : a.concat(await nomNear(p, o, 0.35)); };
   // Photon by name, only inside a box around you (about 33 km); tags = ['shop:motorcycle', …] limits it to those kinds
-  async function phoNear(q, o, tags, limit) {
-    const u = new URLSearchParams({ q, lat: o.lat.toFixed(5), lon: o.lng.toFixed(5), limit: String(limit || 15), lang: 'en', bbox: box(o, 0.3) });
+  async function phoNear(q, o, tags, limit, deg) {
+    const u = new URLSearchParams({ q, lat: o.lat.toFixed(5), lon: o.lng.toFixed(5), limit: String(limit || 15), lang: 'en', bbox: box(o, deg || 0.3) });
     (tags || []).forEach((t) => u.append('osm_tag', t));
     const res = await tfetch(PHOTON + '?' + u, {}, 8000);
     if (!res.ok) throw new Error('photon ' + res.status);
@@ -375,21 +375,30 @@
     return ((await res.json()).features || []).filter((f) => f.geometry && f.geometry.coordinates).map(phoEl);
   }
   const ROADS = /^(motorway|trunk|primary|secondary|tertiary|residential|service|unclassified|living_street|track|path|footway|cycleway|pedestrian|steps|road)(_link)?$/;
-  const KEYS = /^(amenity|shop|tourism|leisure|highway|place|office|craft|historic|natural|railway|aeroway|healthcare|sport|club|building)$/;
-  function ranked(els, o, w) {
+  const KEYS = /^(amenity|shop|tourism|leisure|highway|place|office|craft|historic|natural|railway|aeroway|healthcare|sport|club|boundary|landuse|building)$/;
+  function ranked(els, o, w, local) {
     const out = [], seen = new Set();
     for (const e of els) {
       const t = e.tags || {}, street = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
       const name = t.name || street || t['addr:city'] || 'Place', key = name.toLowerCase() + '|' + (+e.lat).toFixed(3) + '|' + (+e.lon).toFixed(3);
       if (seen.has(key) || dupOf(out, name, { lat: +e.lat, lng: +e.lon })) continue; seen.add(key);
       const [tk, tv] = Object.entries(t).find(([a]) => KEYS.test(a)) || [], k = kindOf(t), p = { lat: +e.lat, lng: +e.lon }, nm = name.toLowerCase();
-      const what = tv && tk !== 'place' && tk !== 'building' && !/^(yes|house|unclassified)$/.test(tv) ? tv.replace(/_/g, ' ') : '';
+      const what = t.protect_title || (tk === 'boundary' && t.protection_title) || (tv && tk !== 'place' && tk !== 'building' && !/^(yes|house|unclassified)$/.test(tv) ? (tk === 'boundary' && tv === 'protected_area' ? (/forest/i.test(name) ? 'national forest' : 'protected area') : tv).replace(/_/g, ' ') : '');
+      const area = tk === 'boundary' || (tk === 'leisure' && /^(park|nature_reserve|recreation_ground)$/.test(tv || '')) || (tk === 'landuse' && tv === 'forest');
       const road = tk === 'highway' && ROADS.test(tv || ''), d = o ? dist(o, p) : null, hay = nm + ' ' + what + ' ' + street.toLowerCase();
-      const score = (e._exact ? -1 : 0) + (w.length && w.every((x) => nm.includes(x)) ? 0 : w.length && w.every((x) => hay.includes(x)) ? 1 : 2) + (road ? 0.5 : 0) + (d != null && d > 80000 ? 1.5 : 0);
-      out.push({ exact: !!e._exact, lat: p.lat, lng: p.lng, name, cat: k || (tv === 'park' || tv === 'nature_reserve' ? 'greenpark' : tv === 'viewpoint' ? 'view' : tv) || null, icon: k ? KINDS[k].icon : tv === 'fuel' ? '⛽' : '📍', d, dir: o ? dirTo(o, p) : '', score, kind: 'search',
+      // near you first: in a search not tied to a place, how far away weighs in all the way out to 100 miles
+      const tier = (e._exact ? -1 : 0) + (w.length && w.every((x) => nm.includes(x)) ? 0 : w.length && w.every((x) => hay.includes(x)) ? 1 : 2);
+      const score = tier + (road && !e._ref ? 0.5 : 0) + (e._ref ? -0.5 : 0)
+        + (local ? (d != null ? Math.min(2.5, d / 64000) : 1) : (d != null && d > 80000 ? 1.5 : 0));
+      out.push({ exact: !!e._exact, lat: p.lat, lng: p.lng, name, cat: k || (area || tv === 'park' || tv === 'nature_reserve' ? 'greenpark' : tv === 'viewpoint' ? 'view' : tv) || null, icon: k ? KINDS[k].icon : tv === 'fuel' ? '⛽' : area ? '🌲' : e._ref ? '🛣️' : '📍', d, dir: o ? dirTo(o, p) : '', score, tier, kind: 'search',
         sub: [what && !road && what !== nm ? what.toUpperCase() : '', [t.name ? street : '', t['addr:city'], t['addr:state']].filter(Boolean).join(', ')].filter(Boolean).join(' · '), open: openNow(t.opening_hours), hours: t.opening_hours || '' });
     }
     // with places near you in the list, same-named ones on the far side of the world only get in the way
+    // not tied to a place: the first 15 within 100 miles of you. Tied to one (a ZIP, a state, a county, a city): wherever it is.
+    if (local && o) { const near15 = out.filter((x) => x.d == null || x.d <= LOCAL_M).sort((a, b) => a.score - b.score || (a.d ?? 0) - (b.d ?? 0)).slice(0, 15);
+      const best = (l) => Math.min(...l.map((x) => x.tier), 9);
+      if ((near15.length && best(near15) <= best(out)) || !out.length) return near15;   // (a far place that matches every word beats a near one that matches some: it is what was asked for)
+      const far = out.sort((a, b) => a.score - b.score || (a.d ?? 0) - (b.d ?? 0)).slice(0, 15); far.far = true; return far; }   // nothing within 100 miles: the best matches farther away, said so
     const near = out.filter((x) => x.d != null && x.d < 80000).length >= 3;
     return out.filter((x) => !near || x.d == null || x.d < 500000).sort((a, b) => a.score - b.score || (a.d ?? 0) - (b.d ?? 0)).slice(0, 30);
   }
@@ -433,11 +442,15 @@
     const run = ++X.busy, live = () => run === X.busy && X.mode === 'addr'; if (!quiet) msg('Searching…');
     { const c = parseCoords(q); if (c) return pointResult(c, run); }
     const o = origin(), w = words(q), all = new Map(); let shown = '', errs = 0, fitted = false;
+    // LOCAL FIRST. A search that names no place (no ZIP, state, county or city) is about where you are: the first 15
+    // results within 100 miles, nearest first among equally good matches. One that names a place searches there.
+    const tied = () => placeNamed(q, all);
     const show = (final) => {
       if (!live()) return;
-      const items = ranked([...all.values()], o, w), sig = items.map((x) => x.name + x.lat).join('|');
+      const items = ranked([...all.values()], o, w, !tied()), sig = items.map((x) => x.name + x.lat).join('|');
       if (items.length) { if (sig !== shown || final) { shown = sig; setItems(items); if (!fitted || final) { fitAll(); fitted = true; }
           // a street address nobody has exactly: say so, above the nearest things found
+          if (final && items.far) RES.insertAdjacentHTML('afterbegin', `<div class='sr-msg sr-near'>Nothing like that within 100 miles of you. These are the closest matches farther away. Add a city, county, state or ZIP to search somewhere else.</div>`);
           if (final && street && !items.some((x) => x.exact)) RES.insertAdjacentHTML('afterbegin', `<div class='sr-msg sr-near'>That exact address isn’t on the map. These are the closest matches. You can also paste coordinates, like 32.6401, -116.9716.</div>`); } }
       else if (final) { setItems([]); msg(errs >= jobs.length ? 'Search needs a connection. Check your signal and try again.' : 'No places found. Try a street address, a city, a business name or any word in its name.'); }
     };
@@ -445,6 +458,12 @@
     const miss = () => { errs++; };
     const jobs = [photonAll(q, o).then(add('photon'), miss)];
     if (o) jobs.push(phoNear(q, o, null, 20).then(add('photon'), miss));
+    // areas within 100 miles: national forests and other protected land, parks and recreation areas (by name), and
+    // roads by their number: county routes (S6, CR 12), state and US routes (Hwy 79, SR 74, US 395)
+    if (o) jobs.push(phoNear(q, o, ['boundary:protected_area', 'boundary:national_park', 'leisure:park', 'leisure:nature_reserve', 'landuse:forest'], 15, 1.45).then(add('photon'), miss));
+    { const ref = roadRef(q); if (o && ref) jobs.push(overpass([`way["highway"]["ref"~"${ref}",i]`], o, LOCAL_M, 15000).then((els) => add('overpass')(nearestPerRef(els, o)), miss)); }
+    if (o && !typing) { const ws = w.filter((x) => x.length >= 3 && !AREA_WORDS.test(x)); const nameRx = ws.map((x) => `["name"~"${x}",i]`).join('');
+      if (ws.length && !roadRef(q)) jobs.push(overpass([`nwr["boundary"~"^(protected_area|national_park)$"]${nameRx}`, `nwr["leisure"~"^(park|nature_reserve|recreation_ground)$"]${nameRx}`], o, LOCAL_M, 15000).then(add('overpass'), miss)); }
     const street = isStreetAddr(q), zip = (/\b(\d{5})(?:-\d{4})?\b(?!\s+[a-z]{4,}\s+(st|ave|rd|dr|blvd))/i.exec(q.replace(/^\s*\d+\s/, '')) || [])[1];
     if (street && !typing) jobs.push(usAddress(q).then(add('census'), () => {}));
     if (o && !typing) {
@@ -462,6 +481,38 @@
     show(true);
   }
   const words = (q) => q.toLowerCase().replace(/[^a-z0-9À-ɏ ]+/g, ' ').trim().split(/\s+/).filter(Boolean).slice(0, 4);
+  const LOCAL_M = 160934;   // 100 miles
+  const AREA_WORDS = /^(national|forest|park|recreation|recreational|area|state|county|regional|reserve|preserve)$/;
+  const STATES = 'alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming|baja california';
+  const ABBR = 'AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC';
+  /* Does the search name a place (then it is searched wherever that is)? A ZIP code, a state (by name, or its two
+     capitals after a comma or at the end), a county, "city of", anything after a comma, or the name of a city, town or
+     village that the results themselves found. */
+  function placeNamed(q, all) {
+    const s = String(q || '');
+    if (/\b\d{5}(-\d{4})?\b/.test(s.replace(/^\s*\d+\s/, '')) || /,\s*\S/.test(s) || /\bcounty\b(?!\s+(park|parks|road|rd|route|highway|hwy|line))|\bcity of\b/i.test(s) || new RegExp('\\b(' + STATES + ')\\b', 'i').test(s) || new RegExp('(^|[\\s,])(' + ABBR + ')\\s*$').test(s.trim())
+      || (/\S\s+\S/.test(s.trim()) && new RegExp('\\s(' + ABBR + ')\\s*$', 'i').test(s.trim()) && !/\s(in|or|me|oh|hi|ok|de|ma|al|co|id|pa|la)\s*$/i.test(s.trim()))) return true;   // ("julian ca": a lower-case state at the end, unless it is also a word)
+    const lw = s.toLowerCase();
+    const said = (n) => !!n && n.length >= 4 && new RegExp('\\b' + String(n).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(lw);
+    for (const e of (all ? all.values() : [])) { const t = e.tags || {}; if ((/^(city|town|village|hamlet|county|state)$/.test(t.place || '') && said(t.name)) || said(t['addr:city']) || said(t['addr:county'])) return true; }   // a city the results are in, named in the search
+    return false;
+  }
+  /* A road by its number: "S6", "S 6", "county road S6", "CR 12", "county route 17", "hwy 79", "route 74", "SR 74", "CA 74",
+     "US 395", "I 8". Returns the pattern its ref tag is matched with, or null. */
+  function roadRef(q) {
+    const s = String(q || '').trim().toLowerCase().replace(/\s+/g, ' '); let m;
+    if ((m = /^(?:county (?:road|route|highway|hwy) |cr ?|co\.? ?(?:rd|road)\.? ?)?([a-z])[ -]?(\d{1,3})$/.exec(s)) && /^(?:county|cr|co)/.test(s) === false && m[1] !== 'i') return '^(CR |County Road |County Route )?' + m[1].toUpperCase() + '[ -]?' + m[2] + '$';
+    if ((m = /^(?:county (?:road|route|highway|hwy)|cr|co\.? ?(?:rd|road)\.?) ?([a-z]?)[ -]?(\d{1,3})$/.exec(s))) return '^(CR |County Road |County Route )?' + (m[1] ? m[1].toUpperCase() + '[ -]?' : '') + m[2] + '$';
+    if ((m = /^(?:hwy|highway|route|rte|rt|sr|state route|ca|us|i|interstate)[ -]?(\d{1,3})$/.exec(s))) return '^(CA|SR|US|I|State Route|Highway)[ -]?' + m[1] + '$';
+    return null;
+  }
+  // a road is many short ways: keep the nearest piece of each road number
+  function nearestPerRef(els, o) {
+    const best = new Map();
+    for (const e of els) { const c = e.center || e, t = e.tags || {}; if (c.lat == null) continue; const k = (t.ref || '') + '|' + (t.name || ''), d = dist(o, { lat: +c.lat, lng: +c.lon });
+      if (!best.has(k) || best.get(k).d > d) best.set(k, { d, e: Object.assign({}, e, { _ref: true, tags: Object.assign({}, t, { name: t.name ? t.name + (t.ref ? ' (' + t.ref + ')' : '') : t.ref }) }) }); }
+    return [...best.values()].sort((a, b) => a.d - b.d).slice(0, 5).map((x) => x.e);
+  }
   // CUSTOM: things to find nearby by what they are or what they are called (tacos, tire shop…)
   const poiOnly = (els) => els.filter((e) => { const t = e.tags || {}; return !t.highway && !t.place && !t.boundary && !(t.building && Object.keys(t).length < 3); });
   function custom(q) {

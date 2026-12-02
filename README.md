@@ -860,6 +860,24 @@ Test: `node tests/pace.js` (16).
 
 Test: `node tests/picks.js` (16). The server side was checked with 9 SQL cases on a real road, then rolled back.
 
+## Search: near you first, areas and road numbers (v154)
+
+- **Near you first.** A search that names no place gives the first 15 results within 100 miles of you, nearest first
+  among equally good matches (`ranked` with `local`). One that names a place searches wherever that is: a ZIP code, a
+  state (its name, or its two letters at the end or after a comma: "julian ca"), a county ("county park" and "county
+  road" are not counted as naming one), "city of", anything after a comma, or a city, town or county the results
+  themselves are in ("1549 El Prado San Diego") (`placeNamed`). If nothing within 100 miles matches as well as
+  something farther away, the farther ones are shown with a line saying so.
+- **Areas.** National forests and other protected land, national parks, parks, nature reserves and recreation areas
+  are asked for across the 100 miles (Photon with those kinds, and Overpass by name), and listed with a tree and
+  their kind ("NATIONAL FOREST").
+- **Roads by number** (`roadRef`): county routes ("S6", "S 6", "county road S6", "CR 12"), state and US routes
+  ("hwy 79", "route 74", "SR 74", "US 395", "I 8"). Each road is listed once, at its nearest piece, as
+  "South Grade Road (S 6)".
+
+Tests: `node tests/search-local.js` (10); `node tests/search.js` updated for the 100-mile rule (a school named
+"Elementary" 2,000 miles away and "Balboa Boulevard" 112 miles away are now left out unless a place is named).
+
 ## Deploy
 
 Push to `main`. When you change any file under `css/` or `js/`, bump the cache name
