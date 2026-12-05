@@ -70,7 +70,7 @@ async function closures(box, v2) {
         started: yes(f.isCode1097), startedAt: num(f.code1097Epoch) ? num(f.code1097Epoch) * 1000 : null
       };
       const st = CT.state(c, now);
-      if (st === 'over') continue;
+      if (st === 'over' || st === 'unknown') continue;
       const inPlace = st === 'closed' || st === 'overrun';
       // older copies of the app draw everything they are sent as a closed road, so they only get what crews report in place
       if (!v2 && !inPlace) continue;
@@ -84,7 +84,7 @@ async function closures(box, v2) {
         properties: Object.assign({
           kind: 'closure', id: 'c' + (f.closureID || '') + (f.logNumber || '') + lat, sev: full ? 3 : 2, full, active: inPlace, state: st,
           title: (full ? 'FULL CLOSURE' : (f.typeOfClosure ? String(f.typeOfClosure).toUpperCase() + ' CLOSURE' : 'LANE CLOSURE')) + (route ? ' · ' + route : ''),
-          where, detail: [where, CT.label(c, now)].filter(Boolean).join(' · '),
+          where, detail: [where, CT.label(c, now, 'America/Los_Angeles')].filter(Boolean).join(' · '),
           to: lat2 != null && lng2 != null && (lat2 !== lat || lng2 !== lng) ? [lng2, lat2] : null, until: c.end
         }, c)
       });

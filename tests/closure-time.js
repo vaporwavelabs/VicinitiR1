@@ -37,6 +37,16 @@ want(CT.state(overrun, at(19, 30)) === 'over', 'more than 2 hours past its end: 
 const forever = { start: at(8, 0), end: null, started: true };
 want(CT.state(forever, NOW) === 'closed' && /no reopening time/.test(CT.label(forever, NOW)), 'no set end: closed, and says so');
 
+// a months-long window nobody reported in place (found in the live feed: I-805, Jun 15 – Mar 2): a permit, not a closure
+const permit = { start: at(4, 1, 15) - 172 * 24 * H, end: at(5, 1, 2) + 88 * 24 * H, started: false };
+want(CT.state(permit, NOW) === 'unknown' && CT.expectedAt(permit, at(18, 0), NOW) === false, 'a months-long unreported window is not shown or counted', CT.state(permit, NOW));
+const permitLive = Object.assign({}, permit, { started: true });
+want(CT.state(permitLive, NOW) === 'closed', 'the same window once crews report it in place: closed');
+// the server runs in UTC but speaks California time
+const i805utc = { start: Date.UTC(2026, 11, 5, 11, 1), end: Date.UTC(2026, 11, 5, 13, 1), started: false };   // 3:01–5:01 AM Pacific
+const tzLabel = CT.label(i805utc, Date.UTC(2026, 11, 5, 1, 28), 'America/Los_Angeles');   // seen at 5:28 PM Pacific
+want(/^Starts tomorrow 3:01 AM/.test(tzLabel), 'with a time zone given, times are in that zone (server: Pacific, not UTC)', tzLabel);
+
 // the phone's clock
 want(CT.sync(Date.now(), Date.now(), Date.now()) === 0 && CT.offset() === 0, 'a phone clock that agrees with the server is left alone');
 const t0 = Date.now(); CT.sync(t0 + 10 * MIN, t0, t0 + 400);
