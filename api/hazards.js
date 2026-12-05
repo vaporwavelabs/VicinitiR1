@@ -1,5 +1,6 @@
 // Road hazards for the map, in one GeoJSON FeatureCollection:
-//   - Caltrans lane and road closures (Lane Closure System, CWWP2), active now or starting within 12 hours
+//   - Caltrans lane and road closures (Lane Closure System, CWWP2) with their start and end times: in place now, or (for
+//     the app, ?v=2) starting within 24 hours so a ride can be checked against when it reaches them
 //   - CHP live incidents (the public CAD feed)
 //   - Active wildfire perimeters (NIFC WFIGS), and new fires not mapped yet (WFIGS incident points)
 //   - Caltrans chain controls on mountain highways (R-1/R-2/R-3: not safe on a motorcycle)
@@ -7,7 +8,7 @@
 // The browser cannot read the Caltrans and CHP feeds directly (no CORS), so this function fetches, trims and caches them.
 // Every feed is optional: if one is down the others still come back, and `sources` says which ones answered.
 
-const TTL = 120e3;
+const TTL = 60e3;
 const cache = new Map();
 async function get(url, kind, ms = 9000) {
   const hit = cache.get(url);
@@ -41,41 +42,55 @@ function flat(o, out = {}) {
   if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (v && typeof v === 'object') flat(v, out); else if (!(k in out)) out[k] = v; }
   return out;
 }
-async function closures(box) {
+// Closure times are compared with the clock by js/closure-time.js (shared with the app, so both agree).
+const CT = require('../js/closure-time.js');
+const STALE = 45 * 60e3;   // a district file Caltrans has not refreshed for this long is not used (it updates every 5 minutes)
+const AHEAD = 24 * 3600e3; // upcoming closures are sent this far ahead, so a ride can be checked against when it reaches them
+async function closures(box, v2) {
   const ds = Object.entries(DISTRICTS).filter(([, b]) => overlaps(b, box)).map(([d]) => d);
-  const now = Date.now() / 1000, F = [];
+  const now = Date.now(), F = [];
   const res = await Promise.allSettled(ds.map((d) => { const dd = String(d).padStart(2, '0'); return get(`https://cwwp2.dot.ca.gov/data/d${d}/lcs/lcsStatusD${dd}.json`, 'json'); }));
-  let ok = 0;
+  let ok = 0, stale = 0, feedAt = null;
   for (const r of res) {
-    if (r.status !== 'fulfilled') continue; ok++;
+    if (r.status !== 'fulfilled') continue;
     const list = Array.isArray(r.value && r.value.data) ? r.value.data : [];
-    for (const rec of list) {
-      const f = flat(rec.lcs || rec);
+    // when Caltrans last wrote this file (every record carries it); an old file means old statuses, so it is left out
+    let rec = 0; for (const x of list.slice(0, 50)) { const t = num(flat(x.lcs || x).recordEpoch); if (t && t > rec) rec = t; }
+    if (rec && now - rec * 1000 > STALE) { stale++; continue; }
+    ok++; if (rec) feedAt = Math.max(feedAt || 0, rec * 1000);
+    for (const x of list) {
+      const f = flat(x.lcs || x);
       const lat = num(f.beginLatitude), lng = num(f.beginLongitude), lat2 = num(f.endLatitude), lng2 = num(f.endLongitude);
       if (!inBox(box, lat, lng) && !inBox(box, lat2, lng2)) continue;
       if (yes(f.isCode1098) || yes(f.isCode1022)) continue; // ended or cancelled
-      const start = num(f.closureStartEpoch), end = num(f.closureEndEpoch), started = yes(f.isCode1097);
-      const active = started || (start != null && start <= now && (end == null || end > now));
-      const soon = !active && start != null && start > now && start - now < 12 * 3600;
-      if (!active && !soon) continue;
-      // past its scheduled end (with an hour's grace for overruns) even if nobody logged it as finished
-      if (end != null && end < now - 3600) continue;
+      const s0 = num(f.closureStartEpoch), e0 = num(f.closureEndEpoch);
+      const c = {
+        start: s0 ? s0 * 1000 : null,
+        end: yes(f.isClosureEndIndefinite) || !e0 || e0 >= 32503708740 ? null : e0 * 1000,   // 2999-12-31 means "no set end"
+        started: yes(f.isCode1097), startedAt: num(f.code1097Epoch) ? num(f.code1097Epoch) * 1000 : null
+      };
+      const st = CT.state(c, now);
+      if (st === 'over' || st === 'unknown') continue;
+      const inPlace = st === 'closed' || st === 'overrun';
+      // older copies of the app draw everything they are sent as a closed road, so they only get what crews report in place
+      if (!v2 && !inPlace) continue;
+      if (st === 'upcoming' && c.start - now > AHEAD) continue;
       const full = /full/i.test(String(f.typeOfClosure || ''));
-      const route = [f.beginRoute, f.beginDirection && !/n\/a|null/i.test(f.beginDirection) ? f.beginDirection : ''].filter(Boolean).join(' ');
-      const coords = lat2 != null && lng2 != null && (lat2 !== lat || lng2 !== lng) ? [[lng, lat], [lng2, lat2]] : [[lng, lat]];
+      const route = [f.beginRoute, f.beginDirection && !/n\/a|null/i.test(f.beginDirection) ? f.beginDirection : (f.travelFlowDirection && !/n\/a|null|\//i.test(f.travelFlowDirection) ? f.travelFlowDirection : '')].filter(Boolean).join(' ');
+      const where = [f.beginLocationName, f.lanesClosed ? 'Lanes: ' + f.lanesClosed : '', f.typeOfWork].filter(Boolean).join(' · ');
+      // a sign where the closure begins. No straight line to where it ends: that line ran across the map like a road.
       F.push({
-        type: 'Feature',
-        geometry: coords.length > 1 ? { type: 'LineString', coordinates: coords } : { type: 'Point', coordinates: coords[0] },
-        properties: {
-          kind: 'closure', id: 'c' + (f.closureID || '') + (f.logNumber || '') + lat, sev: full ? 3 : 2, active, full,
+        type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] },
+        properties: Object.assign({
+          kind: 'closure', id: 'c' + (f.closureID || '') + (f.logNumber || '') + lat, sev: full ? 3 : 2, full, active: inPlace, state: st,
           title: (full ? 'FULL CLOSURE' : (f.typeOfClosure ? String(f.typeOfClosure).toUpperCase() + ' CLOSURE' : 'LANE CLOSURE')) + (route ? ' · ' + route : ''),
-          detail: [f.beginLocationName, f.lanesClosed ? 'Lanes: ' + f.lanesClosed : '', f.typeOfWork, active ? 'Active now' : 'Starts ' + new Date(start * 1000).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · '),
-          until: end ? end * 1000 : null
-        }
+          where, detail: [where, CT.label(c, now, 'America/Los_Angeles')].filter(Boolean).join(' · '),
+          to: lat2 != null && lng2 != null && (lat2 !== lat || lng2 !== lng) ? [lng2, lat2] : null, until: c.end
+        }, c)
       });
     }
   }
-  return { F, ok: ds.length ? ok > 0 : true, asked: ds.length };
+  return { F, ok: ds.length ? ok > 0 : true, asked: ds.length, stale, feedAt };
 }
 
 /* ---------- CHP incidents ---------- */
@@ -190,15 +205,17 @@ module.exports = async (req, res) => {
   const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, hw = Math.min((b[2] - b[0]) / 2, 1.6), hh = Math.min((b[3] - b[1]) / 2, 1.4);
   const box = [cx - hw, cy - hh, cx + hw, cy + hh].map((v) => +v.toFixed(4));
   const want = new Set(String((req.query && req.query.only) || 'closure,incident,fire,chain').split(','));
-  const [c, i, f, cc, fp] = await Promise.allSettled([want.has('closure') ? closures(box) : null, want.has('incident') ? incidents(box) : null, want.has('fire') ? fires(box) : null, want.has('chain') ? chains(box) : null, want.has('fire') ? firePoints(box) : null]);
+  const v2 = Number(req.query && req.query.v) >= 2;
+  const [c, i, f, cc, fp] = await Promise.allSettled([want.has('closure') ? closures(box, v2) : null, want.has('incident') ? incidents(box) : null, want.has('fire') ? fires(box) : null, want.has('chain') ? chains(box) : null, want.has('fire') ? firePoints(box) : null]);
   const features = [], sources = {};
-  if (want.has('closure')) { sources.caltrans = c.status === 'fulfilled' && c.value.ok; if (c.status === 'fulfilled') features.push(...c.value.F); }
+  if (want.has('closure')) { sources.caltrans = c.status === 'fulfilled' && c.value.ok; if (c.status === 'fulfilled') { features.push(...c.value.F); sources.caltransAt = c.value.feedAt; if (c.value.stale) sources.caltransStale = c.value.stale; } }
   if (want.has('incident')) { sources.chp = i.status === 'fulfilled'; if (i.status === 'fulfilled') features.push(...i.value); }
   if (want.has('fire')) { sources.fires = f.status === 'fulfilled'; if (f.status === 'fulfilled') features.push(...f.value); }
   if (want.has('fire')) { sources.newFires = fp.status === 'fulfilled'; if (fp.status === 'fulfilled') {   // a reported fire already drawn as a perimeter is not shown twice
     const named = new Set(features.filter((x) => x.properties.kind === 'fire' && !x.properties.point).map((x) => x.properties.title));
     features.push(...fp.value.filter((x) => !named.has(x.properties.title))); } }
   if (want.has('chain')) { sources.chains = cc.status === 'fulfilled' && cc.value.ok; if (cc.status === 'fulfilled') features.push(...cc.value.F); }
-  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=300');
+  // short caching: a closure's status (in place, ended) can change at any minute
+  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=60');
   res.end(JSON.stringify({ type: 'FeatureCollection', bbox: box, at: Date.now(), sources, features }));
 };
