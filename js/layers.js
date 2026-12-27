@@ -4,7 +4,10 @@
      The rider's own position has no line behind it: one GPS jump drew a long straight streak across the map.
    - GROUP SPREAD: a ring around the whole group, green / amber / red by how far the last rider is behind the leader,
      with a spoken warning when it turns red
-   - ROAD CLOSURES & CHP: Caltrans lane/road closures and live CHP incidents (via /api/hazards)
+   - ROAD CLOSURES & CHP: Caltrans lane/road closures and live CHP incidents (via /api/hazards). A closure is drawn
+     only while it is in effect, checked against the clock on every redraw (js/closure-time.js): a ROAD CLOSED sign
+     once crews report it in place, a faded sign while it is only scheduled, nothing before it starts or after it ends.
+     Closure data more than 30 minutes old is not shown at all.
    - FIRES: active wildfire perimeters (NIFC, via /api/hazards)
    - HAZARD PINS: gravel, oil, pothole, animal, debris, water dropped by any rider at their spot, shared with the ride
    - FUEL RANGE: every rider's range left, and a ring showing how far the lowest-range bike can still go
@@ -118,8 +121,10 @@
     if (L.hazBusy) return; L.hazBusy = true; L.hazAt = Date.now(); L.hazBox = c;
     try {
       const bb = [c.lng - 0.7, c.lat - 0.55, c.lng + 0.7, c.lat + 0.55].map((v) => v.toFixed(3)).join(',');
-      const r = await fetch('/api/hazards?bbox=' + bb + '&only=' + want.join(','));
+      const sent = Date.now(), r = await fetch('/api/hazards?v=2&bbox=' + bb + '&only=' + want.join(','));
       if (!r.ok) throw new Error('hazards ' + r.status);
+      // the server's clock, to catch a phone whose clock is wrong (closures are judged by the time of day)
+      try { if (window.ClosureTime) ClosureTime.sync(Date.parse(r.headers.get('date')), sent, Date.now()); } catch (_) {}
       const g = await r.json(); if (!g || !Array.isArray(g.features)) throw new Error('bad hazards');
       L.haz = { at: Date.now(), features: g.features, sources: g.sources || {} }; lsSet('lyHaz', L.haz); L.dirty = true; panelInfo();
     } catch (e) { console.warn('hazards', e); L.hazAt = Date.now() - 120e3; }   // try again in a minute
@@ -130,7 +135,27 @@
   const signOf = (p) => (p.kind === 'fire' ? 'fire' : p.kind === 'chain' ? 'chains' : p.kind === 'closure' ? (p.full ? 'closed' : 'roadwork') : /collision|crash/i.test(p.title || '') ? 'crash' : /fire/i.test(p.title || '') ? 'fire' : /animal/i.test(p.title || '') ? 'animal'
     : /debris|object/i.test(p.title || '') ? 'debris' : /disabled|stall|1125|1126/i.test(p.title || '') ? 'disabled' : /closure|sigalert/i.test(p.title || '') ? 'closed' : /flood|water/i.test(p.title || '') ? 'flood' : /rock|slide/i.test(p.title || '') ? 'rocks' : 'hazard');
   L.signOf = signOf;
-  function hazData() { return L.haz ? L.haz.features.filter(hazOn).map((f) => Object.assign({}, f, { properties: Object.assign({}, f.properties, { sign: signOf(f.properties) }) })) : []; }
+  // closures as they stand at this minute (js/closure-time.js); everything else as sent
+  const CT = () => window.ClosureTime;
+  const hazOld = () => !L.haz || Date.now() - (L.haz.at || 0) > (CT() ? CT().MAX_AGE : 30 * 60e3);
+  function closureNow(f) {
+    const C = CT(), p0 = f.properties;
+    if (!C || hazOld() || !('started' in p0)) return null;   // too old to trust, or saved by an older version without times
+    const t = C.now(), st = C.state(p0, t);
+    if (st !== 'closed' && st !== 'overrun' && st !== 'scheduled') return null;   // not started yet, or over
+    const g = f.geometry && f.geometry.type === 'LineString' ? { type: 'Point', coordinates: f.geometry.coordinates[0] } : f.geometry;
+    return { type: 'Feature', geometry: g, properties: Object.assign({}, p0, { state: st, active: st !== 'scheduled', op: st === 'scheduled' ? 0.45 : 1, detail: [p0.where, C.label(p0, t)].filter(Boolean).join(' · ') }) };
+  }
+  function hazData() {
+    if (!L.haz) return [];
+    const out = [];
+    for (const f0 of L.haz.features) {
+      if (!hazOn(f0)) continue;
+      const f = f0.properties.kind === 'closure' ? closureNow(f0) : f0; if (!f) continue;
+      out.push(Object.assign({}, f, { properties: Object.assign({}, f.properties, { sign: signOf(f.properties) }) }));
+    }
+    return out;
+  }
   const flash = (k, t, sub) => { try { window.Signs && Signs.flash(k, t, sub); } catch (_) {} };
   // nearest point of a feature to me, roughly (vertices only; good enough at road scale)
   function nearest(f, me) {
@@ -143,10 +168,10 @@
   function hazWarn() {
     if (!riding() || !S.me || S.me.lat == null) return;
     for (const f of hazData()) {
-      const p = f.properties; if (p.sev < 2 || (p.kind === 'closure' && !p.active)) continue;
+      const p = f.properties; if (p.sev < 2 || (p.kind === 'closure' && p.state !== 'closed' && p.state !== 'overrun')) continue;   // only what crews report in place is spoken
       const lim = p.kind === 'fire' ? 8000 : p.kind === 'chain' ? 15000 : 3000, d = nearest(f, S.me); if (d > lim) continue;
       warnOnce(p.id, null, () => {
-        const what = p.kind === 'chain' ? 'Chain controls ' + spoken(d) + ' ahead' + (p.title.split(' · ').pop() ? ' on ' + p.title.split(' · ').pop() : '') + '. Snow or ice: not safe on a motorcycle.' : p.kind === 'fire' ? 'Wildfire ' + spoken(d) + ' away. ' + p.title.replace(/^FIRE · /, '').toLowerCase() + '.' : p.kind === 'closure' ? (p.full ? 'Road closed ' : 'Lane closure ') + spoken(d) + ' away.' : chpSay(p.title) + ' ' + spoken(d) + ' away.';
+        const what = p.kind === 'chain' ? 'Chain controls ' + spoken(d) + ' ahead' + (p.title.split(' · ').pop() ? ' on ' + p.title.split(' · ').pop() : '') + '. Snow or ice: not safe on a motorcycle.' : p.kind === 'fire' ? 'Wildfire ' + spoken(d) + ' away. ' + p.title.replace(/^FIRE · /, '').toLowerCase() + '.' : p.kind === 'closure' ? (p.full ? 'Road closed ' : 'Lane closure ') + spoken(d) + ' away' + (p.state === 'closed' && p.end != null && CT() ? ', until ' + CT().clock(p.end) : '') + '.' : chpSay(p.title) + ' ' + spoken(d) + ' away.';
         // crashes, stalls and closures are traffic; fires, debris and animals are hazards (the toast keeps the detail)
         cue(p.kind === 'fire' ? 'hazard' : p.kind === 'closure' || /collision|crash|disabled|stall|1125|1126|closure|sigalert/i.test(p.title) ? 'traffic' : 'hazard', what); flash(signOf(p), Signs && Signs.name ? Signs.name(signOf(p)) : p.title, p.title + ' · ' + fmt(d));
       });
@@ -257,7 +282,7 @@
       add({ id: 'ly-close-line', type: 'line', source: 'ly-haz', filter: ['all', ['==', ['get', 'kind'], 'closure'], ['==', ['geometry-type'], 'LineString']], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['case', ['get', 'full'], '#dc2626', '#f97316'], 'line-width': 6, 'line-opacity': ['case', ['get', 'active'], 0.95, 0.5] } });
       // closures, incidents and the group's hazard pins are road signs on the map (js/signs.js)
       try { window.Signs && Signs.addTo(m); } catch (_) {}
-      const signLayer = (id, src, filter) => add({ id, type: 'symbol', source: src, filter, layout: { 'icon-image': ['concat', 'sg-', ['get', 'sign']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.62, 14, 1, 17, 1.15], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'bottom' } });
+      const signLayer = (id, src, filter) => add({ id, type: 'symbol', source: src, filter, paint: { 'icon-opacity': ['coalesce', ['get', 'op'], 1] }, layout: { 'icon-image': ['concat', 'sg-', ['get', 'sign']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.62, 14, 1, 17, 1.15], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-anchor': 'bottom' } });
       signLayer('ly-haz-pt', 'ly-haz', ['==', ['geometry-type'], 'Point']);   // closures, CHP, chain controls and new fires (a point until a perimeter is mapped)
       signLayer('ly-pin-pt', 'ly-pin', ['has', 'sign']);
       const lab = (id, src, filter, color, size, minzoom, off = -1.3) => add({ id, type: 'symbol', source: src, filter, minzoom, layout: { 'text-field': ['get', 't'], 'text-font': FONT, 'text-size': size, 'text-offset': [0, off], 'text-allow-overlap': false }, paint: { 'text-color': color, 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
@@ -352,7 +377,14 @@
     const el = $('#ly-info'); if (!el) return;
     const h = L.haz, n = (k) => (h ? h.features.filter((f) => f.properties.kind === k).length : 0), src = (h && h.sources) || {};
     const bits = [];
-    if (L.on.roads) bits.push(src.caltrans === false ? 'Caltrans: unavailable' : n('closure') + ' closure' + (n('closure') === 1 ? '' : 's'), src.chp === false ? 'CHP: unavailable' : n('incident') + ' CHP incident' + (n('incident') === 1 ? '' : 's'));
+    if (L.on.roads) {
+      // closures counted as they stand now: in place (reported by crews) and scheduled but not reported yet
+      const cl = h ? h.features.filter((f) => f.properties.kind === 'closure').map(closureNow).filter(Boolean) : [], inPlace = cl.filter((f) => f.properties.active).length, sched = cl.length - inPlace;
+      bits.push(src.caltrans === false ? 'Caltrans: unavailable' : h && hazOld() ? 'Closures hidden: road data is ' + Math.round((Date.now() - h.at) / 60e3) + ' min old'
+        : inPlace + ' closure' + (inPlace === 1 ? '' : 's') + ' in place' + (sched ? ' · ' + sched + ' scheduled, not yet reported in place' : '') + (src.caltransAt ? ' (Caltrans ' + new Date(src.caltransAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ')' : ''));
+      bits.push(src.chp === false ? 'CHP: unavailable' : n('incident') + ' CHP incident' + (n('incident') === 1 ? '' : 's'));
+      const off = CT() ? CT().offset() : 0; if (off) bits.push('Phone clock is off by ' + CT().span(Math.abs(off)) + ': using the server time');
+    }
     if (L.on.fire) bits.push(src.fires === false ? 'Fires: unavailable' : n('fire') + ' fire' + (n('fire') === 1 ? '' : 's'));
     el.innerHTML = `<small>${h ? esc(bits.join(' · ')) + ' nearby · updated ' + new Date(h.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Road and fire data load when you have signal.'}</small><small>Road data: Caltrans, CHP · Fires: NIFC. Always ride to the conditions you see.</small>`;
   }

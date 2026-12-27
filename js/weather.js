@@ -117,16 +117,29 @@
     } catch (_) { return pts.map(() => null); }
   }
   /* ROAD ON YOUR ROUTE: closures, chain controls and fires within about a mile of the planned route (the same feed as
-     the map's road layers, /api/hazards). Shown in the trip summary before the ride; while riding the map's layers warn. */
+     the map's road layers, /api/hazards). Shown in the trip summary before the ride; while riding the map's layers warn.
+     A closure is listed only if it is expected in place WHEN THE RIDER GETS THERE (js/closure-time.js): one that
+     reopens before then is left out, one that starts before then is included and says so. */
   async function road(rt) {
     try {
       const c = rt.geometry.coordinates; let w = 180, so = 90, e = -180, n = -90; for (const [x, y] of c) { if (x < w) w = x; if (x > e) e = x; if (y < so) so = y; if (y > n) n = y; }
-      const r = await fetch('/api/hazards?bbox=' + [w - 0.02, so - 0.02, e + 0.02, n + 0.02].map((v) => v.toFixed(3)).join(',') + '&only=closure,chain,fire'); if (!r.ok) return null;
+      const sent = Date.now(), r = await fetch('/api/hazards?v=2&bbox=' + [w - 0.02, so - 0.02, e + 0.02, n + 0.02].map((v) => v.toFixed(3)).join(',') + '&only=closure,chain,fire'); if (!r.ok) return null;
+      const CT = window.ClosureTime; try { if (CT) CT.sync(Date.parse(r.headers.get('date')), sent, Date.now()); } catch (_) {}
       const g = await r.json(), step = Math.max(1, Math.floor(c.length / 400)), out = [];
+      // distance along the route to each point, so each closure gets the time the rider reaches it
+      const cum = [0]; for (let i = 1; i < c.length; i++) cum.push(cum[i - 1] + dist(c[i - 1], c[i]));
+      const total = cum[cum.length - 1] || 1, dur = (rt.duration || total / 13) * 1000;
       const near = (f) => { const gm = f.geometry, P = gm.type === 'Point' ? [gm.coordinates] : gm.type === 'LineString' ? gm.coordinates : gm.type === 'Polygon' ? gm.coordinates.flat() : gm.type === 'MultiPolygon' ? gm.coordinates.flat(2) : [];
-        let best = Infinity; for (let i = 0; i < c.length; i += step) for (let j = 0; j < P.length; j += P.length > 200 ? 5 : 1) { const d = dist(c[i], P[j]); if (d < best) best = d; } return best; };
-      for (const f of (g.features || [])) { const p = f.properties || {}; if (p.kind === 'closure' && !p.active) continue; const d = near(f); if (d > (p.kind === 'fire' ? 3000 : 1600)) continue;
-        out.push({ kind: p.kind, sign: p.kind === 'fire' ? 'fire' : p.kind === 'chain' ? 'chains' : p.full ? 'closed' : 'roadwork', title: p.title, detail: p.detail || '', d }); }
+        let best = Infinity, at = 0; for (let i = 0; i < c.length; i += step) for (let j = 0; j < P.length; j += P.length > 200 ? 5 : 1) { const d = dist(c[i], P[j]); if (d < best) { best = d; at = i; } } return { d: best, m: cum[at] }; };
+      for (const f of (g.features || [])) { const p = f.properties || {}, nr = near(f), d = nr.d; if (d > (p.kind === 'fire' ? 3000 : 1600)) continue;
+        let detail = p.detail || '';
+        if (p.kind === 'closure') {
+          if (!CT || !('started' in p)) continue;                  // no times to check it against: not listed
+          const eta = CT.now() + dur * nr.m / total;
+          if (!CT.expectedAt(p, eta)) continue;                     // not in place when the rider gets there
+          detail = [p.where, CT.label(p), 'you reach it about ' + CT.clock(eta)].filter(Boolean).join(' · ');
+        }
+        out.push({ kind: p.kind, sign: p.kind === 'fire' ? 'fire' : p.kind === 'chain' ? 'chains' : p.full ? 'closed' : 'roadwork', title: p.title, detail, d }); }
       const rank = { chain: 0, fire: 1, closure: 2 }; out.sort((a, b) => rank[a.kind] - rank[b.kind] || a.d - b.d);
       return out.slice(0, 4);
     } catch (_) { return null; }

@@ -65,6 +65,9 @@
     }
   ],
   "functions": {
+    "api/hazards.js": {
+      "includeFiles": "js/closure-time.js"
+    },
     "api/tts.py": {
       "maxDuration": 30,
       "includeFiles": "api/_tts/**",
